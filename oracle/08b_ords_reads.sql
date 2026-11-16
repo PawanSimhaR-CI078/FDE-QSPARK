@@ -22,7 +22,7 @@ BEGIN
            'available_slots'   VALUE available_slots,
            'reserved_slots'    VALUE reserved_slots,
            'occupied_slots'    VALUE occupied_slots,
-           'maintenance_slots' VALUE maintenance_slots))
+           'maintenance_slots' VALUE maintenance_slots) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_id, f.floor_code, f.floor_status,
                  COUNT(s.slot_id) AS total_slots,
@@ -46,7 +46,7 @@ BEGIN
            'type_name'       VALUE type_name,
            'hourly_rate'     VALUE hourly_rate,
            'overstay_rate'   VALUE overstay_rate,
-           'is_active'       VALUE is_active))
+           'is_active'       VALUE is_active) RETURNING CLOB)
     INTO v
     FROM (SELECT vehicle_type_id, type_name, hourly_rate, overstay_rate, is_active
             FROM qspark_vehicle_types
@@ -111,7 +111,7 @@ BEGIN
            'role'           VALUE role,
            'wallet_balance' VALUE wallet_balance,
            'account_status' VALUE account_status,
-           'created_at'     VALUE created_at))
+           'created_at'     VALUE created_at) RETURNING CLOB)
     INTO v
     FROM (SELECT user_id, admin_id, full_name, email, phone, gender, company_name,
                  username, role, wallet_balance, account_status, created_at
@@ -134,7 +134,7 @@ BEGIN
            'refund_percent'   VALUE refund_percent,
            'penalty_percent'  VALUE penalty_percent,
            'description'      VALUE description,
-           'is_active'        VALUE is_active))
+           'is_active'        VALUE is_active) RETURNING CLOB)
     INTO v
     FROM (SELECT rule_id, rule_code, rule_name, min_hours_before, max_hours_before,
                  is_no_show, refund_percent, penalty_percent, description, is_active
@@ -156,7 +156,7 @@ BEGIN
            'floor_id' VALUE floor_id, 'vehicle_type_id' VALUE vehicle_type_id,
            'control_status' VALUE control_status, 'status' VALUE status,
            'floor_code' VALUE floor_code, 'vehicle_type' VALUE type_name,
-           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate))
+           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate) RETURNING CLOB)
     INTO v FROM (SELECT * FROM qspark_v_slots_live ORDER BY floor_id, slot_number);
   qspark_json(NVL(v, '[]'));
 END;!');
@@ -169,7 +169,7 @@ BEGIN
            'floor_id' VALUE floor_id, 'vehicle_type_id' VALUE vehicle_type_id,
            'control_status' VALUE control_status, 'status' VALUE status,
            'floor_code' VALUE floor_code, 'vehicle_type' VALUE type_name,
-           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate))
+           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate) RETURNING CLOB)
     INTO v FROM (SELECT * FROM qspark_v_slots_live ORDER BY floor_id, slot_number);
   qspark_json(NVL(v, '[]'));
 END;!');
@@ -180,7 +180,7 @@ BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'floor_id' VALUE floor_id, 'floor_code' VALUE floor_code,
            'floor_status' VALUE floor_status, 'total_slots' VALUE total_slots,
-           'available_slots' VALUE available_slots))
+           'available_slots' VALUE available_slots) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_id, f.floor_code, f.floor_status,
                  COUNT(s.slot_id) AS total_slots,
@@ -228,7 +228,7 @@ BEGIN
            'estimated_amount' VALUE estimated_amount,
            'booking_status' VALUE booking_status,
            'floor_code' VALUE floor_code, 'slot_number' VALUE slot_number,
-           'vehicle_type' VALUE vehicle_type, 'has_entered' VALUE has_entered))
+           'vehicle_type' VALUE vehicle_type, 'has_entered' VALUE has_entered) RETURNING CLOB)
     INTO v
     FROM (SELECT b.booking_id, b.booking_reference, b.user_id, b.slot_id, b.vehicle_format,
                  b.vehicle_number, b.booked_from, b.booked_until, b.hold_expires_at,
@@ -274,7 +274,7 @@ BEGIN
            'events' VALUE (SELECT JSON_ARRAYAGG(JSON_OBJECT(
                                      'event_type' VALUE e.event_type,
                                      'scan_method' VALUE e.scan_method,
-                                     'created_at' VALUE e.created_at))
+                                     'created_at' VALUE e.created_at) RETURNING CLOB))
                              FROM qspark_booking_events e WHERE e.booking_id = b.booking_id)
            FORMAT JSON RETURNING CLOB)
     INTO v
@@ -297,7 +297,7 @@ BEGIN
            'transaction_reference' VALUE transaction_reference,
            'transaction_type' VALUE transaction_type, 'direction' VALUE direction,
            'amount' VALUE amount, 'balance_after' VALUE balance_after,
-           'description' VALUE description, 'created_at' VALUE created_at))
+           'description' VALUE description, 'created_at' VALUE created_at) RETURNING CLOB)
     INTO v
     FROM (SELECT transaction_reference, transaction_type, direction, amount,
                  balance_after, description, created_at
@@ -335,7 +335,7 @@ BEGIN
 END;!');
 
   qspark_h('api/admin/bookings', 'GET', q'!
-DECLARE v CLOB;
+DECLARE v CLOB; v_total NUMBER;
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'booking_reference' VALUE booking_reference, 'booking_status' VALUE booking_status,
@@ -344,7 +344,7 @@ BEGIN
            'vehicle_format' VALUE vehicle_format, 'username' VALUE username,
            'full_name' VALUE full_name, 'role' VALUE role, 'floor_code' VALUE floor_code,
            'slot_number' VALUE slot_number, 'vehicle_type' VALUE vehicle_type,
-           'entry_time' VALUE entry_time, 'exit_time' VALUE exit_time))
+           'entry_time' VALUE entry_time, 'exit_time' VALUE exit_time) RETURNING CLOB)
     INTO v
     FROM (SELECT b.booking_reference, b.booking_status, b.booked_from, b.booked_until,
                  b.estimated_amount, b.vehicle_number, b.vehicle_format,
@@ -368,8 +368,21 @@ BEGIN
                   OR LOWER(u.username) LIKE '%' || LOWER(:user_search) || '%'
                   OR LOWER(u.full_name) LIKE '%' || LOWER(:user_search) || '%')
            ORDER BY b.booked_from DESC);
+  SELECT COUNT(*) INTO v_total FROM qspark_bookings b
+    JOIN qspark_users u ON u.user_id = b.user_id
+    JOIN qspark_parking_slots s ON s.slot_id = b.slot_id
+    JOIN qspark_floors f ON f.floor_id = s.floor_id
+    JOIN qspark_vehicle_types vt ON vt.vehicle_type_id = s.vehicle_type_id
+   WHERE (:status IS NULL OR b.booking_status = :status)
+     AND (:floor IS NULL OR f.floor_code = :floor)
+     AND (:vehicle_type IS NULL OR vt.type_name = :vehicle_type)
+     AND (:date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(:date_from, 'YYYY-MM-DD'))
+     AND (:date_to IS NULL OR b.booked_from < TO_TIMESTAMP(:date_to, 'YYYY-MM-DD') + 1)
+     AND (:user_search IS NULL
+          OR LOWER(u.username) LIKE '%' || LOWER(:user_search) || '%'
+          OR LOWER(u.full_name) LIKE '%' || LOWER(:user_search) || '%');
   SELECT JSON_OBJECT('items' VALUE NVL(v, '[]') FORMAT JSON,
-    'total' VALUE (SELECT COUNT(*) FROM qspark_bookings) RETURNING CLOB) INTO v FROM dual;
+    'total' VALUE v_total RETURNING CLOB) INTO v FROM dual;
   qspark_json(v);
 END;!');
 
@@ -398,7 +411,7 @@ BEGIN
            'transaction_reference' VALUE transaction_reference,
            'transaction_type' VALUE transaction_type, 'direction' VALUE direction,
            'amount' VALUE amount, 'balance_after' VALUE balance_after,
-           'description' VALUE description, 'created_at' VALUE created_at))
+           'description' VALUE description, 'created_at' VALUE created_at) RETURNING CLOB)
     INTO v
     FROM (SELECT transaction_reference, transaction_type, direction, amount,
                  balance_after, description, created_at
@@ -429,7 +442,7 @@ BEGIN
            'floor_code' VALUE floor_code, 'floor_status' VALUE floor_status,
            'total_slots' VALUE total_slots, 'occupied_slots' VALUE occupied_slots,
            'occupancy_percent' VALUE CASE WHEN total_slots = 0 THEN 0
-                                          ELSE ROUND(100 * occupied_slots / total_slots, 2) END)
+                                          ELSE ROUND(100 * occupied_slots / total_slots, 2) END) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_code, f.floor_status,
                  COUNT(s.slot_id) AS total_slots,
@@ -454,7 +467,7 @@ DECLARE v CLOB; g NUMBER;
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'floor_code' VALUE floor_code, 'booking_count' VALUE booking_count,
-           'total_revenue' VALUE total_revenue, 'net_revenue' VALUE net_revenue))
+           'total_revenue' VALUE total_revenue, 'net_revenue' VALUE net_revenue) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_code,
                  COUNT(DISTINCT b.booking_id) AS booking_count,
@@ -483,7 +496,7 @@ DECLARE v CLOB;
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'collection_type' VALUE collection_type, 'count' VALUE cnt,
-           'total_amount' VALUE total_amount))
+           'total_amount' VALUE total_amount) RETURNING CLOB)
     INTO v
     FROM (SELECT collection_type, COUNT(*) AS cnt, ROUND(SUM(amount), 2) AS total_amount
             FROM qspark_revenue_collections
@@ -505,7 +518,7 @@ BEGIN
            'phone' VALUE phone, 'email' VALUE email, 'gender' VALUE gender,
            'company_name' VALUE company_name, 'username' VALUE username,
            'account_status' VALUE account_status, 'wallet_balance' VALUE wallet_balance,
-           'created_at' VALUE created_at, 'role' VALUE role))
+           'created_at' VALUE created_at, 'role' VALUE role) RETURNING CLOB)
     INTO v
     FROM (SELECT user_id, admin_id, full_name, phone, email, gender, company_name,
                  username, account_status, wallet_balance, created_at, role
@@ -539,7 +552,7 @@ BEGIN
            'transaction_reference' VALUE transaction_reference,
            'transaction_type' VALUE transaction_type, 'direction' VALUE direction,
            'amount' VALUE amount, 'balance_after' VALUE balance_after,
-           'description' VALUE description, 'created_at' VALUE created_at))
+           'description' VALUE description, 'created_at' VALUE created_at) RETURNING CLOB)
     INTO v
     FROM (SELECT transaction_id, transaction_reference, transaction_type, direction,
                  amount, balance_after, description, created_at
@@ -578,7 +591,7 @@ DECLARE v CLOB;
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'day' VALUE TO_CHAR(created_at, 'YYYY-MM-DD'),
-           'count' VALUE cnt, 'amount' VALUE amount))
+           'count' VALUE cnt, 'amount' VALUE amount) RETURNING CLOB)
     INTO v
     FROM (SELECT TRUNC(created_at) AS created_at, COUNT(*) AS cnt, NVL(SUM(amount), 0) AS amount
             FROM qspark_wallet_transactions
@@ -597,7 +610,7 @@ BEGIN
            'floor_code' VALUE floor_code, 'floor_status' VALUE floor_status,
            'total_slots' VALUE total_slots, 'occupied_slots' VALUE occupied_slots,
            'occupancy_percent' VALUE CASE WHEN total_slots = 0 THEN 0
-                                          ELSE ROUND(100 * occupied_slots / total_slots, 2) END)
+                                          ELSE ROUND(100 * occupied_slots / total_slots, 2) END) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_code, f.floor_status, COUNT(s.slot_id) AS total_slots,
                  NVL(SUM(CASE WHEN s.status IN ('RESERVED', 'OCCUPIED') THEN 1 ELSE 0 END), 0) AS occupied_slots
@@ -612,7 +625,7 @@ END;!');
   qspark_h('api/super-admin/analytics/revenue', 'GET', q'!
 DECLARE vf CLOB; vv CLOB; vd CLOB;
 BEGIN
-  SELECT JSON_ARRAYAGG(JSON_OBJECT('floor_code' VALUE floor_code, 'amount' VALUE amount)) INTO vf
+  SELECT JSON_ARRAYAGG(JSON_OBJECT('floor_code' VALUE floor_code, 'amount' VALUE amount) RETURNING CLOB) INTO vf
     FROM (SELECT f.floor_code, NVL(SUM(rc.amount), 0) AS amount
             FROM qspark_revenue_collections rc
             JOIN qspark_bookings b ON b.booking_id = rc.booking_id
@@ -621,7 +634,7 @@ BEGIN
            WHERE (:date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(:date_from, 'YYYY-MM-DD'))
              AND (:date_to IS NULL OR b.booked_from < TO_TIMESTAMP(:date_to, 'YYYY-MM-DD') + 1)
            GROUP BY f.floor_code ORDER BY f.floor_code);
-  SELECT JSON_ARRAYAGG(JSON_OBJECT('type_name' VALUE type_name, 'amount' VALUE amount)) INTO vv
+  SELECT JSON_ARRAYAGG(JSON_OBJECT('type_name' VALUE type_name, 'amount' VALUE amount) RETURNING CLOB) INTO vv
     FROM (SELECT vt.type_name, NVL(SUM(rc.amount), 0) AS amount
             FROM qspark_revenue_collections rc
             JOIN qspark_bookings b ON b.booking_id = rc.booking_id
@@ -631,7 +644,7 @@ BEGIN
              AND (:date_to IS NULL OR b.booked_from < TO_TIMESTAMP(:date_to, 'YYYY-MM-DD') + 1)
            GROUP BY vt.type_name);
   SELECT JSON_ARRAYAGG(JSON_OBJECT('day' VALUE TO_CHAR(created_at, 'YYYY-MM-DD'),
-                                   'amount' VALUE amount)) INTO vd
+                                   'amount' VALUE amount) RETURNING CLOB) INTO vd
     FROM (SELECT TRUNC(rc.created_at) AS created_at, NVL(SUM(rc.amount), 0) AS amount
             FROM qspark_revenue_collections rc
             JOIN qspark_bookings b ON b.booking_id = rc.booking_id
