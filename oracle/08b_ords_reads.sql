@@ -274,7 +274,7 @@ BEGIN
            'events' VALUE (SELECT JSON_ARRAYAGG(JSON_OBJECT(
                                      'event_type' VALUE e.event_type,
                                      'scan_method' VALUE e.scan_method,
-                                     'created_at' VALUE e.created_at) RETURNING CLOB))
+                                     'created_at' VALUE e.created_at) RETURNING CLOB)
                              FROM qspark_booking_events e WHERE e.booking_id = b.booking_id)
            FORMAT JSON RETURNING CLOB)
     INTO v
@@ -456,7 +456,7 @@ BEGIN
                                                WHERE b.slot_id = s.slot_id
                                                  AND b.booked_from < TO_TIMESTAMP(:date_to, 'YYYY-MM-DD') + 1))
            GROUP BY f.floor_id, f.floor_code, f.floor_status
-           ORDER BY f.floor_code));
+           ORDER BY f.floor_code);
   SELECT JSON_OBJECT('floor_heatmaps' VALUE NVL(v, '[]') FORMAT JSON,
                           'date_from' VALUE :date_from, 'date_to' VALUE :date_to RETURNING CLOB) INTO v FROM dual;
   qspark_json(v);
@@ -617,7 +617,7 @@ BEGIN
             FROM qspark_floors f
             LEFT JOIN qspark_v_slots_live s ON s.floor_id = f.floor_id
            GROUP BY f.floor_id, f.floor_code, f.floor_status
-           ORDER BY f.floor_code));
+           ORDER BY f.floor_code);
   SELECT JSON_OBJECT('floors' VALUE NVL(v, '[]') FORMAT JSON RETURNING CLOB) INTO v FROM dual;
   qspark_json(v);
 END;!');

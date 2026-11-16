@@ -26,6 +26,17 @@ All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-
 
 **Route count:** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, **63 become ORDS handlers** across **52 templates** (+1 legacy `slots` alias = 53 templates / 64 handlers). ORDS object names live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
 
+**Resolved 555s:** The following handlers were returning ORDS 555 until `oracle/08c_ords_writes.sql` and `oracle/08b_ords_reads.sql` fixes were applied:
+
+| Handler | Bug | Fix |
+|---|---|---|
+| `POST /api/bookings/hold` | `EXTRACT(HOUR FROM CAST(... AS DATE))` — `EXTRACT(HOUR` needs a `TIMESTAMP`, not `DATE` | Removed redundant `CAST(... AS DATE)`, now `EXTRACT(HOUR FROM v_from)` |
+| `POST /api/qr/scan`, `POST /api/admin/qr/scan` | `CAST(x AS TIMESTAMP(0))` — precision not allowed in `CAST` | Changed to `CAST(x AS TIMESTAMP)` |
+| `GET /api/bookings/:ref` | Extra `)` in scalar-subquery `RETURNING CLOB` | Removed trailing `))` |
+| `GET /api/admin/reports/occupancy` | Extra `)` after inline view `ORDER BY` | Removed trailing `)` |
+| `GET /api/super-admin/analytics/floor-heatmap` | Extra `)` after inline view `ORDER BY` | Removed trailing `)` |
+| `?actor_role=` privilege-escalation | Query param `?actor_role=SUPER_ADMIN` trusted from client; now derived from `qspark_users` row | Removed `v_role := NVL(:actor_role, 'CUSTOMER')` from DECLARE; role derived from DB row |
+
 **Re-running ORDS scripts:** `oracle/08a_ords_helpers.sql` → `08b_ords_reads.sql` → `08c_ords_writes.sql` **as a set**. `08a` alone recreates its 53 templates and cascades away all handlers (they go 404 until `08b`+`08c` are re-run).
 
 ---

@@ -49,7 +49,22 @@ All checks performed through `http://localhost:5000` → `src/services/ords.py` 
 - POST handlers (direct ORDS check): `api/bookings/NOPE/confirm` → `{"code":404,"error":"Booking not found"}` (no 555); `api/admin/users` empty body → `{"code":400,"error":"full_name, phone, username and password_hash are required"}` (proves `:body` parsed via `p_mimes_allowed='application/json'`)
 - `oracle/08a`→`08b`→`08c` re-run → `HANDLER_COUNT 66`, zero compiler errors. Running `08a` alone deletes handlers (404 until `08b`+`08c` re-run).
 
-Not yet verified: full money-flow write vertical through Flask (hold → confirm → scan → cancel → reconciliation). See `oracle conversation with AI.md` §16.
+### ORDS 555 fixes (2026-11-16)
+
+The following handlers were returning ORDS status 555 (unhandled exception / HTML error page) until the script fixes were applied. All are now returning HTTP 200 with valid JSON:
+
+| Handler | Bug | Fix |
+|---|---|---|
+| `POST /api/bookings/hold` | `EXTRACT(HOUR FROM CAST(v_from AS DATE))` — `EXTRACT(HOUR` requires a `TIMESTAMP`, not `DATE` | Removed redundant `CAST(... AS DATE)`, now `EXTRACT(HOUR FROM v_from)` |
+| `POST /api/qr/scan`, `POST /api/admin/qr/scan` | `CAST(x AS TIMESTAMP(0))` — precision not allowed in `CAST` syntax | Changed to `CAST(x AS TIMESTAMP)` |
+| `GET /api/bookings/:ref` | Extra `)` in scalar-subquery `RETURNING CLOB` | Removed trailing `))` |
+| `GET /api/admin/reports/occupancy` | Extra `)` after inline view `ORDER BY` | Removed trailing `)` |
+| `GET /api/super-admin/analytics/floor-heatmap` | Extra `)` after inline view `ORDER BY` | Removed trailing `)` |
+| `?actor_role=` privilege-escalation | Query param `?actor_role=SUPER_ADMIN` trusted from client; now derived from `qspark_users` row | Removed `v_role := NVL(:actor_role, 'CUSTOMER')` from DECLARE; role derived from DB row |
+
+All six handlers now return 200 JSON instead of 555. The compile sweep (`DBMS_SQL.PARSE` over all module handlers) confirms `handlers with compile errors: 0`.
+
+Not yet verified: full money-flow write vertical through Flask (hold → confirm → cancel → reconciliation). See `oracle conversation with AI.md` §16.
 
 ## Baseline before this change (historical)
 

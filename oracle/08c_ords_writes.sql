@@ -60,7 +60,7 @@ BEGIN
   qspark_h('api/bookings/hold', 'POST', q'!
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
-  v_role VARCHAR2(20) := NVL(:actor_role, 'CUSTOMER');
+  v_role VARCHAR2(20);
   v_slot NUMBER := qspark_num(JSON_VALUE(:body, '$.slot_id'));
   v_vnum VARCHAR2(20) := UPPER(TRIM(JSON_VALUE(:body, '$.vehicle_number')));
   v_fmt VARCHAR2(10) := NVL(JSON_VALUE(:body, '$.vehicle_format'), 'std1');
@@ -70,6 +70,7 @@ DECLARE
   v_ref VARCHAR2(50); v_from_s VARCHAR2(20); v_until_s VARCHAR2(20);
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
   IF v_slot IS NULL OR v_vnum IS NULL
      OR JSON_VALUE(:body, '$.booked_from') IS NULL
      OR JSON_VALUE(:body, '$.booked_until') IS NULL THEN
@@ -86,7 +87,7 @@ BEGIN
     v_until := TO_TIMESTAMP(REPLACE(SUBSTR(JSON_VALUE(:body, '$.booked_until'), 1, 19), 'T', ' '), 'YYYY-MM-DD HH24:MI:SS');
   EXCEPTION WHEN OTHERS THEN qspark_err(400, 'Invalid datetime format'); RETURN;
   END;
-  IF EXTRACT(HOUR FROM CAST(v_from AS DATE)) < 5 OR EXTRACT(HOUR FROM CAST(v_until AS DATE)) > 23 THEN
+  IF EXTRACT(HOUR FROM v_from) < 5 OR EXTRACT(HOUR FROM v_until) > 23 THEN
     qspark_err(400, 'Bookings allowed only between 05:00 and 23:00'); RETURN;
   END IF;
   v_dur := ROUND((CAST(v_until AS DATE) - CAST(v_from AS DATE)) * 24, 2);
@@ -158,12 +159,13 @@ END;!');
 DECLARE
   v CLOB;
   v_uid NUMBER := qspark_num(:actor_user_id);
-  v_role VARCHAR2(20) := NVL(:actor_role, 'CUSTOMER');
+  v_role VARCHAR2(20);
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_amt NUMBER; v_status VARCHAR2(20);
   v_wallet NUMBER; v_sa NUMBER; v_sa_wallet NUMBER; v_new NUMBER; v_sa_new NUMBER;
   v_cid NUMBER; v_sid NUMBER; v_cnt NUMBER; v_ctl VARCHAR2(20); v_floor VARCHAR2(20);
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
   IF qspark_system_online = 0 AND v_role NOT IN ('ADMIN', 'SUPER_ADMIN') THEN
     qspark_err(503, 'System is OFFLINE'); RETURN;
   END IF;
@@ -316,17 +318,18 @@ END;!');
   qspark_h('api/qr/scan', 'POST', q'!
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
-  v_role VARCHAR2(20) := NVL(:actor_role, 'CUSTOMER');
+  v_role VARCHAR2(20);
   v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference');
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
   v_slotno VARCHAR2(20); v_vnum VARCHAR2(20); v_name VARCHAR2(100);
   v_or NUMBER; v_until TIMESTAMP(0); v_wallet NUMBER; v_cnt NUMBER;
   v_hours NUMBER := 0; v_amt NUMBER := 0; v_new NUMBER; v_sa NUMBER; v_sa_w NUMBER;
-  v_sa_new NUMBER; v_cid NUMBER; v_sid NUMBER; v_now TIMESTAMP(0) := CAST(SYSTIMESTAMP AS TIMESTAMP(0));
+  v_sa_new NUMBER; v_cid NUMBER; v_sid NUMBER; v_now TIMESTAMP(0) := CAST(SYSTIMESTAMP AS TIMESTAMP);
   v_exit TIMESTAMP(0);
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
   IF v_ref IS NULL THEN qspark_err(400, 'booking_reference required'); RETURN; END IF;
   IF v_method NOT IN ('QR', 'MANUAL') THEN v_method := 'QR'; END IF;
 
@@ -417,17 +420,18 @@ END;!');
   qspark_h('api/admin/qr/scan', 'POST', q'!
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
-  v_role VARCHAR2(20) := NVL(:actor_role, 'CUSTOMER');
+  v_role VARCHAR2(20);
   v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference');
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
   v_slotno VARCHAR2(20); v_vnum VARCHAR2(20); v_name VARCHAR2(100);
   v_or NUMBER; v_until TIMESTAMP(0); v_wallet NUMBER; v_cnt NUMBER;
   v_hours NUMBER := 0; v_amt NUMBER := 0; v_new NUMBER; v_sa NUMBER; v_sa_w NUMBER;
-  v_sa_new NUMBER; v_cid NUMBER; v_sid NUMBER; v_now TIMESTAMP(0) := CAST(SYSTIMESTAMP AS TIMESTAMP(0));
+  v_sa_new NUMBER; v_cid NUMBER; v_sid NUMBER; v_now TIMESTAMP(0) := CAST(SYSTIMESTAMP AS TIMESTAMP);
   v_exit TIMESTAMP(0);
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
   IF v_ref IS NULL THEN qspark_err(400, 'booking_reference required'); RETURN; END IF;
   IF v_method NOT IN ('QR', 'MANUAL') THEN v_method := 'QR'; END IF;
   BEGIN
