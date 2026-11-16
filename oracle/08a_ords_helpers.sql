@@ -99,7 +99,7 @@ BEGIN
     p_method         => p_method,
     p_source_type    => 'plsql/block',
     p_items_per_page => 0,
-    p_mimes_allowed  => NULL,
+    p_mimes_allowed  => 'application/json',
     p_comments       => NULL,
     p_source         => p_source);
 END;
