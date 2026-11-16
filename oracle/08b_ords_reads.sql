@@ -180,7 +180,7 @@ BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'floor_id' VALUE floor_id, 'floor_code' VALUE floor_code,
            'floor_status' VALUE floor_status, 'total_slots' VALUE total_slots,
-           'available_slots' VALUE available_slots) RETURNING CLOB)
+           'available_slots' VALUE COALESCE(available_slots, 0) RETURNING CLOB)
     INTO v
     FROM (SELECT f.floor_id, f.floor_code, f.floor_status,
                  COUNT(s.slot_id) AS total_slots,
@@ -217,6 +217,8 @@ END;!');
 DECLARE v CLOB; n NUMBER;
 BEGIN
   IF qspark_num(:actor_user_id) IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT COUNT(*) INTO v_cnt FROM qspark_users WHERE user_id = qspark_num(:actor_user_id);
+  IF v_cnt = 0 THEN qspark_err(404, 'User not found in system'); RETURN; END IF;
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'booking_id' VALUE booking_id, 'booking_reference' VALUE booking_reference,
            'user_id' VALUE user_id, 'slot_id' VALUE slot_id,
@@ -289,9 +291,11 @@ EXCEPTION WHEN NO_DATA_FOUND THEN qspark_err(404, 'Booking not found');
 END;!');
 
   qspark_h('api/bookings/wallet/transactions/me', 'GET', q'!
-DECLARE v CLOB; b NUMBER;
+DECLARE v CLOB; b NUMBER; v_cnt NUMBER;
 BEGIN
   IF qspark_num(:actor_user_id) IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
+  SELECT COUNT(*) INTO v_cnt FROM qspark_users WHERE user_id = qspark_num(:actor_user_id);
+  IF v_cnt = 0 THEN qspark_err(404, 'User not found in system'); RETURN; END IF;
   SELECT wallet_balance INTO b FROM qspark_users WHERE user_id = qspark_num(:actor_user_id);
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'transaction_reference' VALUE transaction_reference,
