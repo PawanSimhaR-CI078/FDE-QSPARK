@@ -7,6 +7,8 @@
 This document describes the complete database design for the QSPARK Smart Parking Slot Booking and Management System.
 The schema consists of exactly 11 core tables with full integrity constraints, triggers, and relationships.
 
+**Data location:** As of 2026-11-16, all 11 `QSPARK_*` tables live in the Oracle `NOV_2026_BATCH` schema, exposed through ORDS module `qsparking.api.v3`. Flask proxies every `/api/*` data call to ORDS via `src/services/ords.py` and injects `?actor_user_id=` / `?actor_role=` from the session. SQLite `database/parking_local.db` remains in use **only** for authentication (password hashes, sessions, roles) — it is no longer the source of booking/wallet/slot data.
+
 All 11 tables contain the six mandatory metadata columns at the end:
 - `created_by` (FOREIGN KEY → users.user_id)
 - `created_at` (default: current timestamp)

@@ -32,6 +32,25 @@ Only smoke checks actually performed against `database/parking_local.db` are lis
 - `PRAGMA foreign_key_check` → 0 issues after all CSV imports and user renumber.
 - Imported: users (50), floors (4), vehicle_types (2), parking_slots (256), bookings (49), wallet_transactions (111), cancellation_rules (4), revenue_collections (49), booking_events (98).
 
+### Flask → ORDS proxy verification (2026-11-16, against `NOV_2026_BATCH` via ORDS)
+
+All checks performed through `http://localhost:5000` → `src/services/ords.py` → `ords/nov_2026_batch/qsparking/api/v3/`:
+
+- `GET /health` → 200 `{"service":"QSPARK","status":"ok"}` (Flask-native, bypasses ORDS)
+- `GET /api/system/status` → 200 `{"system_status":"ONLINE"}` (proxied to ORDS)
+- `GET /api/slots/floors` → 200 JSON items (B3 53/64 available, B1 45/64 available, …)
+- `GET /api/slots/vehicle-types` → 200 JSON items (2-Wheeler ₹5/hr, 4-Wheeler ₹10/hr)
+- `GET /api/admin/bookings` → 200 `{"items":[…56 items], total:56}` (RETURNING CLOB fix confirmed; payload ~24 KB, no ORA-40478)
+- `GET /api/admin/users` → 200 `{"items":[…51 users]}` (no password_hash leaked)
+- `GET /api/admin/dashboard` → 200 `{total_slots:256, available_slots:211, reserved_slots:42, occupied_slots:2, …}`
+- `POST /api/auth/login` (CSRF token from `/login` meta tag + session cookie) → 200 user object, wallet_balance 20115.0
+- Protected GET without session cookie → 401 `{"code":401,"error":"Authentication required"}`
+- POST without `X-CSRFToken` → 400 `{"csrf":true}`
+- POST handlers (direct ORDS check): `api/bookings/NOPE/confirm` → `{"code":404,"error":"Booking not found"}` (no 555); `api/admin/users` empty body → `{"code":400,"error":"full_name, phone, username and password_hash are required"}` (proves `:body` parsed via `p_mimes_allowed='application/json'`)
+- `oracle/08a`→`08b`→`08c` re-run → `HANDLER_COUNT 66`, zero compiler errors. Running `08a` alone deletes handlers (404 until `08b`+`08c` re-run).
+
+Not yet verified: full money-flow write vertical through Flask (hold → confirm → scan → cancel → reconciliation). See `oracle conversation with AI.md` §16.
+
 ## Baseline before this change (historical)
 
 | Command | Result |

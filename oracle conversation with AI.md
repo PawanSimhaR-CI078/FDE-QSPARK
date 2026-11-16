@@ -27,10 +27,10 @@
 | Source DB (truth) | `database/parking_local.db` (SQLite 3.50.4, integrity OK) |
 | Target schema | `NOV_2026_BATCH` (shared by the 18-intern batch — see §4) |
 | SQL Developer connection name | `QSPARK` |
-| Phase | 0 — teardown done; 1 — schema creation (generated, pending execution) |
-| Done | Preflight (Oracle 19c, AL32UTF8, BYTE semantics, privileges), FK cross-check, Steps A/B/C (drop + module delete + URL capture), Step D (0 active QSPARK_ objects), `02_schema.sql`, `export_sqlite_to_oracle.py` + `03_data.sql` (688 rows), `04_identity.sql` |
-| In progress | Run `02_schema.sql` -> `03_data.sql` -> `04_identity.sql` in SQL Developer; then `05_package.sql` |
-| Blocked on you | Preflight leftovers (Oracle version, NLS charset, privileges); new-schema column sizing sign-off |
+| Phase | 3 — ORDS layer complete; Flask proxy live |
+| Done | Preflight, Steps A/B/C/D, `02_schema.sql`, `03_data.sql`+`03b_data_fix.sql`, `04_identity.sql`, `05_package.sql` (VALID), `07_view_slots_live.sql`, `08a`+`08b`+`08c` (66 handlers, `p_mimes_allowed='application/json'`), `QSPARK_PROBE`, `health` GET verified 200 |
+| In progress | End-to-end write test through Flask (hold → confirm → scan → cancel → reconciliation); §10 next action |
+| Blocked on you | Full money-flow smoke test through Postman via Flask (holds write to Oracle `NOV_2026_BATCH`) |
 | Dropped so far | **8 old tables** (`QSPARK_AUDIT_LOGS`, `QSPARK_AUDIT_TRACK`, `QSPARK_BOOKINGS`, `QSPARK_FLOORS`, `QSPARK_PARKING_SLOTS`, `QSPARK_USERS`, `QSPARK_VEHICLE_TYPES`, `QSPARK_WALLET_TRANSACTIONS`) + module `qsparking.api.v2` (9 handlers) |
 | Committed changes | none yet |
 
@@ -239,6 +239,16 @@ Rules: browser never calls ORDS. JSON keys aliased quoted-lowercase. Dates retur
 
 ---
 
+- **2026-11-16** — `oracle/08a_ords_helpers.sql`: `p_mimes_allowed` changed from `NULL` to `'application/json'` so ORDS parses POST request bodies (`:body` bind). Without this every POST returned 555 (ORDS-25001); after it all POSTs return the JSON `code`-contract (verified: confirm bogus ref → `{"code":404}`, empty users POST → `{"code":400}`, no-body confirm/cancel → `{"code":404}`).
+- **2026-11-16** — `src/services/ords.py` rewritten: `ords_get`/`ords_post`/`ords_put`/`ords_delete` forward to `{ORDS_BASE_URL}/qsparking/api/v3/<path>`; `ords_response()` maps body `code` → real HTTP status; `actor_from_session()` injects `?actor_user_id=` / `?actor_role=` from Flask session; never raises (network errors → 502).
+- **2026-11-16** — All API blueprints rewritten to proxy to ORDS: `slots.py` (floors, vehicle-types, availability, slot detail), `bookings.py` (hold/confirm/cancel/get/my/wallet-tx with auth guard), `admin.py` (dashboard/bookings/users/wallet/slots/rules/floors/master), `reports.py` (JSON to ORDS; CSV stays in Flask), `super_admin.py` (admins/floors/slots/wallet/analytics/cancel-any/db-tables stays Flask), `system.py` (status/session/system-status), `qr.py` (scan to ORDS; generate PNG stays Flask). `auth.py` untouched (Flask-native: login/logout/me/setup-admin/session-end).
+- **2026-11-16** — `.env`: `ORDS_BASE_URL=https://ga97be9115f23e9-moviestreamworkshop.adb.ap-mumbai-1.oraclecloudapps.com/ords/nov_2026_batch`.
+- **2026-11-16** — `08a` re-run alone deletes handlers: `ORDS.DEFINE_TEMPLATE` recreates the template and cascades away its handlers. Running `08a` alone wiped all 64 handlers (slots_floors/admin_bookings/hold all went 404; only `health` survived). Rule: **run `08a` → `08b` → `08c` as a set, never `08a` alone.** Re-ran all three → `HANDLER_COUNT 66` (64 routes + 2 probe leftovers), zero compiler errors.
+- **2026-11-16** — Live ORDS verified via `fetch`: all 5 GETs 200 JSON (floors, vehicle-types, admin_bookings 56 items, admin_users 51 items, dashboard). All POSTs return JSON contract (no more 555/404).
+- **2026-11-16** — Flask proxy verified: `GET /health` 200; `GET /api/slots/floors` 200; `GET /api/system/status` 200; protected GETs return 401 without session. CSRF still enforced on POST/PUT/PATCH/DELETE via `X-CSRFToken` header.
+- **2026-11-16** — Postman login end-to-end verified: `GET /login` sets session cookie; copy `csrf-token` meta tag value → `X-CSRFToken` header → `POST /api/auth/login` with `{"username":"pawan.simha","password":"pawan.simha"}` → **200** with user object `{user_id:1, role:SUPER_ADMIN, wallet_balance:20115.0}`. Credentials verified valid directly against SQLite (`password_hash` matches).
+- **2026-11-16** — Git commits: `811f8c2` (RETURNING CLOB + total fix), `7ecf7e6` (Flask ORDS proxy rewrite), `d65001d` (p_mimes_allowed → application/json). All pushed to `origin/main`.
+
 ## 15. Risks
 
 - **Shared-schema credential exposure.** Flask will hold the batch schema password in `.env`; every batch member with that credential can read `QSPARK_*` data directly. Company-setup limitation.
@@ -252,16 +262,17 @@ Rules: browser never calls ORDS. JSON keys aliased quoted-lowercase. Dates retur
 
 ## 16. Next action (single step)
 
-**[YOU] Rewrite `oracle/05_package.sql` with correct date arithmetic.**
+**[YOU] Test one full write vertical through Flask + Postman.**
 
-The package compilation failed with three PL/SQL errors all stemming from date arithmetic:
-- `PLS-00306: wrong number or types of arguments in call to 'TRUNC'` (line 54)
-- `ORA-00932: inconsistent datatypes: expected NUMBER got TIMESTAMP` (lines 269, 275)
-- `PLS-00306: wrong number or types of arguments in call to '*'` (lines 273, 279)
+Prerequisite: you already did `GET /login` (session cookie set) and copied the `csrf-token` meta value into `X-CSRFToken`.
 
-These errors occur because `TRUNC()` and date subtraction between `TIMESTAMP` values produce `INTERVAL DAY TO SECOND`, which cannot be directly multiplied with `NUMERIC`. The fix is to use `NUMTODSINTERVAL()` or `EXTRACT(DAY FROM ...)` to convert the interval to a pure NUMBER of days before arithmetic.
+1. `POST http://localhost:5000/api/bookings/hold` — body `{"slot_id":1,"vehicle_number":"KA 01 AB 1234","booked_from":"2026-11-20T10:00:00","booked_until":"2026-11-20T14:00:00","vehicle_format":"std1"}` → expect **201** with `booking_reference`.
+2. `POST http://localhost:5000/api/bookings/{ref}/confirm` — body `{}` → expect **200** `booking_status:"CONFIRMED"`.
+3. `POST http://localhost:5000/api/bookings/{ref}/cancel` — body `{}` → expect **200** `booking_status:"CANCELLED"` with refund + revenue reversal.
 
-**Then paste back:** (a) the compile result (empty log = success, or exact error messages), (b) trigger test `INSERT ... SELECT floor_id` returning `5`, (c) table counts `51/4/2/4/256/56/137/100/16/61/1`.
+If any step returns 502, ORDS is unreachable → check `.env` `ORDS_BASE_URL`. If 400/401 → re-grab the CSRF token from a fresh `GET /login`. If 555 → ORDS handler threw; paste the `ORA-` text from the ORDS error page.
+
+Expected result: reconciliation balanced (wallet net movement == sum of revenue_collections legs). Paste the three responses back.
 
 ---
 

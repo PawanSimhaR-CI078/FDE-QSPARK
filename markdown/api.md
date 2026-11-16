@@ -18,6 +18,18 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 ---
 
+## ORDS proxy layer (Flask → Oracle `NOV_2026_BATCH`)
+
+All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call.
+
+**Flask-only routes (never touch ORDS):** `auth/login`, `auth/setup-admin` (password hashing), `auth/logout`, `auth/session/end`, `auth/me` (cookie only), the four CSV exports, `qr/generate` (PNG), `super-admin/db-tables/:table`.
+
+**Route count:** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, **63 become ORDS handlers** across **52 templates** (+1 legacy `slots` alias = 53 templates / 64 handlers). ORDS object names live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
+
+**Re-running ORDS scripts:** `oracle/08a_ords_helpers.sql` → `08b_ords_reads.sql` → `08c_ords_writes.sql` **as a set**. `08a` alone recreates its 53 templates and cascades away all handlers (they go 404 until `08b`+`08c` are re-run).
+
+---
+
 ## Authentication
 
 ### POST /api/auth/login
