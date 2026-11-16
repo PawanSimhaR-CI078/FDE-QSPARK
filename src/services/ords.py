@@ -4,12 +4,17 @@ Calls the qsparking.api.v3 module instead of touching SQLite directly.
 Configuration comes from ORDS_BASE_URL, e.g.
     ORDS_BASE_URL=https://<host>/ords/nov_2026_batch
 Read at call time so .env load order does not matter.
+
+Every ORDS response is HTTP 200 with a `code` key in the JSON body.
+The Flask proxy maps `code` -> real HTTP status via ords_response().
+Identity (?actor_user_id / ?actor_role) is injected from the Flask session.
 """
 
 import os
 from typing import Any, Optional, Tuple
 
 import requests
+from flask import jsonify, session
 
 DEFAULT_TIMEOUT = 30
 
@@ -25,7 +30,7 @@ def _base_url() -> str:
 
 
 def _url(path: str) -> str:
-    return f"{_base_url()}/{'/' if not path.startswith('/') else ''}{path}"
+    return f"{_base_url()}/qsparking/api/v3/{path.lstrip('/')}"
 
 
 def _split(resp: requests.Response) -> Tuple[int, Any]:
@@ -35,19 +40,82 @@ def _split(resp: requests.Response) -> Tuple[int, Any]:
         return resp.status_code, resp.text
 
 
-def ords_get(path: str, params: Optional[dict] = None) -> Tuple[int, Any]:
+def _inject_actor(params: Optional[dict], actor_user_id: Optional[int],
+                  actor_role: Optional[str]) -> dict:
+    """Add actor_user_id / actor_role query params for ORDS identity."""
+    if params is None:
+        params = {}
+    if actor_user_id is not None:
+        params["actor_user_id"] = actor_user_id
+    if actor_role is not None:
+        params["actor_role"] = actor_role
+    return params
+
+
+def actor_from_session() -> Tuple[Optional[int], Optional[str]]:
+    """Return (actor_user_id, actor_role) from Flask session, or (None, None)."""
+    return session.get("user_id"), session.get("role")
+
+
+def ords_get(path: str, params: Optional[dict] = None,
+             actor_user_id: Optional[int] = None,
+             actor_role: Optional[str] = None) -> Tuple[int, Any]:
     """GET an ORDS path. Returns (status_code, json_or_text). Never raises."""
     try:
+        params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.get(_url(path), params=params, timeout=DEFAULT_TIMEOUT))
     except Exception as exc:
         return 0, str(exc)
 
 
 def ords_post(path: str, json: Optional[dict] = None,
-              params: Optional[dict] = None) -> Tuple[int, Any]:
+              params: Optional[dict] = None,
+              actor_user_id: Optional[int] = None,
+              actor_role: Optional[str] = None) -> Tuple[int, Any]:
     """POST an ORDS path. Returns (status_code, json_or_text). Never raises."""
     try:
+        params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.post(_url(path), json=json, params=params,
                                     timeout=DEFAULT_TIMEOUT))
     except Exception as exc:
         return 0, str(exc)
+
+
+def ords_put(path: str, json: Optional[dict] = None,
+             params: Optional[dict] = None,
+             actor_user_id: Optional[int] = None,
+             actor_role: Optional[str] = None) -> Tuple[int, Any]:
+    """PUT an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    try:
+        params = _inject_actor(params, actor_user_id, actor_role)
+        return _split(requests.put(_url(path), json=json, params=params,
+                                   timeout=DEFAULT_TIMEOUT))
+    except Exception as exc:
+        return 0, str(exc)
+
+
+def ords_delete(path: str, params: Optional[dict] = None,
+                actor_user_id: Optional[int] = None,
+                actor_role: Optional[str] = None) -> Tuple[int, Any]:
+    """DELETE an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    try:
+        params = _inject_actor(params, actor_user_id, actor_role)
+        return _split(requests.delete(_url(path), params=params,
+                                      timeout=DEFAULT_TIMEOUT))
+    except Exception as exc:
+        return 0, str(exc)
+
+
+def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
+    """Convert ORDS (status_code, body) to Flask (jsonify(body), http_status).
+
+    ORDS always returns HTTP 200 with a `code` key in the JSON body.
+    The Flask proxy maps `code` -> real HTTP status. When `code` is absent,
+    assume 200. Network failures (status 0) return 502.
+    """
+    status, body = resp
+    if status == 0:
+        return jsonify({"error": body, "code": 502}), 502
+    if isinstance(body, dict) and "code" in body:
+        return jsonify(body), int(body["code"])
+    return jsonify(body), 200

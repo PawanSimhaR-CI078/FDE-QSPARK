@@ -1,20 +1,19 @@
-"""Slot availability endpoints.
+"""Slot availability endpoints — all proxied to ORDS.
 
 `control_status` is the stored state (ACTIVE / ADMIN_RESERVED / MAINTENANCE / INACTIVE).
 The live `status` (AVAILABLE / RESERVED / OCCUPIED / MAINTENANCE / INACTIVE) is computed
-from bookings and booking_events and is never stored.
+by the ORDS `QSPARK_V_SLOTS_LIVE` view.
 
-`/availability` is rewired to ORDS (`qsparking.api.v3/slots`). The other routes
-still read SQLite. `_LIVE_STATUS_SQL` is imported by admin.py, reports.py and
-super_admin.py — keep it.
+`_LIVE_STATUS_SQL` is kept for import by admin.py, reports.py and super_admin.py
+until those modules are also fully proxied.
 """
 
 from flask import Blueprint, jsonify, request, current_app
-from src.services.db import get_connection
+from src.services.ords import ords_get, ords_response
 
 slots_bp = Blueprint("slots", __name__, url_prefix="/api/slots")
 
-# Live state: an open ENTRY event (no matching EXIT) means the vehicle is inside.
+# Live state SQL — kept for modules that still import it.
 _LIVE_STATUS_SQL = """
     CASE
         WHEN s.control_status = 'INACTIVE' THEN 'INACTIVE'
@@ -45,34 +44,14 @@ _COLORS = {
 @slots_bp.get("/floors")
 def floors():
     """Floors with live capacity counts (used by the booking wizard)."""
-    conn = get_connection(current_app.config["DATABASE_PATH"])
-    try:
-        rows = conn.execute(
-            f"""SELECT f.floor_id, f.floor_code, f.floor_status,
-                       COUNT(s.slot_id) AS total_slots,
-                       SUM(CASE WHEN {_LIVE_STATUS_SQL} = 'AVAILABLE' THEN 1 ELSE 0 END) AS available_slots
-                FROM floors f
-                LEFT JOIN parking_slots s ON s.floor_id = f.floor_id
-                WHERE f.floor_status != 'INACTIVE'
-                GROUP BY f.floor_id, f.floor_code, f.floor_status
-                ORDER BY f.floor_code"""
-        ).fetchall()
-        return jsonify({"items": [dict(r) for r in rows]})
-    finally:
-        conn.close()
+    status, body = ords_get("api/slots/floors")
+    return ords_response((status, body))
 
 
 @slots_bp.get("/vehicle-types")
 def vehicle_types():
-    conn = get_connection(current_app.config["DATABASE_PATH"])
-    try:
-        rows = conn.execute(
-            """SELECT vehicle_type_id, type_name, hourly_rate, overstay_rate, is_active
-               FROM vehicle_types WHERE is_active = 1 ORDER BY vehicle_type_id"""
-        ).fetchall()
-        return jsonify({"items": [dict(r) for r in rows]})
-    finally:
-        conn.close()
+    status, body = ords_get("api/slots/vehicle-types")
+    return ords_response((status, body))
 
 
 @slots_bp.get("/availability")
@@ -80,66 +59,41 @@ def availability():
     """Slots with live status.
 
     Query params: floor_id, vehicle_type_id (both optional).
-    Data comes from direct SQLite; filtering and colour mapping happen here
-    so the response shape stays identical to the ORDS version.
+    Proxies to ORDS, then adds color mapping and total so the response
+    shape stays identical to the previous SQLite version.
     """
     floor_id = request.args.get("floor_id", type=int)
     vehicle_type_id = request.args.get("vehicle_type_id", type=int)
 
-    from src.services.db import get_connection as _get_conn
-    conn = _get_conn(current_app.config["DATABASE_PATH"])
-    try:
-        sql = f"""SELECT s.slot_id, s.slot_number, s.floor_id, s.vehicle_type_id,
-                         s.control_status,
-                         {_LIVE_STATUS_SQL} AS status,
-                         f.floor_code, vt.type_name AS vehicle_type,
-                         vt.hourly_rate, vt.overstay_rate
-                  FROM parking_slots s
-                  JOIN floors f ON f.floor_id = s.floor_id
-                  JOIN vehicle_types vt ON vt.vehicle_type_id = s.vehicle_type_id
-                  WHERE 1=1"""
-        params = []
-        if floor_id is not None:
-            sql += " AND s.floor_id = ?"
-            params.append(floor_id)
-        if vehicle_type_id is not None:
-            sql += " AND s.vehicle_type_id = ?"
-            params.append(vehicle_type_id)
-        sql += " ORDER BY s.floor_id, s.slot_number"
+    params = {}
+    if floor_id is not None:
+        params["floor_id"] = floor_id
+    if vehicle_type_id is not None:
+        params["vehicle_type_id"] = vehicle_type_id
 
-        items = []
-        for r in conn.execute(sql, params).fetchall():
-            item = dict(r)
+    status, body = ords_get("api/slots/availability", params=params)
+    if status != 200:
+        return ords_response((status, body))
+
+    items = body.get("items", []) if isinstance(body, dict) else []
+    for item in items:
+        item["color"] = _COLORS.get(item.get("status", ""), "grey")
+        try:
             item["hourly_rate"] = float(item.get("hourly_rate") or 0)
             item["overstay_rate"] = float(item.get("overstay_rate") or 0)
-            item["color"] = _COLORS.get(item.get("status", ""), "grey")
-            items.append(item)
+        except (TypeError, ValueError):
+            item["hourly_rate"] = 0
+            item["overstay_rate"] = 0
 
-        return jsonify({
-            "items": items,
-            "floor_id": floor_id,
-            "vehicle_type_id": vehicle_type_id,
-            "total": len(items),
-        })
-    finally:
-        conn.close()
+    return jsonify({
+        "items": items,
+        "floor_id": floor_id,
+        "vehicle_type_id": vehicle_type_id,
+        "total": len(items),
+    })
 
 
 @slots_bp.get("/<int:slot_id>")
 def get_slot(slot_id):
-    conn = get_connection(current_app.config["DATABASE_PATH"])
-    try:
-        row = conn.execute(
-            f"""SELECT s.*, {_LIVE_STATUS_SQL} AS status,
-                       f.floor_code, vt.type_name AS vehicle_type
-                FROM parking_slots s
-                JOIN floors f ON f.floor_id = s.floor_id
-                JOIN vehicle_types vt ON vt.vehicle_type_id = s.vehicle_type_id
-                WHERE s.slot_id = ?""",
-            (slot_id,),
-        ).fetchone()
-        if row is None:
-            return jsonify({"error": "Slot not found", "code": 404}), 404
-        return jsonify(dict(row))
-    finally:
-        conn.close()
+    status, body = ords_get(f"api/slots/{slot_id}")
+    return ords_response((status, body))
