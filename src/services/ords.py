@@ -59,11 +59,13 @@ def actor_from_session() -> Tuple[Optional[int], Optional[str]]:
 
 def ords_get(path: str, params: Optional[dict] = None,
              actor_user_id: Optional[int] = None,
-             actor_role: Optional[str] = None) -> Tuple[int, Any]:
+             actor_role: Optional[str] = None,
+             headers: Optional[dict] = None) -> Tuple[int, Any]:
     """GET an ORDS path. Returns (status_code, json_or_text). Never raises."""
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
-        return _split(requests.get(_url(path), params=params, timeout=DEFAULT_TIMEOUT))
+        return _split(requests.get(_url(path), params=params, headers=headers,
+                                   timeout=DEFAULT_TIMEOUT))
     except Exception as exc:
         return 0, str(exc)
 
@@ -71,12 +73,13 @@ def ords_get(path: str, params: Optional[dict] = None,
 def ords_post(path: str, json: Optional[dict] = None,
               params: Optional[dict] = None,
               actor_user_id: Optional[int] = None,
-              actor_role: Optional[str] = None) -> Tuple[int, Any]:
+              actor_role: Optional[str] = None,
+              headers: Optional[dict] = None) -> Tuple[int, Any]:
     """POST an ORDS path. Returns (status_code, json_or_text). Never raises."""
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.post(_url(path), json=json, params=params,
-                                    timeout=DEFAULT_TIMEOUT))
+                                    headers=headers, timeout=DEFAULT_TIMEOUT))
     except Exception as exc:
         return 0, str(exc)
 
@@ -94,9 +97,24 @@ def ords_put(path: str, json: Optional[dict] = None,
         return 0, str(exc)
 
 
+def ords_patch(path: str, json: Optional[dict] = None,
+               params: Optional[dict] = None,
+               actor_user_id: Optional[int] = None,
+               actor_role: Optional[str] = None,
+               headers: Optional[dict] = None) -> Tuple[int, Any]:
+    """PATCH an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    try:
+        params = _inject_actor(params, actor_user_id, actor_role)
+        return _split(requests.patch(_url(path), json=json, params=params,
+                                    headers=headers, timeout=DEFAULT_TIMEOUT))
+    except Exception as exc:
+        return 0, str(exc)
+
+
 def ords_delete(path: str, params: Optional[dict] = None,
                 actor_user_id: Optional[int] = None,
-                actor_role: Optional[str] = None) -> Tuple[int, Any]:
+                actor_role: Optional[str] = None,
+              headers: Optional[dict] = None) -> Tuple[int, Any]:
     """DELETE an ORDS path. Returns (status_code, json_or_text). Never raises."""
     try:
         params = _inject_actor(params, actor_user_id, actor_role)

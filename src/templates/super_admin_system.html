@@ -81,7 +81,8 @@
 
   async function loadAudit() {
     try {
-      var d = await QS.get('/api/super-admin/db-tables/audit_logs?page=1&per_page=100');
+      document.getElementById('auditRows').innerHTML = U.emptyRow(5, 'Audit log viewer removed (ORDS-only mode).');
+      return;
       var rows = (d.items || []).filter(function (r) {
         return r.action_type === 'SYSTEM_ONLINE' || r.action_type === 'SYSTEM_OFFLINE';
       }).slice(0, 15);

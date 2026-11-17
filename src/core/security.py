@@ -3,9 +3,11 @@
 from functools import wraps
 import time
 
+import os
+
 from flask import session, jsonify, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
-from src.services.db import get_connection
+from src.services.ords import ords_post
 
 
 def hash_password(plain_password: str) -> str:
@@ -102,21 +104,21 @@ def logout_user() -> None:
 
 
 def authenticate_user(username: str, plain_password: str):
-    """Authenticate a user by username/email and password. Returns user row or None."""
-    conn = get_connection(current_app.config["DATABASE_PATH"])
-    try:
-        row = conn.execute(
-            """SELECT * FROM users
-               WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?))
-                 AND account_status = 'ACTIVE'""",
-            (username, username),
-        ).fetchone()
-        if row is None:
-            return None
-        if not row["password_hash"]:
-            return None
-        if not verify_password(plain_password, row["password_hash"]):
-            return None
-        return dict(row)
-    finally:
-        conn.close()
+    """Authenticate a user by username/email and password. Returns user row or None.
+
+    User data (incl. the scrypt password_hash) comes from ORDS; the hash is
+    never exposed without the shared X-QSPARK-INTERNAL token.
+    """
+    token = os.getenv("QSPARK_INTERNAL_TOKEN", "")
+    status, body = ords_post("api/auth/login",
+                             json={"username": username},
+                             params={"internal_token": token})
+    if status == 0 or not isinstance(body, dict) or body.get("error"):
+        return None
+    if body.get("account_status") != "ACTIVE":
+        return None
+    if not body.get("password_hash"):
+        return None
+    if not verify_password(plain_password, body["password_hash"]):
+        return None
+    return body

@@ -18,10 +18,11 @@ pip-delete-this-directory.txt
 .env
 .env.local
 
-# SQLite database
+# SQLite database (removed from runtime; backups stay local)
 database/*.db
 database/*.sqlite
 database/*.sqlite3
+database/*.bak_*
 
 # Testing
 .pytest_cache/

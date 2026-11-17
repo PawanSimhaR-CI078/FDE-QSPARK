@@ -22,7 +22,7 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call.
 
-**Flask-only routes (never touch ORDS):** `auth/login`, `auth/setup-admin` (password hashing), `auth/logout`, `auth/session/end`, `auth/me` (cookie only), the four CSV exports, `qr/generate` (PNG), `super-admin/db-tables/:table`.
+**Flask-only routes:** `auth/login` (verifies the scrypt hash returned by ORDS `api/auth/login`), `auth/logout`, `auth/session/end`, `auth/me` (cookie + ORDS), `qr/generate` (PNG bytes; booking data from ORDS), the CSV exports (built from ORDS JSON).
 
 **Route count:** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, **63 become ORDS handlers** across **52 templates** (+1 legacy `slots` alias = 53 templates / 64 handlers). ORDS object names live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
 
@@ -58,11 +58,6 @@ All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-
 ### GET /api/auth/me
 - Roles: any authenticated
 - 200: current user object (wallet refreshed from DB); 401 otherwise
-
-### POST /api/auth/setup-admin
-- Roles: public (one-time bootstrap; guarded by env vars)
-- Creates Super Admin + default admins if none exist
-- 201 created, 409 already exists, 500 missing env config
 
 ---
 
@@ -262,9 +257,7 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 ### Bookings
 - POST `/api/super-admin/bookings/{booking_reference}/cancel` — refund + revenue reversal; 409 if entered/not cancellable
 
-### Live DB tables (read-only, whitelisted)
-- GET `/api/super-admin/db-tables/{table_name}?page=1&per_page=25`
-- Allowed: users, floors, vehicle_types, parking_slots, bookings, cancellation_rules, wallet_transactions, booking_events, audit_logs, revenue_collections, system_settings
+### (Live DB table viewer removed — all data now served by ORDS.)
 - `users` view excludes password_hash
 - 403 if table not whitelisted
 

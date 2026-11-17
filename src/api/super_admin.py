@@ -3,15 +3,10 @@
 Admin management, floors, slots, analytics, system control.
 Identity (?actor_user_id / ?actor_role) is injected from the Flask session.
 
-`db-tables/:table` stays in Flask (read-only whitelisted SQLite access).
-CSV report aliases stay in Flask (ORDS cannot stream CSV).
 """
 
-import csv
-import io
 from flask import Blueprint, jsonify, request, make_response, current_app
 from src.core.security import require_role
-from src.services.db import get_connection
 from src.services.ords import ords_get, ords_post, ords_put, ords_delete, ords_response, actor_from_session
 
 super_admin_bp = Blueprint("super_admin", __name__, url_prefix="/api/super-admin")
@@ -184,49 +179,6 @@ def cancel_any_booking(ref):
     status_code, body = ords_post(f"api/super-admin/bookings/{ref}/cancel",
                                   actor_user_id=actor_user_id, actor_role=actor_role)
     return ords_response((status_code, body))
-
-
-# ---------------------------------------------------------------------------
-# Live DB tables (read-only, whitelist) — stays in Flask
-# ---------------------------------------------------------------------------
-ALLOWED_TABLES = {
-    "users": ["user_id", "admin_id", "full_name", "email", "phone", "gender", "company_name",
-              "username", "role", "wallet_balance", "account_status", "created_at"],
-    "floors": "*",
-    "vehicle_types": "*",
-    "parking_slots": "*",
-    "bookings": "*",
-    "cancellation_rules": "*",
-    "wallet_transactions": "*",
-    "booking_events": "*",
-    "audit_logs": "*",
-    "revenue_collections": "*",
-    "system_settings": "*",
-}
-
-
-@super_admin_bp.get("/db-tables/<table_name>")
-@require_role("SUPER_ADMIN")
-def db_table(table_name):
-    if table_name not in ALLOWED_TABLES:
-        return jsonify({"error": "Table not whitelisted", "code": 403}), 403
-    page = max(1, request.args.get("page", 1, type=int))
-    per_page = min(100, max(1, request.args.get("per_page", 25, type=int)))
-    offset = (page - 1) * per_page
-    conn = get_connection(current_app.config["DATABASE_PATH"])
-    try:
-        cols = ALLOWED_TABLES[table_name]
-        if cols == "*":
-            rows = conn.execute(f"SELECT * FROM {table_name} LIMIT ? OFFSET ?", (per_page, offset)).fetchall()
-        else:
-            rows = conn.execute(
-                f"SELECT {', '.join(cols)} FROM {table_name} LIMIT ? OFFSET ?", (per_page, offset)
-            ).fetchall()
-        total = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
-        return jsonify({"table": table_name, "page": page, "per_page": per_page,
-                        "total": total, "items": [dict(r) for r in rows]})
-    finally:
-        conn.close()
 
 
 # ---------------------------------------------------------------------------

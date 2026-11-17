@@ -13,8 +13,8 @@ Before planning or changing code, read:
 
 After implementation begins, also keep these generated technical documents accurate:
 
-- `schema.sql` — executable SQLite schema; authoritative for the actual database structure.
-- `markdown/db.md` — human-readable explanation of the exact schema in `schema.sql`.
+- `oracle/02_schema.sql` — authoritative Oracle schema (ORDS is the only data store; no SQLite).
+- `markdown/db.md` — human-readable explanation of the Oracle schema.
 - `markdown/api.md` — actual routes, permissions, request and response contracts.
 - `markdown/test_results.md` — test cases actually run and their real results.
 
@@ -75,7 +75,7 @@ If the user's requirements conflict with the existing code, report the conflict 
 ## Production configuration
 
 - Development: `python run.py` (`debug=True`, HTTP, no `Secure` cookie). Never use this server in production.
-- Production entry point: `waitress-serve --listen=0.0.0.0:8000 --call app:create_app` behind an HTTPS reverse proxy, with `APP_ENV=production`, a real `SECRET_KEY`, `SESSION_COOKIE_SECURE=1` and an absolute `DATABASE_PATH`.
+- Production entry point: `waitress-serve --listen=0.0.0.0:8000 --call app:create_app` behind an HTTPS reverse proxy, with `APP_ENV=production`, a real `SECRET_KEY`, `SESSION_COOKIE_SECURE=1`, a valid `ORDS_BASE_URL` and `QSPARK_INTERNAL_TOKEN`.
 - Full procedure (dependencies, seed, CSS build, backup/restore, troubleshooting) is in `markdown/deployment.md`. Keep it accurate when config changes.
 
 ## Technology baseline

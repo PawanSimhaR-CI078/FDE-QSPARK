@@ -2,7 +2,7 @@
 
 from flask import Blueprint, jsonify, request
 from src.core.security import require_role
-from src.services.ords import ords_get, ords_post, ords_response, actor_from_session
+from src.services.ords import ords_get, ords_patch, ords_post, ords_response, actor_from_session
 
 system_bp = Blueprint("system", __name__, url_prefix="/api/system")
 
@@ -27,8 +27,8 @@ def get_session_policy():
 def set_session_policy():
     actor_user_id, actor_role = actor_from_session()
     data = request.get_json(silent=True) or {}
-    status_code, body = ords_post("api/system/super-admin/session", json=data,
-                                  actor_user_id=actor_user_id, actor_role=actor_role)
+    status_code, body = ords_patch("api/system/super-admin/session", json=data,
+                                   actor_user_id=actor_user_id, actor_role=actor_role)
     return ords_response((status_code, body))
 
 
@@ -37,6 +37,6 @@ def set_session_policy():
 def set_status():
     actor_user_id, actor_role = actor_from_session()
     data = request.get_json(silent=True) or {}
-    status_code, body = ords_post("api/system/super-admin/system/status", json=data,
-                                  actor_user_id=actor_user_id, actor_role=actor_role)
+    status_code, body = ords_patch("api/system/super-admin/system/status", json=data,
+                                   actor_user_id=actor_user_id, actor_role=actor_role)
     return ords_response((status_code, body))

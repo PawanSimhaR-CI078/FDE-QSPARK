@@ -31,9 +31,6 @@ def create_app():
 
     app.config["ENV_NAME"] = env
     app.config["SECRET_KEY"] = secret
-    app.config["DATABASE_PATH"] = os.getenv(
-        "DATABASE_PATH", str(BASE_DIR / "database" / "parking_local.db")
-    )
     app.config["SESSION_TIMEOUT"] = int(os.getenv("SESSION_TIMEOUT", "3600"))
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=app.config["SESSION_TIMEOUT"])
     app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_CONTENT_LENGTH", str(1 * 1024 * 1024)))
@@ -62,8 +59,6 @@ def create_app():
     def _csrf_context():
         return {"csrf_token": generate_csrf}
 
-    Path(app.config["DATABASE_PATH"]).parent.mkdir(parents=True, exist_ok=True)
-
     from src.api.auth import auth_bp
     from src.api.slots import slots_bp
     from src.api.bookings import bookings_bp
@@ -77,13 +72,8 @@ def create_app():
                reports_bp, super_admin_bp, system_bp):
         app.register_blueprint(bp)
 
-    with app.app_context():
-        from src.services.db import init_db
-
-        init_db(app.config["DATABASE_PATH"])
-
     def _current_user():
-        """Fresh user record from the database, or None when not signed in."""
+        """Fresh user record from ORDS, or None when not signed in."""
         uid = session.get("user_id")
         if uid is None:
             return None
@@ -96,54 +86,36 @@ def create_app():
         if created is None or now - float(created) > absolute_max:
             session.clear()
             return None
-        # idle timeout from system settings (default 20 min)
-        idle = 20 * 60
-        try:
-            from src.services.db import get_connection
-            _c = get_connection(app.config["DATABASE_PATH"])
-            try:
-                r = _c.execute("SELECT setting_value FROM system_settings WHERE setting_key='SESSION_IDLE_TIMEOUT'").fetchone()
-                if r:
-                    idle = int(r["setting_value"]) * 60
-            finally:
-                _c.close()
-        except Exception:
-            pass
+        idle = app.config["SESSION_TIMEOUT"]
         if last is None or now - float(last) > idle:
             session.clear()
             return None
         session["last_activity_at"] = now
-        from src.services.db import get_connection
 
-        conn = get_connection(app.config["DATABASE_PATH"])
-        try:
-            row = conn.execute(
-                """SELECT user_id, admin_id, full_name, email, phone, username, role,
-                          wallet_balance, account_status, gender, company_name, created_at
-                   FROM users WHERE user_id = ?""",
-                (uid,),
-            ).fetchone()
-        finally:
-            conn.close()
-        if row is None or row["account_status"] != "ACTIVE":
+        from src.services.ords import ords_get
+        actor_user_id = uid
+        actor_role = session.get("role")
+        status, body = ords_get("api/auth/me",
+                                actor_user_id=actor_user_id, actor_role=actor_role)
+        if status != 200 or not isinstance(body, dict) or body.get("error"):
             session.clear()
             return None
-        user = dict(row)
-        session["wallet_balance"] = float(user["wallet_balance"] or 0)
-        session["role"] = user["role"]
-        return user
+        if body.get("account_status") != "ACTIVE":
+            session.clear()
+            return None
+        session["wallet_balance"] = float(body.get("wallet_balance") or 0)
+        session["role"] = body.get("role")
+        return body
 
     def _system_online():
-        from src.services.db import get_connection
-
-        conn = get_connection(app.config["DATABASE_PATH"])
         try:
-            row = conn.execute(
-                "SELECT setting_value FROM system_settings WHERE setting_key = 'SYSTEM_STATUS'"
-            ).fetchone()
-            return (row["setting_value"] if row else "ONLINE") == "ONLINE"
-        finally:
-            conn.close()
+            from src.services.ords import ords_get
+            status, body = ords_get("api/system/status")
+            if status == 200 and isinstance(body, dict):
+                return body.get("system_status", "ONLINE") == "ONLINE"
+        except Exception:
+            pass
+        return True
 
     def page(template, roles=None, **context):
         """Render an authenticated page, or bounce to login."""
@@ -242,10 +214,6 @@ def create_app():
     @app.get("/super-admin/analytics")
     def super_admin_analytics_page():
         return page("super_admin_analytics.html", roles=("SUPER_ADMIN",))
-
-    @app.get("/super-admin/data")
-    def super_admin_data_page():
-        return page("super_admin_data.html", roles=("SUPER_ADMIN",))
 
     @app.get("/super-admin/system")
     def super_admin_system_page():
