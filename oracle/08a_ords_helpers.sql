@@ -10,9 +10,15 @@ SET SERVEROUTPUT ON
 -- Response helpers
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE qspark_json(p_json CLOB) IS
+  v_len PLS_INTEGER := NVL(DBMS_LOB.GETLENGTH(p_json), 0);
+  v_pos PLS_INTEGER := 1;
 BEGIN
   OWA_UTIL.mime_header('application/json', TRUE);
-  HTP.p(p_json);
+  -- Chunked: HTP output over ~32k raises ORA-06502 (HTTP 555) on big CLOB bodies.
+  WHILE v_pos <= v_len LOOP
+    HTP.prn(DBMS_LOB.SUBSTR(p_json, 32000, v_pos));
+    v_pos := v_pos + 32000;
+  END LOOP;
 END;
 /
 

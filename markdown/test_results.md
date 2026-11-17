@@ -177,3 +177,23 @@ Two bugs were found and fixed during this verification:
    `code` as a failure.
 2. `rbac.load()` called ORDS without the actor, which produced the same silent fail-open. It now
    sends the session actor.
+
+## Admin slots list (ORDS response size)
+
+GET api/admin/slots returned 4 floor rows instead of 256 slots, then HTTP 555 for the unfiltered
+list once the handler was corrected. Two separate defects:
+
+1. The deployed handler for pi/admin/slots was bound to qspark_r_floors. Re-running
+   `oracle/08b_ords_reads.sql` restored the qspark_r_slots binding.
+2. qspark_json(CLOB) passed the whole body to HTP.p, which raises ORA-06502 above ~32 KB and
+   surfaces as an ORDS user-defined resource error (555). The loor_id=1 filter (64 rows) fitted
+   under the limit, so it hid the bug. oracle/08a_ords_helpers.sql now writes the CLOB in 32000-byte
+   chunks with DBMS_LOB.SUBSTR; this affects every list endpoint, not just slots.
+
+Verified after both fixes, as ADMIN (user 3):
+
+| Request | Result |
+| --- | --- |
+| pi/admin/slots?floor_id=1 | 64 items |
+| pi/admin/slots (no filter) | 256 items |
+| pi/admin/floors | 4 items |
