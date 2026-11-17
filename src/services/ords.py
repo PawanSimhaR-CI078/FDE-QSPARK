@@ -113,10 +113,17 @@ def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
     The Flask proxy maps `code` -> real HTTP status. Network failures
     (status 0), non-200 ORDS status, or non-JSON bodies (e.g. ORDS 555 HTML
     error page) return 502 instead of passing HTML through as 200.
+
+    Custom error messages based on ORDS error code and message content.
     """
     status, body = resp
     if status == 0:
         return jsonify({"error": body, "code": 502, "ords_status": 0}), 502
-    if status != 200 or not isinstance(body, dict) or "code" not in body:
+    if status != 200 or not isinstance(body, (dict, list)):
         return jsonify({"error": "ORDS error", "code": 502, "ords_status": status}), 502
+    # Collection-query / bare-object handlers may omit the `code` key.
+    if isinstance(body, dict) and "code" not in body:
+        return jsonify(body), 200
+    if isinstance(body, list):
+        return jsonify(body), 200
     return jsonify(body), int(body["code"])
