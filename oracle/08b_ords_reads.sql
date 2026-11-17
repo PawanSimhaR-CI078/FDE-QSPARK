@@ -149,7 +149,7 @@ END;
 -- ---------------------------------------------------------------------------
 BEGIN
   qspark_h('api/slots/availability', 'GET', q'!
-DECLARE v CLOB;
+DECLARE v CLOB; v_floor NUMBER := qspark_num(:floor_id);
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'slot_id' VALUE slot_id, 'slot_number' VALUE slot_number,
@@ -157,7 +157,9 @@ BEGIN
            'control_status' VALUE control_status, 'status' VALUE status,
            'floor_code' VALUE floor_code, 'vehicle_type' VALUE type_name,
            'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate) RETURNING CLOB)
-    INTO v FROM (SELECT * FROM qspark_v_slots_live ORDER BY floor_id, slot_number);
+    INTO v FROM (SELECT * FROM qspark_v_slots_live
+                  WHERE v_floor IS NULL OR floor_id = v_floor
+                  ORDER BY floor_id, slot_number);
   qspark_json(NVL(v, '[]'));
 END;!');
 

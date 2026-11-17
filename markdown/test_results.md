@@ -197,3 +197,24 @@ Verified after both fixes, as ADMIN (user 3):
 | pi/admin/slots?floor_id=1 | 64 items |
 | pi/admin/slots (no filter) | 256 items |
 | pi/admin/floors | 4 items |
+
+## Analytics heat map floor filter (17 Nov 2026)
+
+`GET /api/slots/availability?floor_id=` ignored the floor: ORDS still ran the pre-filter handler,
+because the `v_floor` edit in `oracle/08b_ords_reads.sql` was made after the last deploy of that
+handler. Re-deploying the `api/slots/availability` handler fixed it.
+
+The redeployed handler writes a bare JSON array, so `src/api/slots.py` now accepts a list as well as
+`{"items": [...]}` (previously a list body produced `total: 0`). ORDS error bodies (`code` present)
+are passed to `ords_response()` instead of being swallowed as an empty list.
+
+Verified through the Flask test client (`create_app()`, real ORDS):
+
+| Request | Result |
+| --- | --- |
+| `/api/slots/availability?floor_id=1` | 200, total 64, floors [1] |
+| `/api/slots/availability?floor_id=2` | 200, total 64, floors [2] |
+| `/api/slots/availability?floor_id=999` | 200, total 0 |
+| `/api/slots/availability` | 200, total 256, floors [1,2,3,4] |
+
+`vehicle_type_id` is accepted by the Flask route but still not filtered in ORDS; no page sends it.

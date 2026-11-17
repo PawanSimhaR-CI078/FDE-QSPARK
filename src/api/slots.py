@@ -51,7 +51,10 @@ def availability():
     if status != 200:
         return ords_response((status, body))
 
-    items = body.get("items", []) if isinstance(body, dict) else []
+    # The ORDS handler writes a bare JSON array; accept {"items": [...]} too.
+    if isinstance(body, dict) and "code" in body:
+        return ords_response((status, body))
+    items = body if isinstance(body, list) else (body.get("items") or [] if isinstance(body, dict) else [])
     for item in items:
         item["color"] = _COLORS.get(item.get("status", ""), "grey")
         try:
