@@ -1006,3 +1006,15 @@ dialog.app-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
   background: var(--brand-700);
 }
 
+
+/* ---------------------------------------------------------------- switch ----
+   Page-access matrix toggle. Hand-written so no Tailwind rebuild is needed. */
+.switch { position: relative; display: inline-flex; width: 38px; height: 22px; flex: 0 0 auto; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch .switch-track { position: absolute; inset: 0; border-radius: 999px; background: #cbd5e1; transition: background 0.15s ease; }
+.switch .switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s ease; }
+.switch input:checked + .switch-track { background: var(--brand-600); }
+.switch input:checked + .switch-track::after { transform: translateX(16px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--brand-600); outline-offset: 2px; }
+.switch input:disabled { cursor: not-allowed; }
+.switch input:disabled + .switch-track { opacity: 0.55; }

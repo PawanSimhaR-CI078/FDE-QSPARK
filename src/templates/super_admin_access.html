@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% block title %}Page access{% endblock %}
+{% block breadcrumb %}Page access{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Page access</h1>
+  <p class="page-subtitle">Choose which pages each role can open. Disabled pages disappear from the sidebar and return 403 on direct links. Super Admin access is locked so the system cannot lock itself out.</p>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Effective access preview</h2>
+    <span class="badge badge-slate" id="dirtyBadge" hidden>Unsaved changes</span>
+  </div>
+  <div class="card-body" style="display:grid;gap:0.75rem">
+    <div class="flex items-center gap-3" style="flex-wrap:wrap">
+      <label class="label" for="previewRole" style="margin:0">Preview as</label>
+      <select class="select" id="previewRole" style="max-width:220px">
+        <option value="CUSTOMER">Customer</option>
+        <option value="ADMIN">Admin</option>
+      </select>
+      <span class="hint">This only previews the sidebar. Nobody is impersonated.</span>
+    </div>
+    <ul id="previewList" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin:0;padding:0;list-style:none"></ul>
+  </div>
+</section>
+
+<section class="card mt-4">
+  <div class="card-header">
+    <h2 class="card-title">Page visibility matrix</h2>
+    <span class="text-xs text-muted" id="lastUpdated">Reading saved settings…</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Section</th>
+          <th>Page</th>
+          <th>Customer</th>
+          <th>Admin</th>
+          <th>Super Admin</th>
+        </tr>
+      </thead>
+      <tbody id="matrixRows">
+        {% for p in pages %}
+        <tr>
+          <td class="text-xs text-muted">{{ p['group'] }}</td>
+          <td>
+            <div class="font-semibold">{{ p['label'] }}</div>
+            <div class="text-[11px] text-muted mono">{{ p['path'] }}</div>
+          </td>
+          {% for role in ['CUSTOMER', 'ADMIN'] %}
+            {% if role in p['roles'] %}
+            <td>
+              <label class="switch">
+                <input type="checkbox" class="access-toggle" data-page="{{ p['key'] }}" data-role="{{ role }}"
+                       aria-label="{{ p['label'] }} for {{ 'Customer' if role == 'CUSTOMER' else 'Admin' }}">
+                <span class="switch-track"></span>
+              </label>
+            </td>
+            {% else %}
+            <td class="text-muted text-xs" title="This role cannot reach this page.">—</td>
+            {% endif %}
+          {% endfor %}
+          <td><span class="badge badge-green">Locked ON</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body" style="border-top:1px solid var(--border);display:grid;gap:0.75rem">
+    <p class="field-error is-visible hidden" id="accessError" role="alert"></p>
+    <div class="flex gap-2" style="flex-wrap:wrap">
+      <button class="btn btn-primary" type="button" id="saveBtn" disabled>Loading…</button>
+      <button class="btn btn-secondary" type="button" id="resetBtn" disabled>Reset to defaults</button>
+      <button class="btn btn-secondary" type="button" id="clearCustomerBtn" disabled>Clear customer pages</button>
+      <button class="btn btn-secondary" type="button" id="clearAdminBtn" disabled>Clear admin pages</button>
+    </div>
+    <p class="hint">Each role must keep at least one page. Clearing keeps <span class="mono">/booking</span> enabled so nobody lands on a dead end. Every change is written to the audit log.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var U = QSUI;
+  var toggles = Array.prototype.slice.call(document.querySelectorAll('.access-toggle'));
+  var state = {};
+  var saved = {};
+
+  var saveBtn = document.getElementById('saveBtn');
+  var errorBox = document.getElementById('accessError');
+  var dirtyBadge = document.getElementById('dirtyBadge');
+  var previewList = document.getElementById('previewList');
+  var previewRole = document.getElementById('previewRole');
+
+  function keyOf(el) {
+    return el.getAttribute('data-page') + '.' + el.getAttribute('data-role');
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove('hidden');
+  }
+
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.classList.add('hidden');
+  }
+
+  function isOn(key) {
+    return state[key] !== false;
+  }
+
+  function paintToggles() {
+    toggles.forEach(function (el) {
+      el.checked = isOn(keyOf(el));
+    });
+  }
+
+  function dirtyCount() {
+    var n = 0;
+    toggles.forEach(function (el) {
+      var k = keyOf(el);
+      if (isOn(k) !== (saved[k] !== false)) n += 1;
+    });
+    return n;
+  }
+
+  function paintDirty() {
+    var n = dirtyCount();
+    dirtyBadge.hidden = n === 0;
+    dirtyBadge.textContent = n === 1 ? '1 unsaved change' : n + ' unsaved changes';
+    saveBtn.textContent = n ? 'Save changes (' + n + ')' : 'Save changes';
+  }
+
+  function paintPreview() {
+    var role = previewRole.value;
+    var items = [];
+    toggles.forEach(function (el) {
+      if (el.getAttribute('data-role') !== role) return;
+      var k = keyOf(el);
+      if (isOn(k)) {
+        var label = el.getAttribute('aria-label') || k;
+        items.push('<li class="badge badge-blue">' + U.esc(label.replace(' for ' + (role === 'CUSTOMER' ? 'Customer' : 'Admin'), '')) + '</li>');
+      }
+    });
+    previewList.innerHTML = items.length
+      ? items.join('')
+      : '<li class="text-sm text-muted">This role would see no pages. Saving is blocked.</li>';
+  }
+
+  function paintAll() {
+    paintToggles();
+    paintDirty();
+    paintPreview();
+  }
+
+  function defaultState() {
+    var s = {};
+    toggles.forEach(function (el) { s[keyOf(el)] = true; });
+    return s;
+  }
+
+  function changes() {
+    var out = [];
+    toggles.forEach(function (el) {
+      var k = keyOf(el);
+      if (isOn(k) !== (saved[k] !== false)) {
+        out.push({
+          page_key: el.getAttribute('data-page'),
+          role: el.getAttribute('data-role'),
+          enabled: isOn(k) ? 'ON' : 'OFF'
+        });
+      }
+    });
+    return out;
+  }
+
+  function setLastUpdated(rows) {
+    var latest = null;
+    (rows || []).forEach(function (r) {
+      if (!r.updated_at) return;
+      if (!latest || String(r.updated_at) > String(latest.updated_at)) latest = r;
+    });
+    document.getElementById('lastUpdated').textContent = latest
+      ? 'Last updated by ' + (latest.updated_by || 'system') + ' on ' + U.dateTime(latest.updated_at)
+      : 'No changes saved yet — every page is enabled by default.';
+  }
+
+  var controls = ['saveBtn', 'resetBtn', 'clearCustomerBtn', 'clearAdminBtn'];
+
+  function setControls(enabled) {
+    saveBtn.disabled = !enabled;
+    ['resetBtn', 'clearCustomerBtn', 'clearAdminBtn'].forEach(function (id) {
+      document.getElementById(id).disabled = !enabled;
+    });
+  }
+
+  async function load() {
+    clearError();
+    setControls(false);
+    try {
+      var data = await QS.get('/api/system/page-access');
+      var rows = (data && data.items) || [];
+      state = defaultState();
+      rows.forEach(function (r) {
+        var k = r.page_key + '.' + r.role;
+        if (k in state) state[k] = String(r.enabled).toUpperCase() !== 'OFF';
+      });
+      saved = {};
+      Object.keys(state).forEach(function (k) { saved[k] = state[k]; });
+      setLastUpdated(rows);
+      paintAll();
+      setControls(true);
+    } catch (err) {
+      // Nothing can be saved while the matrix cannot be read.
+      showError(err.message);
+      state = defaultState();
+      saved = {};
+      Object.keys(state).forEach(function (k) { saved[k] = state[k]; });
+      paintAll();
+      setControls(false);
+    }
+  }
+
+  async function save(list, busyLabel) {
+    if (!list.length) { U.toast('Nothing to save.', 'info'); return; }
+    clearError();
+    U.setBusy(saveBtn, true, busyLabel || 'Saving.');
+    try {
+      await QS.patch('/api/system/page-access', { changes: list });
+      U.toast('Page access saved.', 'success');
+      await load();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      U.setBusy(saveBtn, false);
+      paintDirty();
+      saveBtn.disabled = false;
+    }
+  }
+
+  toggles.forEach(function (el) {
+    el.addEventListener('change', function () {
+      state[keyOf(el)] = el.checked;
+      paintDirty();
+      paintPreview();
+    });
+  });
+
+  previewRole.addEventListener('change', paintPreview);
+
+  saveBtn.addEventListener('click', function () {
+    save(changes());
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', async function () {
+    var ok = await U.confirmDialog({
+      title: 'Reset to defaults',
+      confirmLabel: 'Reset everything',
+      message: 'Every page will be enabled for both Customer and Admin. Continue?'
+    });
+    if (!ok) return;
+    state = defaultState();
+    paintAll();
+    var list = changes();
+    // Nothing to send when everything was already on and nothing was stored.
+    if (!list.length) { U.toast('Already at defaults.', 'info'); return; }
+    save(list, 'Resetting.');
+  });
+
+  function clearRole(role, extraMessage) {
+    var kept = null;
+    toggles.forEach(function (el) {
+      if (el.getAttribute('data-role') !== role) return;
+      var page = el.getAttribute('data-page');
+      if (page === 'booking') { kept = 'booking'; state[role === 'CUSTOMER' ? 'booking.CUSTOMER' : 'booking.ADMIN'] = true; }
+      else state[page + '.' + role] = false;
+    });
+    if (!kept) {
+      state['dashboard.' + role] = true;
+    }
+    paintAll();
+  }
+
+  document.getElementById('clearCustomerBtn').addEventListener('click', async function () {
+    var ok = await U.confirmDialog({
+      title: 'Clear customer pages',
+      danger: true,
+      confirmLabel: 'Disable all but booking',
+      message: 'Every customer page except the booking page will be disabled. Customers keep access to booking only. Continue?'
+    });
+    if (!ok) return;
+    clearRole('CUSTOMER');
+    save(changes(), 'Clearing.');
+  });
+
+  document.getElementById('clearAdminBtn').addEventListener('click', async function () {
+    var ok = await U.confirmDialog({
+      title: 'Clear admin pages',
+      danger: true,
+      confirmLabel: 'Disable all but booking',
+      message: 'Every admin page except the booking page will be disabled. Admins keep access to booking only. Continue?'
+    });
+    if (!ok) return;
+    clearRole('ADMIN');
+    save(changes(), 'Clearing.');
+  });
+
+  window.addEventListener('beforeunload', function (e) {
+    if (dirtyCount() > 0) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  paintAll();
+  load();
+})();
+</script>
+{% endblock %}

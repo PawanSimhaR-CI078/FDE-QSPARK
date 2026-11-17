@@ -287,6 +287,28 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 
 When OFFLINE: customers cannot hold/confirm bookings (503); Super Admin retains access to restore ONLINE.
 
+### GET /api/system/page-access
+- Roles: SUPER_ADMIN only
+- 200: `{items: [{page_key, role, enabled: "ON"|"OFF", updated_at, updated_by}]}` — stored rows only; a missing pair means ON.
+- 503: `{code: 503, deployed: false, error: "<hint>"}` when `oracle/08e_ords_page_access.sql` has not been run (ORDS 404).
+- 403 for any other role (checked by Flask and re-checked in Oracle against `users.role`).
+
+### PATCH /api/system/page-access
+- Roles: SUPER_ADMIN only
+- Body: `{changes: [{page_key, role, enabled: "ON"|"OFF"}]}` — whole batch applied in one transaction.
+- 200: `{updated: <count>}`
+- 400: empty `changes`, role other than CUSTOMER/ADMIN, unknown page key for that role, invalid `enabled`, or a role left with zero enabled pages.
+- Each changed pair writes a `PAGE_ACCESS_CHANGE` row to `audit_logs`. The Flask cache is invalidated on success.
+
+### Page visibility (server-enforced)
+
+`src/core/rbac.py` gates page routes, not APIs. `page(..., key=...)` in `app.py` returns `error.html` 403 when the role's page is disabled, and `base.html` hides the matching sidebar link. APIs keep their `require_role` / `require_admin` guards because endpoints are shared across pages (`/api/bookings/my`, `/api/slots/*`, `/api/wallet/transactions/me`).
+
+- 17 real switches: CUSTOMER × 5 parking pages, ADMIN × 12 (5 parking + 7 operations). `SUPER_ADMIN` is locked on.
+- `/confirm/<ref>` is not gated: it is reached from a live hold and blocking it would strand wallet funds.
+- Post-login and `/` redirect to the first enabled page (`booking` first, so default behaviour is unchanged).
+- If ORDS is unreachable the matrix fails open (every page allowed) and logs a warning.
+
 ---
 
 ## HTML page routes (Jinja2 shells)

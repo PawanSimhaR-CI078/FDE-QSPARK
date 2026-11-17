@@ -112,3 +112,41 @@ Initial axe audit found serious `color-contrast` on `.page-subtitle`, `link-in-t
 ## Refresh notes (15 Nov 2026)
 
 No automated test suite exists in the repository (`tests/` directory is absent), so no pytest runs were executed during this refresh. The changes in this refresh (slot hover tooltip, floor status bars, analytics heat maps, donut/line charts, revenue report fix, comprehensive DB/API reference) were verified manually via browser inspection against the running dev server (`http://127.0.0.1:5000`) and via the Flask test client for endpoint responses. DB integrity check (`PRAGMA integrity_check`) returned `ok` and `PRAGMA foreign_key_check` returned no violations.
+
+---
+
+## Page-access RBAC (17 Nov 2026)
+
+No pytest suite exists in the repository (`tests/` is absent), so verification used a purpose-written
+self-check plus a live server smoke test. Both were executed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m py_compile app.py src/core/rbac.py src/api/system.py src/api/auth.py tools/check_page_access.py` | clean |
+| `.\.venv\Scripts\python.exe tools\check_page_access.py` | **34 checks, ALL CHECKS PASSED** |
+
+`tools/check_page_access.py` covers: default-on matrix, per-role denial, per-role independence,
+SUPER_ADMIN bypass, unknown page keys, landing-order fallback, zero-enabled-page landing, fail-open
+on ORDS outage, page count (18), switch count (17), 403 on a disabled page, nav hiding, wallet-chip
+hiding, `/` resolving to a live page, role guard on the matrix screen, 17 rendered switches, and
+PATCH shape validation.
+
+### Live server smoke test (port 5055, real ORDS)
+
+| Actor | Pages | Result |
+|---|---|---|
+| `pawan.simha` SUPER_ADMIN | /dashboard, /booking, /wallet, /admin/slots, /super-admin/* | all 200, rendered |
+| `karan.tulsani` CUSTOMER | /dashboard, /booking, /wallet, /bookings/my, /profile | all 200, rendered |
+| `karan.tulsani` CUSTOMER | /admin/slots, /super-admin/access, GET /api/system/page-access | 403 |
+| `vivek` ADMIN | /admin/dashboard, /admin/slots, /admin/qr-scan, /admin/master, /wallet | all 200, rendered |
+| `vivek` ADMIN | /super-admin/access | 403 |
+
+### Not verified
+
+- `oracle/08e_ords_page_access.sql` has **not been run** against Oracle, so the ORDS `GET`/`PATCH`
+  handlers, the PL/SQL validation and the audit rows are unproven. `GET /api/system/page-access`
+  currently returns 503 `{deployed: false}` and the matrix page is read-only.
+- No real save/reset/clear round trip against the database.
+- No browser automation run (no Playwright suite in this repo); the matrix page was verified by
+  server-rendered HTML assertions, not by clicking.
+- `aditya`/`aditya` returns 401; `vivek`/`vivek` was used for the ADMIN checks.

@@ -395,6 +395,19 @@ Normal user deletion is soft deletion (account_status = 'DELETED'), not physical
 - When OFFLINE: customers cannot create/confirm bookings, admins cannot perform write actions
 - Super Admin retains access to system control interface
 
+**Reserved key namespace — page access (`PAGE_ACCESS.*`):**
+
+| Key pattern | Value | Meaning |
+|---|---|---|
+| `PAGE_ACCESS.<page_key>.<ROLE>` | `ON` / `OFF` | Whether `ROLE` may open `<page_key>` |
+
+- `<ROLE>` is `CUSTOMER` or `ADMIN`. `SUPER_ADMIN` is never stored: those pages are locked on in code.
+- `<page_key>` values: `dashboard`, `booking`, `bookings_my`, `wallet`, `profile`, `admin_dashboard`, `admin_bookings`, `admin_qr_scan`, `admin_customers`, `admin_slots`, `admin_analytics`, `admin_master`.
+- **A missing row means ON**, so an empty table is the default state and the feature is inert until used.
+- Writes are audited in `audit_logs`: `action_type='PAGE_ACCESS_CHANGE'`, `entity_type='system_settings'`, `old_values`/`new_values` shaped `PAGE_ACCESS.wallet.CUSTOMER=OFF`.
+- Written only by `PATCH api/system/page-access`, which re-checks the caller's role against `users.role`.
+- Reset to defaults writes `ON` rather than deleting rows, so `updated_by`/`updated_at` history survives.
+
 **Relationships:**
 - system_settings.created_by → users.user_id (SET NULL)
 - system_settings.updated_by → users.user_id (SET NULL)

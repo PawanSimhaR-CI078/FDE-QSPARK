@@ -10,6 +10,7 @@ from src.core.security import (
     require_role,
 )
 from src.services.ords import ords_get, ords_patch, ords_response, actor_from_session
+from src.core import rbac
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -59,7 +60,7 @@ def login():
                 },
             }
         )
-    return redirect("/booking")
+    return redirect(rbac.landing_path(user["role"]) or "/")
 
 
 @auth_bp.get("/me")

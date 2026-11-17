@@ -20,7 +20,7 @@ src/templates/profile.html         self-service contact edit
 src/templates/confirm.html         single booking + QR
 src/templates/error.html           403/404/500
 src/templates/admin_*.html         admin dashboard, bookings, customers, slots, analytics, master (configuration), qr_scan
-src/templates/super_admin_*.html   dashboard, admins, infrastructure, analytics, data, system
+src/templates/super_admin_*.html   dashboard, admins, infrastructure, analytics, system, access (page-visibility matrix)
 src/static/css/app.css             design tokens + component classes
 src/static/css/tailwind.input.css  Tailwind source (@tailwind directives)
 src/static/css/tailwind.css        compiled output — committed, linked before app.css
@@ -75,6 +75,8 @@ project:
 ## Role navigation
 
 `base.html` shows the customer block to every role, then the Operations block for ADMIN/SUPER_ADMIN and the Administration block for SUPER_ADMIN. Hidden links are not security: page routes re-check the role server-side and return 403, and every API enforces `require_admin` / `require_role`.
+
+On top of that role guard, the `nav()` macro hides links whose page is disabled in the Super Admin page-access matrix (`src/core/rbac.py`). The macro is keyed by `href`, so `aria-current` behaviour is unchanged, and the topbar wallet chip is hidden when `/wallet` is disabled. `page_access` is injected by `page()`; when it is undefined (e.g. error pages) every link renders. Enforcement itself is in `page()`, not the template.
 
 ## Responsive behaviour
 

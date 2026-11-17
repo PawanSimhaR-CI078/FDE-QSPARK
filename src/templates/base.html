@@ -16,7 +16,9 @@
 <a class="skip-link" href="#main">Skip to main content</a>
 {% set current_user = user if user is defined and user else none %}
 {% macro nav(href, label, key, icon='circle') -%}
+  {%- if page_access is not defined or page_access.get(href, True) -%}
   <a class="nav-item" href="{{ href }}" title="{{ label }}" {% if request.path == href or (key and (request.path == key or request.path.startswith(key ~ '/'))) %}aria-current="page"{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><span class="nav-label">{{ label }}</span></a>
+  {%- endif -%}
 {%- endmacro %}
 {% macro section(label) -%}
   <div class="sidebar-section">{{ label }}</div>
@@ -57,6 +59,7 @@
         {{ nav('/super-admin/analytics', 'Revenue & reports', '/super-admin/analytics', 'trending_up') }}
 
         {{ nav('/super-admin/system', 'System control', '/super-admin/system', 'tune') }}
+        {{ nav('/super-admin/access', 'Page access', '/super-admin/access', 'lock') }}
       {% endif %}
     </nav>
     <div style="padding:0.85rem;border-top:1px solid var(--border);">
@@ -76,7 +79,7 @@
         <span class="navbar-title">{% block breadcrumb %}QSPARK{% endblock %}</span>
       </div>
       <div class="flex items-center gap-3">
-        <a href="/wallet" class="nav-ctrl nav-ctrl-wallet"><span>₹<span id="navWallet">{{ '%.2f'|format(current_user.wallet_balance or 0) }}</span></span></a>
+        <a href="/wallet" class="nav-ctrl nav-ctrl-wallet{% if page_access is defined and not page_access.get('/wallet', True) %} hidden{% endif %}"><span>₹<span id="navWallet">{{ '%.2f'|format(current_user.wallet_balance or 0) }}</span></span></a>
         <div id="liveClock" class="nav-ctrl nav-ctrl-clock"><div id="clockTime"></div><div id="clockDate" class="text-muted"></div></div>
         <form method="POST" action="/api/auth/logout" style="display:inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

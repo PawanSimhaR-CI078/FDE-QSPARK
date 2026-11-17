@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session
 from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
 
+from src.core import rbac
+
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -117,16 +119,27 @@ def create_app():
             pass
         return True
 
-    def page(template, roles=None, **context):
-        """Render an authenticated page, or bounce to login."""
+    def page(template, roles=None, key=None, **context):
+        """Render an authenticated page, or bounce to login.
+
+        ``key`` is the RBAC page key (see src/core/rbac.py). It is checked after
+        the role guard, so a page disabled for a role the role could never reach
+        is simply never consulted.
+        """
         user = _current_user()
         if user is None:
             return redirect("/login?error=login_required")
         if roles and user["role"] not in roles:
             return render_template("error.html", user=user, code=403,
                                    message="You do not have access to this page."), 403
+        if key and not rbac.can_access(user["role"], key):
+            return render_template("error.html", user=user, code=403,
+                                   message="This page is disabled for your role. "
+                                           "Ask a Super Admin to enable it."), 403
         return render_template(template, user=user,
-                               system_online=_system_online(), **context)
+                               system_online=_system_online(),
+                               page_access=rbac.page_access_map(user["role"]),
+                               **context)
 
     # ---------------------------------------------------------------- public
     @app.get("/health")
@@ -135,89 +148,102 @@ def create_app():
 
     @app.get("/")
     def root():
-        return redirect("/login" if not session.get("user_id") else "/dashboard")
+        if not session.get("user_id"):
+            return redirect("/login")
+        target = rbac.landing_path(session.get("role"))
+        if target:
+            return redirect(target)
+        return render_template("error.html", user=_current_user(), code=403,
+                               message="No pages are enabled for your role. "
+                                       "Contact a Super Admin."), 403
 
     @app.get("/login")
     def login_page():
         if session.get("user_id") and _current_user():
-            return redirect("/dashboard")
+            return redirect(rbac.landing_path(session.get("role")) or "/")
         return render_template("login.html", user=None, error=request.args.get("error"))
 
     # -------------------------------------------------------------- customer
     @app.get("/dashboard")
     def dashboard_page():
-        return page("dashboard.html")
+        return page("dashboard.html", key="dashboard")
 
     @app.get("/booking")
     def booking_page():
-        return page("booking.html")
+        return page("booking.html", key="booking")
 
     @app.get("/bookings/my")
     def my_bookings_page():
-        return page("my_bookings.html")
+        return page("my_bookings.html", key="bookings_my")
 
     @app.get("/wallet")
     def wallet_page():
-        return page("wallet.html")
+        return page("wallet.html", key="wallet")
 
     @app.get("/profile")
     def profile_page():
-        return page("profile.html")
+        return page("profile.html", key="profile")
 
     @app.get("/confirm/<string:ref>")
     def confirm_page(ref):
+        # Not page-gated: reached from a live hold, and blocking it would strand funds.
         return page("confirm.html", booking_reference=ref)
 
     # ----------------------------------------------------------------- admin
     @app.get("/admin/dashboard")
     def admin_dashboard_page():
-        return page("admin_dashboard.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_dashboard.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_dashboard")
 
     @app.get("/admin/bookings")
     @app.get("/admin/bookings/page")
     def admin_bookings_page():
-        return page("admin_bookings.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_bookings.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_bookings")
 
     @app.get("/admin/customers")
     def admin_customers_page():
-        return page("admin_customers.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_customers.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_customers")
 
     @app.get("/admin/slots")
     def admin_slots_page():
-        return page("admin_slots.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_slots.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_slots")
 
     @app.get("/admin/analytics")
     def admin_analytics_page():
-        return page("admin_analytics.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_analytics.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_analytics")
 
     @app.get("/admin/master")
     def admin_master_page():
-        return page("admin_master.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("admin_master.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_master")
 
     @app.get("/admin/qr-scan")
     def admin_qr_scan_page():
-        return page("qr_scan.html", roles=("ADMIN", "SUPER_ADMIN"))
+        return page("qr_scan.html", roles=("ADMIN", "SUPER_ADMIN"), key="admin_qr_scan")
 
     # ----------------------------------------------------------- super admin
     @app.get("/super-admin/dashboard")
     def super_admin_dashboard_page():
-        return page("super_admin_dashboard.html", roles=("SUPER_ADMIN",))
+        return page("super_admin_dashboard.html", roles=("SUPER_ADMIN",), key="super_admin_dashboard")
 
     @app.get("/super-admin/admins")
     def super_admin_admins_page():
-        return page("super_admin_admins.html", roles=("SUPER_ADMIN",))
+        return page("super_admin_admins.html", roles=("SUPER_ADMIN",), key="super_admin_admins")
 
     @app.get("/super-admin/infrastructure")
     def super_admin_infrastructure_page():
-        return page("super_admin_infrastructure.html", roles=("SUPER_ADMIN",))
+        return page("super_admin_infrastructure.html", roles=("SUPER_ADMIN",), key="super_admin_infrastructure")
 
     @app.get("/super-admin/analytics")
     def super_admin_analytics_page():
-        return page("super_admin_analytics.html", roles=("SUPER_ADMIN",))
+        return page("super_admin_analytics.html", roles=("SUPER_ADMIN",), key="super_admin_analytics")
 
     @app.get("/super-admin/system")
     def super_admin_system_page():
-        return page("super_admin_system.html", roles=("SUPER_ADMIN",))
+        return page("super_admin_system.html", roles=("SUPER_ADMIN",), key="super_admin_system")
+
+    @app.get("/super-admin/access")
+    def super_admin_access_page():
+        return page("super_admin_access.html", roles=("SUPER_ADMIN",),
+                    key="super_admin_access", pages=rbac.PAGES)
 
     # ---------------------------------------------------------------- errors
     def _wants_json():
