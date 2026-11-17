@@ -405,7 +405,7 @@ Normal user deletion is soft deletion (account_status = 'DELETED'), not physical
 - `<page_key>` values: `dashboard`, `booking`, `bookings_my`, `wallet`, `profile`, `admin_dashboard`, `admin_bookings`, `admin_qr_scan`, `admin_customers`, `admin_slots`, `admin_analytics`, `admin_master`.
 - **A missing row means ON**, so an empty table is the default state and the feature is inert until used.
 - Writes are audited in `audit_logs`: `action_type='PAGE_ACCESS_CHANGE'`, `entity_type='system_settings'`, `old_values`/`new_values` shaped `PAGE_ACCESS.wallet.CUSTOMER=OFF`.
-- Written only by `PATCH api/system/page-access`, which re-checks the caller's role against `users.role`.
+- Written only by `PATCH api/system/page-access`, which re-checks the caller's role against `users.role`. Reads (`GET`) are open to any authenticated user: every page render consults the matrix to build that user's sidebar.
 - Reset to defaults writes `ON` rather than deleting rows, so `updated_by`/`updated_at` history survives.
 
 **Relationships:**

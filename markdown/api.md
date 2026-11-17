@@ -304,6 +304,8 @@ When OFFLINE: customers cannot hold/confirm bookings (503); Super Admin retains 
 
 `src/core/rbac.py` gates page routes, not APIs. `page(..., key=...)` in `app.py` returns `error.html` 403 when the role's page is disabled, and `base.html` hides the matching sidebar link. APIs keep their `require_role` / `require_admin` guards because endpoints are shared across pages (`/api/bookings/my`, `/api/slots/*`, `/api/wallet/transactions/me`).
 
+The matrix is read on every page render, so the ORDS `GET` handler accepts any authenticated user (it only reveals which pages are disabled, which the reader already sees in their own nav). The Flask `/api/system/page-access` route stays Super Admin only, and the ORDS `PATCH` re-checks the caller's role against `users.role`. A body-level `code` in an HTTP 200 ORDS response counts as a failure, not a success.
+
 - 17 real switches: CUSTOMER × 5 parking pages, ADMIN × 12 (5 parking + 7 operations). `SUPER_ADMIN` is locked on.
 - `/confirm/<ref>` is not gated: it is reached from a live hold and blocking it would strand wallet funds.
 - Post-login and `/` redirect to the first enabled page (`booking` first, so default behaviour is unchanged).

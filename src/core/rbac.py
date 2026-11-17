@@ -15,7 +15,7 @@ turn an Oracle blip into a lockout.
 import logging
 import time
 
-from src.services.ords import ords_get
+from src.services.ords import actor_from_session, ords_get
 
 log = logging.getLogger(__name__)
 
@@ -71,10 +71,19 @@ def load(force=False):
     if not force and _cache["pages"] is not None and now - _cache["at"] < TTL_SECONDS:
         return _cache["pages"]
 
-    status, body = ords_get("api/system/page-access")
+    try:
+        actor_user_id, actor_role = actor_from_session()
+    except RuntimeError:  # no request context (CLI/self-check): read anonymously
+        actor_user_id, actor_role = None, None
+    status, body = ords_get("api/system/page-access",
+                            actor_user_id=actor_user_id, actor_role=actor_role)
     rows = body.get("items") if isinstance(body, dict) else body
     if status != 200 or not isinstance(rows, list):
-        log.warning("page-access read failed (status=%s); allowing every page", status)
+        # A 401/403 comes back as HTTP 200 with a `code` in the body.
+        code = body.get("code") if isinstance(body, dict) else None
+        reason = body.get("error") if isinstance(body, dict) else status
+        log.warning("page-access read failed (status=%s code=%s: %s); allowing every page",
+                    status, code, reason)
         return None
 
     pages = _defaults()

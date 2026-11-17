@@ -143,10 +143,37 @@ PATCH shape validation.
 
 ### Not verified
 
-- `oracle/08e_ords_page_access.sql` has **not been run** against Oracle, so the ORDS `GET`/`PATCH`
-  handlers, the PL/SQL validation and the audit rows are unproven. `GET /api/system/page-access`
-  currently returns 503 `{deployed: false}` and the matrix page is read-only.
-- No real save/reset/clear round trip against the database.
 - No browser automation run (no Playwright suite in this repo); the matrix page was verified by
   server-rendered HTML assertions, not by clicking.
 - `aditya`/`aditya` returns 401; `vivek`/`vivek` was used for the ADMIN checks.
+
+### Update — handlers deployed and verified end to end (17 Nov 2026)
+
+`oracle/08e_ords_page_access.sql` was run in SQL Developer (three blocks, no errors). Every check
+below passed against the live database:
+
+| Check | Result |
+|---|---|
+| `GET` as Super Admin | `{"items":[]}` |
+| `PATCH` wallet OFF for CUSTOMER | `{"updated":1}` |
+| `GET` after save | row present, `updated_by: Pawan Simha R` |
+| `PATCH` role `SUPER_ADMIN` | `400 role must be CUSTOMER or ADMIN` |
+| `PATCH` unknown page key | `400 unknown page_key for ADMIN: nonexistent` |
+| `PATCH` admin page for CUSTOMER | `400 page_key not available to CUSTOMER` |
+| `PATCH` all customer pages OFF | `400 CUSTOMER must keep at least one enabled page`, no rows written |
+| `PATCH` as user 5 with spoofed `actor_role=SUPER_ADMIN` | `403 Super Admin only` |
+| CUSTOMER `/wallet` while disabled | 403, "disabled for your role" |
+| CUSTOMER dashboard while disabled | 200, nav link and wallet chip hidden |
+| CUSTOMER `/` while disabled | 302 → `/booking` |
+| Super Admin `PATCH` wallet ON via Flask | 200; customer `/wallet` 200 immediately (cache invalidated) |
+| Empty batch / `SUPER_ADMIN` role via Flask | 400 with readable messages |
+
+Two bugs were found and fixed during this verification:
+
+1. The ORDS `GET` handler required `SUPER_ADMIN`, but every page render reads the matrix to build
+   the sidebar. A customer read returned `401` inside an HTTP 200 body, which the loader treated as
+   "unreadable → fail open", so disabled pages still served. The handler now allows any
+   authenticated user to read (writes stay Super Admin only), and `rbac.load()` treats a body-level
+   `code` as a failure.
+2. `rbac.load()` called ORDS without the actor, which produced the same silent fail-open. It now
+   sends the session actor.

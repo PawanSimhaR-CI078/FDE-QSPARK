@@ -23,20 +23,22 @@ END;
 
 -- ---------------------------------------------------------------------------
 -- GET: stored rows only. The client defaults a missing pair to ON.
+--
+-- Any authenticated user may read this: every role needs the matrix to render
+-- its own sidebar. It exposes only which pages are disabled, which the reader
+-- can already infer from their own navigation. Writes stay Super Admin only.
 -- ---------------------------------------------------------------------------
 BEGIN
   qspark_h('api/system/page-access', 'GET', q'!
 DECLARE
   v CLOB;
   v_uid NUMBER := qspark_num(:actor_user_id);
-  v_role VARCHAR2(20);
+  v_cnt NUMBER;
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
-  BEGIN
-    SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
-  EXCEPTION WHEN NO_DATA_FOUND THEN qspark_err(401, 'Authentication required'); RETURN;
-  END;
-  IF v_role <> 'SUPER_ADMIN' THEN qspark_err(403, 'Super Admin only'); RETURN; END IF;
+  SELECT COUNT(*) INTO v_cnt FROM qspark_users
+   WHERE user_id = v_uid AND account_status = 'ACTIVE';
+  IF v_cnt = 0 THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
 
   SELECT JSON_ARRAYAGG(
            JSON_OBJECT(

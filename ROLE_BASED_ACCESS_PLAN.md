@@ -131,8 +131,8 @@ Super Admin out.
 
 ### Chunk 1 — ORDS handlers
 - [x] Write `oracle/08e_ords_page_access.sql`.
-- [!] **Manual step:** run it in SQL Developer against `qsparking.api.v3`. Until then `GET /api/system/page-access` returns 503 with a "run the script" hint, the matrix is read-only, and everything else fails open — the app is unaffected.
-- [ ] Verify with a direct `GET`/`PATCH` call after running the script.
+- [x] Run it in SQL Developer against `qsparking.api.v3` (17 Nov 2026, three blocks completed).
+- [x] Verified with direct `GET`/`PATCH` calls, including the spoofed-role case.
 
 ### Chunk 2 — RBAC core
 - [x] `src/core/rbac.py`: page table, `load()`, `can_access()`, `page_access_map()`, `landing_path()`, `invalidate()`.
@@ -195,8 +195,29 @@ validation.
 | `karan.tulsani` CUSTOMER | dashboard, booking, wallet, bookings/my, profile 200 · `/admin/slots` 403 · `/api/system/page-access` 403 |
 | `vivek` ADMIN | admin/dashboard, admin/slots, admin/qr-scan, admin/master, wallet 200 · `/super-admin/access` 403 |
 
-`GET /api/system/page-access` returns 503 (`deployed: false`) **until `08e` is run** — expected,
-and the app stays fully usable because the matrix fails open.
+`GET /api/system/page-access` returned 503 (`deployed: false`) before `08e` was deployed; after the
+first run it still failed open for non-Super-Admins because the handler rejected their read with a
+body-level `code` inside HTTP 200. Both the handler and `rbac.load()` were fixed and the script
+re-run.
+
+### Real round trip (after deployment)
+
+| Step | Result |
+|---|---|
+| ORDS `GET` as Super Admin | `{"items":[]}` |
+| ORDS `PATCH` wallet OFF for CUSTOMER | `{"updated":1}` |
+| ORDS `GET` after save | row present with `updated_by: Pawan Simha R` |
+| ORDS `PATCH` role `SUPER_ADMIN` | `400 role must be CUSTOMER or ADMIN` |
+| ORDS `PATCH` unknown page key | `400 unknown page_key for ADMIN: nonexistent` |
+| ORDS `PATCH` admin page for CUSTOMER | `400 page_key not available to CUSTOMER` |
+| ORDS `PATCH` all 5 customer pages OFF | `400 CUSTOMER must keep at least one enabled page`, nothing written |
+| ORDS `PATCH` with user 5 claiming `actor_role=SUPER_ADMIN` | `403 Super Admin only` |
+| CUSTOMER `/wallet` with wallet OFF | 403, "disabled for your role" |
+| CUSTOMER dashboard with wallet OFF | 200, nav link and wallet chip both hidden |
+| CUSTOMER `/` with wallet OFF | 302 → `/booking` |
+| SA `PATCH` wallet ON through Flask | 200 `{"updated":1}` |
+| CUSTOMER `/wallet` immediately after | 200 — cache invalidated, no 15s wait |
+| Empty batch / `SUPER_ADMIN` role via Flask | 400 with readable messages |
 
 ### Bugs found and fixed during testing
 
