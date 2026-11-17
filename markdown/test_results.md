@@ -218,3 +218,17 @@ Verified through the Flask test client (`create_app()`, real ORDS):
 | `/api/slots/availability` | 200, total 256, floors [1,2,3,4] |
 
 `vehicle_type_id` is accepted by the Flask route but still not filtered in ORDS; no page sends it.
+
+## Super Admin customer spotlight + peak hours (17 Nov 2026)
+
+Added to `/super-admin/analytics`, built only from the existing `GET /api/admin/bookings` response
+(no new endpoint, no SQL). Verified in Chromium against the live ORDS data on port 5055:
+
+- Most regular customer -> "Lalaji Gajera, 2 bookings, last 2026-11-09".
+- Highest paying customer -> "Manprit, 1 booking, Rs 75.00 confirmed, last 2026-01-05".
+- Peak booking hours -> 7 hour buckets (00, 05, 07, 08, 10, 11, 12) from the 58 bookings.
+- Date filter 2020-01-01..2020-01-02 -> both cards "No paid bookings in this period", chart
+  "No bookings in this period"; Reset restores the full-period values. Zero console or page errors.
+
+Definition used: a booking counts as kept unless CANCELLED; booking value sums `estimated_amount`
+for CONFIRMED/COMPLETED only, so HELD and cancelled rows add no money.

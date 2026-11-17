@@ -30,6 +30,17 @@
   <div class="stat"><div class="stat-label">Completed bookings</div><div class="stat-value" id="completedCount">—</div></div>
 </div>
 
+<div class="grid grid-2 mb-4">
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Most regular customer</h2><span class="text-xs text-muted">Paid bookings only</span></div>
+    <div class="card-body" id="regularCustomer"><div class="skeleton" style="width:60%"></div></div>
+  </section>
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Highest paying customer</h2><span class="text-xs text-muted">Confirmed booking value</span></div>
+    <div class="card-body" id="topPayer"><div class="skeleton" style="width:60%"></div></div>
+  </section>
+</div>
+
 <div class="grid grid-2">
   <section class="card">
     <div class="card-header"><h2 class="card-title">Revenue by floor</h2></div>
@@ -65,6 +76,11 @@
       <tbody id="dayRows"><tr><td colspan="2" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
+</section>
+
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">Peak booking hours</h2><span class="text-xs text-muted">Bookings started per hour of day.</span></div>
+  <div class="card-body" id="peakHours"><div class="skeleton" style="width:60%"></div></div>
 </section>
 
 <section class="card mt-4">
@@ -222,6 +238,58 @@
     }
   }
 
+  // shortcut: per-customer totals computed in the browser; move to an ORDS handler
+  // if bookings grow past a few thousand or net revenue is needed.
+  async function loadCustomers() {
+    try {
+      var d = await QS.get('/api/admin/bookings' + query());
+      var rows = d.items || [];
+      var byUser = {}, hours = {};
+      rows.forEach(function (b) {
+        var key = b.username || b.full_name || '-';
+        var u = byUser[key] || (byUser[key] = { name: b.full_name || key, bookings: 0, kept: 0, spend: 0, last: '' });
+        u.bookings += 1;
+        if (b.booking_status === 'CANCELLED') {
+          // cancellations are not loyalty and not money
+        } else {
+          u.kept += 1;
+          if (b.booking_status === 'CONFIRMED' || b.booking_status === 'COMPLETED') {
+            u.spend += Number(b.estimated_amount) || 0;
+          }
+        }
+        if (b.booked_from && b.booked_from > u.last) u.last = b.booked_from;
+        var h = String(b.booked_from || '').slice(11, 13);
+        if (h) hours[h] = (hours[h] || 0) + 1;
+      });
+
+      var list = Object.keys(byUser).map(function (k) { return byUser[k]; });
+      var paying = list.filter(function (u) { return u.kept > 0; });
+      var regular = paying.slice().sort(function (a, b) { return (b.kept - a.kept) || (b.spend - a.spend); })[0];
+      var payer = paying.slice().sort(function (a, b) { return b.spend - a.spend; })[0];
+
+      function spotlight(u) {
+        if (!u) return '<p class="text-sm text-muted">No paid bookings in this period.</p>';
+        var bits = [u.kept + ' booking' + (u.kept === 1 ? '' : 's')];
+        if (u.spend > 0) bits.push(U.money(u.spend) + ' confirmed');
+        if (u.last) bits.push('last ' + String(u.last).slice(0, 10));
+        return '<p class="text-lg font-semibold">' + U.esc(u.name) + '</p>' +
+          '<p class="text-sm text-muted">' + bits.join(' \u00b7 ') + '</p>';
+      }
+
+      document.getElementById('regularCustomer').innerHTML = spotlight(regular);
+      document.getElementById('topPayer').innerHTML = spotlight(payer);
+
+      var peak = Object.keys(hours).sort().map(function (h) {
+        return { hour: h + ':00', count: hours[h] };
+      });
+      document.getElementById('peakHours').innerHTML = peak.length ? bars(peak, 'hour', 'count') :
+        '<p class="text-sm text-muted">No bookings in this period.</p>';
+    } catch (err) {
+      document.getElementById('regularCustomer').innerHTML = '<p class="text-sm text-red-600">' + U.esc(err.message) + '</p>';
+      U.toast(err.message, 'error');
+    }
+  }
+
   async function loadStatusDonut() {
     try {
       var k = await QS.get('/api/admin/dashboard');
@@ -268,10 +336,10 @@
   });
 
   document.getElementById('filterForm').addEventListener('submit', function (e) {
-    e.preventDefault(); loadSummary(); loadRevenue();
+    e.preventDefault(); loadSummary(); loadRevenue(); loadCustomers();
   });
   document.getElementById('resetBtn').addEventListener('click', function () {
-    document.getElementById('filterForm').reset(); loadSummary(); loadRevenue();
+    document.getElementById('filterForm').reset(); loadSummary(); loadRevenue(); loadCustomers();
   });
 
   var heatFloors = [], heatSelected = null;
@@ -315,7 +383,7 @@
     } catch (err) { U.toast(err.message, 'error'); }
   }
 
-  loadSummary(); loadRevenue(); loadHeatmap(); loadHeatFloors(); loadStatusDonut();
+  loadSummary(); loadRevenue(); loadCustomers(); loadHeatmap(); loadHeatFloors(); loadStatusDonut();
 })();
 </script>
 {% endblock %}

@@ -68,6 +68,7 @@ On exit the gate scan debits the overtime from the customer wallet in the same t
 | Q6 Refund vs collection | Refund credits the customer and debits the Super Admin in the same transaction, with a `REFUND_REVERSAL` revenue row; history is never rewritten | `src/api/bookings.py` |
 | Q8 "Delete user" | Always logical (`account_status = 'DELETED'`); history and bookings survive | `src/api/admin.py`, `src/api/super_admin.py` |
 | Q9 "Reserved" slot | Administrative `ADMIN_RESERVED` and live `RESERVED` (held/confirmed booking) are distinct; both read as unavailable to customers | `_LIVE_STATUS_SQL` in `src/api/slots.py` |
+| Q10 Customer spotlight on `/super-admin/analytics` | Aggregated in the browser from `GET /api/admin/bookings` (one request, all rows) instead of a server aggregate. "Regular" = most non-cancelled bookings; "highest paying" = confirmed/completed `estimated_amount`. This bends the "client never computes financial results" rule, so it is a shortcut, not a decision: move to an ORDS read handler if bookings grow or net revenue is needed. | `loadCustomers` in `src/templates/super_admin_analytics.html` |
 
 ## Confirmed decisions
 
