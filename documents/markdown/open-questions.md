@@ -13,7 +13,7 @@ The CDN script was removed. Tailwind v3.4.17 is compiled by the standalone `tool
 No Node/npm, no bundler, no framework.
 
 ### Q7. Physical QR scanning — BLOCKED, not a business question
-The camera path uses `getUserMedia` and the same `/api/qr/scan` backend as manual entry. No camera device is available in this environment, so real-device scanning is untested. Manual reference entry works and is validated server-side, but it is not cryptographic QR proof. Recorded in `markdown/test_results.md`.
+The camera path uses `getUserMedia` and the same `/api/qr/scan` backend as manual entry. No camera device is available in this environment, so real-device scanning is untested. Manual reference entry works and is validated server-side, but it is not cryptographic QR proof. Recorded in `test-results.md`.
 
 ### Q8. Automatic QR decoding needs the native `BarcodeDetector` API — OPEN
 The camera preview, the camera lifecycle and manual reference entry work in every browser, but decoding a QR from the video stream uses the native `BarcodeDetector` API. It is feature-detected (`typeof window.BarcodeDetector === 'function'`); when it is missing the camera keeps running and the operator types the reference into the manual form, which hits the identical server-side endpoint. Firefox does not implement the API, and Chrome/Edge expose it only on some platforms and origins.
@@ -46,7 +46,7 @@ Report 2 — **Revenue per floor** (`GET /api/admin/reports/revenue`, `…/reven
 ### Q5. OFFLINE scope
 Today OFFLINE blocks new customer holds and confirmations (`HTTP 503`) and shows a paused notice on the booking page. QR entry/exit, wallet adjustments, admin reads and all Super Admin controls still work so nobody is stranded inside.
 
-**Question:** Should OFFLINE also block Admin operational writes (slot control, walk-in registration, wallet adjustments) as §11 of `technical_spec.md` suggests?
+**Question:** Should OFFLINE also block Admin operational writes (slot control, walk-in registration, wallet adjustments) as §11 of `technical-spec.md` suggests?
 
 **Safe default (in effect):** only customer booking writes are blocked; egress and money settlement stay available.
 
@@ -72,4 +72,4 @@ On exit the gate scan debits the overtime from the customer wallet in the same t
 
 ## Confirmed decisions
 
-No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project_spec.md`, `technical_spec.md` and the code in the same change.
+No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project-spec.md`, `technical-spec.md` and the code in the same change.

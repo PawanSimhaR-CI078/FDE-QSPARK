@@ -6,24 +6,24 @@ Build and maintain QSPARK, a web-based smart parking slot booking and management
 ## Read these documents first
 Before planning or changing code, read:
 
-1. `markdown/project_spec.md` — confirmed product scope and role workflows.
-2. `markdown/technical_spec.md` — architecture, data rules, security and integration requirements.
-3. `markdown/open_questions.md` — decisions that are not yet confirmed; do not silently invent answers.
-4. `markdown/implementation_plan.md` — recommended order of work and acceptance checks.
+1. `documents/markdown/project-spec.md` — confirmed product scope and role workflows.
+2. `documents/markdown/technical-spec.md` — architecture, data rules, security and integration requirements.
+3. `documents/markdown/open-questions.md` — decisions that are not yet confirmed; do not silently invent answers.
+4. `documents/markdown/implementation-plan.md` — recommended order of work and acceptance checks.
 
 After implementation begins, also keep these generated technical documents accurate:
 
 - `oracle/02_schema.sql` — authoritative Oracle schema (ORDS is the only data store; no SQLite).
-- `markdown/db.md` — human-readable explanation of the Oracle schema.
-- `markdown/api.md` — actual routes, permissions, request and response contracts.
-- `markdown/test_results.md` — test cases actually run and their real results.
+- `documents/markdown/db.md` — human-readable explanation of the Oracle schema.
+- `documents/markdown/api.md` — actual routes, permissions, request and response contracts.
+- `documents/markdown/test-results.md` — test cases actually run and their real results.
 
 ## Source-of-truth precedence
 When sources conflict, use this order:
 
-1. The user's latest explicit requirements recorded in `markdown/project_spec.md`.
-2. Confirmed technical decisions in `markdown/technical_spec.md`.
-3. Decisions explicitly marked confirmed in `markdown/open_questions.md`.
+1. The user's latest explicit requirements recorded in `documents/markdown/project-spec.md`.
+2. Confirmed technical decisions in `documents/markdown/technical-spec.md`.
+3. Decisions explicitly marked confirmed in `documents/markdown/open-questions.md`.
 4. The running code and database, after validating that they implement the requirements.
 5. Older project Markdown files, which are historical references only.
 
@@ -47,9 +47,9 @@ If the user's requirements conflict with the existing code, report the conflict 
 - Use database transactions and concurrency controls for bookings and wallet changes.
 - Prefer soft deletion/deactivation where records have financial, booking or audit history.
 - Do not add tables, columns, endpoints, roles or features that are not supported by the confirmed specification or an approved decision.
-- If a material behavior is unresolved, document it in `markdown/open_questions.md` and choose a safe, reversible implementation only when necessary to keep moving.
+- If a material behavior is unresolved, document it in `documents/markdown/open_questions.md` and choose a safe, reversible implementation only when necessary to keep moving.
 - Keep UI, API, database schema and documentation in sync.
-- Update `markdown/db.md` from the real schema, not from memory. Update `markdown/api.md` from the actual registered routes. Never claim tests passed unless they were run.
+- Update `documents/markdown/db.md` from the real schema, not from memory. Update `documents/markdown/api.md` from the actual registered routes. Never claim tests passed unless they were run.
 
 ## Security requirements (implemented)
 

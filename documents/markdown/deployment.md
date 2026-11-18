@@ -1,6 +1,6 @@
 # QSPARK — Deployment Guide (Oracle / ORDS)
 
-QSPARK is a Python/Flask process that proxies all data APIs to Oracle REST Data Services (ORDS) against the `NOV_2026_BATCH` schema. There is no SQLite business database, no external payment gateway, no message queue and no separate frontend build server. Read `markdown/technical_spec.md` §16–§18 for the security and financial rules this guide assumes.
+QSPARK is a Python/Flask process that proxies all data APIs to Oracle REST Data Services (ORDS) against the `NOV_2026_BATCH` schema. There is no SQLite business database, no external payment gateway, no message queue and no separate frontend build server. Read `documents/markdown/technical-spec.md` §16–§18 for the security and financial rules this guide assumes.
 
 ## 1. Requirements
 

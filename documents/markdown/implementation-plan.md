@@ -2,12 +2,12 @@
 
 Single implementation checklist. Do not maintain competing plan/roadmap/todo documents.
 
-Legend: `[x]` implemented and verified by the command in `markdown/test_results.md`; `[~]` implemented with a documented gap; `[ ]` not started.
+Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]` implemented with a documented gap; `[ ]` not started.
 
 ## Phase 0 — Repository and documentation audit
 
 - [x] Inspect repository, application, database, routes, templates, JavaScript, tests.
-- [x] Compare implementation to `project_spec.md` / `technical_spec.md`.
+- [x] Compare implementation to `project-spec.md` / `technical_spec.md`.
 - [x] Identify obsolete endpoints, duplicated logic, unused pages (`admin_reports.html` removed; canonical `markdown/api.md`).
 - [x] Back up Oracle schema before schema work (schema unchanged during frontend phase).
 - [x] Record migration risks and unresolved decisions (`open_questions.md`).
@@ -91,7 +91,7 @@ Legend: `[x]` implemented and verified by the command in `markdown/test_results.
 - [x] Role navigation and shared booking interface verified.
 - [x] Automated tests: backend, frontend contract, Playwright E2E.
 - [x] Security review: authorization, input validation, password exposure, table whitelist, XSS escaping.
-- [x] Documentation updated: `AGENTS.md`, `project_spec.md`, `technical_spec.md`, `api.md`, `db.md`, `test_results.md`, `frontend.md`, `open_questions.md`.
+- [x] Documentation updated: `AGENTS.md`, `project-spec.md`, `technical-spec.md`, `api.md`, `db.md`, `test-results.md`, `frontend.md`, `open-questions.md`.
 
 ## Phase 8b — Release readiness, security hardening and QA (12 Nov 2026)
 
@@ -108,7 +108,7 @@ Legend: `[x]` implemented and verified by the command in `markdown/test_results.
 - [x] QR scanner camera lifecycle: preview independent of QR-decoder availability, `BarcodeDetector` feature-detected, per-error camera messages, tracks stopped on exit (`src/templates/qr_scan.html`).
 - [x] Frontend DOM wiring guard: `tests/test_frontend_wiring.py` fails if an inline script references an element the page never renders (26 tests).
 - [ ] Physical QR scanning on a real camera device — blocked, no hardware available.
-- [ ] Bundled JS QR decoder for browsers without `BarcodeDetector` (Firefox) — not started; manual reference entry is the current fallback (`markdown/test_results.md`).
+- [ ] Bundled JS QR decoder for browsers without `BarcodeDetector` (Firefox) — not started; manual reference entry is the current fallback (`test-results.md`).
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
 - [ ] Report business definitions confirmed by owner (`open_questions.md` Q3).
 - [ ] Walk-in activation model approved (`open_questions.md` Q4).

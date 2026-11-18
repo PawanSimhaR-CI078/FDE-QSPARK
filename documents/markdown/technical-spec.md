@@ -200,7 +200,7 @@ When OFFLINE:
 - `oracle/02_schema.sql` is the executable schema authority.
 - `markdown/db.md` must describe exactly the columns/constraints/indexes/triggers present in `oracle/02_schema.sql`.
 - `markdown/api.md` must describe actual registered routes and current request/response schemas.
-- `markdown/test_results.md` must contain actual executed test outcomes, not planned/predicted results.
+- `test-results.md` must contain actual executed test outcomes, not planned/predicted results.
 - `markdown/frontend.md` describes the implemented page/asset/JS architecture.
 
 ## 13. Implemented frontend architecture (12 Nov 2026)
@@ -226,7 +226,7 @@ Server-rendered Jinja2 shells, compiled Tailwind CSS (no CDN), `src/static/css/a
 | `tests/test_frontend.py` | Every page route renders for its role; anonymous requests redirect; wrong role gets 403; static assets; HTML 404; `PATCH /api/auth/me`; admin floors/types/slots contracts; live occupancy; Super Admin analytics, DB whitelist and `password_hash` masking, floor/slot CRUD, system toggle, CSV downloads |
 | `tests/test_e2e.py` | Playwright (Python package, Chromium headless shell) against a throwaway DB on `127.0.0.1:5099`: full customer booking→wallet→cancel, admin walk-in/slot/QR/analytics, Super Admin admin+wallet+floor+CSV+table+system flows, responsive overflow check. Console `pageerror` and `console.error` are asserted empty apart from the intentional 404 |
 
-Run commands are in `markdown/test_results.md`. No destructive browser test touches the Oracle `NOV_2026_BATCH` schema.
+Run commands are in `test-results.md`. No destructive browser test touches the Oracle `NOV_2026_BATCH` schema.
 
 ## 15. Deviations actually in effect
 
@@ -271,7 +271,7 @@ Run commands are in `markdown/test_results.md`. No destructive browser test touc
 - **Scanner log**: an optional `<details>` panel plus `console.log` mirror. `log()` is null-guarded and wrapped in `try/catch`, so logging can never interrupt camera initialization.
 - **Manual entry**: the manual reference form calls the same `/api/qr/scan` endpoint, so it inherits the same server-side validation but is **not** cryptographic proof of a printed QR — it only proves the operator knows the reference.
 - **DOM wiring**: every `getElementById()` target in a page's inline script must exist in the rendered page. `tests/test_frontend_wiring.py` parses the rendered HTML of all 18 authenticated pages and fails on any missing element id, which prevents a null-reference error from silently killing the page's listeners.
-- Physical camera scanning on real hardware is **not tested** (no camera device available in this environment); see `markdown/test_results.md`.
+- Physical camera scanning on real hardware is **not tested** (no camera device available in this environment); see `test-results.md`.
 
 ---
 

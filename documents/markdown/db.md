@@ -1,6 +1,6 @@
 # QSPARK Smart Parking System - Database Design Documentation
 
-> Cross-reference: see `markdown/database_and_api_reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-18.
+> Cross-reference: see `database-and-api-reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-18.
 > Schema authority: `oracle/02_schema.sql` (Oracle `NOV_2026_BATCH` schema, ORDS module `qsparking.api.v3`).
 
 ## Overview
