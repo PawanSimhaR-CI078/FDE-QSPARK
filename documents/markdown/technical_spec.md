@@ -2,18 +2,13 @@
 
 ## 1. Target stack
 
-### Phase 1
 - Backend: Python + Flask.
-- Database: SQLite stored inside the project using a relative path.
+- Database: Oracle `NOV_2026_BATCH` schema, exposed through ORDS module `qsparking.api.v3`. Flask proxies every `/api/*` data call to ORDS via `src/services/ords.py`; SQLite is not used for business data.
 - Frontend: HTML, Jinja2, Tailwind CSS and vanilla JavaScript.
-- Authentication: Flask session-based authentication.
-- Password storage: Werkzeug password hashing (never plaintext).
-- QR generation: retain or adopt a maintained Python QR-code library compatible with the repository.
+- Authentication: Flask session-based authentication. Password hashes live in Oracle and are verified via `POST /ords/.../api/auth/login` with `QSPARK_INTERNAL_TOKEN`; the hash is never returned to the browser.
+- Password storage: Werkzeug password hashing (never plaintext), verified server-side against the ORDS-returned hash.
+- QR generation: `qrcode` library in Flask (`/api/qr/generate`, PNG bytes).
 - QR scanning: browser camera scanner on the Admin operational interface, with a manual reference fallback.
-
-### Phase 2 (future only)
-- Oracle APEX database accessed through ORDS REST endpoints.
-- Do not build or switch to Phase 2 while Phase 1 requirements remain incomplete unless explicitly requested.
 
 ## 2. Logical architecture
 
@@ -25,12 +20,10 @@ flowchart TB
     S --> A[Flask API Blueprints]
     A --> L[Business Service Layer]
     L --> D[Database Access Layer]
-    D --> DB[(SQLite - Phase 1)]
+    D --> DB[(Oracle NOV_2026_BATCH via ORDS)]
     L --> Q[QR Generation / Scan Processing]
     L --> W[Wallet and Revenue Transactions]
     L --> R[Analytics and Report Queries]
-    DB -. future Phase 2 .-> O[ORDS]
-    O --> OA[(Oracle APEX Database)]
 ```
 
 ### Layer responsibilities
@@ -46,21 +39,21 @@ Keep business rules out of templates and avoid embedding SQL directly in route h
 
 ## 3. Database table inventory
 
-The intended core model has these 11 tables. The executable `schema.sql` and `markdown/db.md` must ultimately be checked against each other; if implementation reveals a necessary constraint or column adjustment, document and test it before changing the model.
+The core model has 11 `QSPARK_*` tables in the Oracle `NOV_2026_BATCH` schema, defined in `oracle/02_schema.sql`. The executable schema and `markdown/db.md` must be checked against each other; if implementation reveals a necessary constraint or column adjustment, document and test it before changing the model.
 
 | Table | Responsibility |
 |---|---|
-| `users` | All Customer, Admin and Super Admin accounts; role, status and current wallet balance. |
-| `floors` | Configurable parking floors. |
-| `vehicle_types` | Vehicle categories and current pricing rates. |
-| `parking_slots` | Individual spaces, floor/type assignment and administrative control state. |
-| `bookings` | Reservation, vehicle number, planned time, applied rates, estimated amount and lifecycle state. |
-| `cancellation_rules` | Configurable refund/penalty rules. |
-| `wallet_transactions` | Append-only wallet debits, credits, refunds and adjustments. |
-| `booking_events` | Entry and exit events, including scan method and actor/time metadata. |
-| `audit_logs` | Administrative/security-sensitive change history. |
-| `revenue_collections` | Customer charge and matching Super Admin collection movements. |
-| `system_settings` | Key/value operational settings, including ONLINE/OFFLINE. |
+| `QSPARK_USERS` | All Customer, Admin and Super Admin accounts; role, status and current wallet balance. |
+| `QSPARK_FLOORS` | Configurable parking floors. |
+| `QSPARK_VEHICLE_TYPES` | Vehicle categories and current pricing rates. |
+| `QSPARK_PARKING_SLOTS` | Individual spaces, floor/type assignment and administrative control state. |
+| `QSPARK_BOOKINGS` | Reservation, vehicle number, planned time, applied rates, estimated amount and lifecycle state. |
+| `QSPARK_CANCELLATION_RULES` | Configurable refund/penalty rules. |
+| `QSPARK_WALLET_TRANSACTIONS` | Append-only wallet debits, credits, refunds and adjustments. |
+| `QSPARK_BOOKING_EVENTS` | Entry and exit events, including scan method and actor/time metadata. |
+| `QSPARK_AUDIT_LOGS` | Administrative/security-sensitive change history. |
+| `QSPARK_REVENUE_COLLECTIONS` | Customer charge and matching Super Admin collection movements. |
+| `QSPARK_SYSTEM_SETTINGS` | Key/value operational settings, including ONLINE/OFFLINE. |
 
 Do not add separate `customers`, `admins`, `super_admins`, `wallets`, `vehicles`, `qr_codes`, `analytics` or `payments` tables without an approved design change. A real gateway is not in scope; wallet transactions represent internal payments. Technical application logs may be written to standard logging files/streams rather than creating an extra business table.
 
@@ -75,30 +68,29 @@ Every table must end with these columns, in this exact order:
 5. `reserved1`
 6. `reserved2`
 
-`created_by` and `updated_by` reference `users.user_id` and may be NULL for bootstrap/system-created data. `created_at` and `updated_at` have sensible timestamp defaults. `reserved1` and `reserved2` are nullable text fields. Do not add a third reserved column.
+`created_by` and `updated_by` reference `QSPARK_USERS(user_id)` and may be NULL for bootstrap/system-created data. `created_at` and `updated_at` are `TIMESTAMP(0)` with `SYSTIMESTAMP` defaults. `reserved1` and `reserved2` are nullable `VARCHAR2(500 CHAR)`. Do not add a third reserved column.
 
-SQLite creation order must account for the self-referencing/cross-referencing `users` metadata foreign keys. Use nullable actor IDs for initial bootstrap rows and seed data. Test that all foreign keys are valid after seeding.
+Schema creation order must account for the self-referencing/cross-referencing `QSPARK_USERS` metadata foreign keys. Use nullable actor IDs for initial bootstrap rows and seed data.
 
-For immutable transaction/event records, do not update financial/event facts in place. If the required `updated_by`/`updated_at` columns are present, leave them null or use them only for permitted metadata corrections; do not rewrite a historical transaction to represent a reversal. Use a new reversal transaction.
+For immutable transaction/event records, do not update financial/event facts in place. Use a new reversal transaction rather than rewriting history.
 
 ## 5. Data integrity
 
-- Enable `PRAGMA foreign_keys = ON` on every SQLite connection.
 - Use primary keys, foreign keys, unique constraints, NOT NULL and CHECK constraints.
 - Add indexes to foreign keys, login identifiers, booking references, vehicle numbers, slot/floor searches, statuses and transaction references.
-- Use parameterized SQL only.
-- Keep transaction boundaries in service functions.
-- For competing slot holds and financial posting, use atomic transactions and SQLite write serialization (e.g. `BEGIN IMMEDIATE`) where appropriate.
+- Use parameterized SQL only (bind variables in ORDS handlers).
+- Keep transaction boundaries in service functions / ORDS handlers.
+- For competing slot holds and financial posting, use atomic transactions with Oracle row-level locking where appropriate.
 - Do not physically delete rows that are referenced by bookings, transactions, audit history or revenue history. Use status/deactivation fields or reject the operation.
 - Do not allow floor/slot deactivation to orphan active bookings or occupied vehicles.
 
 ### Booking overlap
 
-A slot may have many historical bookings, but active HELD/CONFIRMED reservations for that slot must not overlap in time. A vehicle must not have conflicting active bookings. Validate the rules in the service and enforce them with suitable indexes/triggers where SQLite permits. A uniqueness constraint on `(slot_id)` alone is not sufficient because non-overlapping future bookings can reuse a slot.
+A slot may have many historical bookings, but active HELD/CONFIRMED reservations for that slot must not overlap in time. A vehicle must not have conflicting active bookings. Validate the rules in the service and enforce them with suitable indexes/triggers where Oracle permits. A uniqueness constraint on `(slot_id)` alone is not sufficient because non-overlapping future bookings can reuse a slot.
 
 ### Live slot display state
 
-Derive display state from `parking_slots.control_status`, floor state, active booking interval and entry/exit events. Do not store independently editable `AVAILABLE`, `BOOKED` and `OCCUPIED` values that can contradict one another.
+Derive display state from `QSPARK_PARKING_SLOTS.control_status`, floor state, active booking interval and entry/exit events. Do not store independently editable `AVAILABLE`, `BOOKED` and `OCCUPIED` values that can contradict one another.
 
 Proposed administrative states: `ACTIVE`, `ADMIN_RESERVED`, `MAINTENANCE`, `INACTIVE`.
 
@@ -205,15 +197,15 @@ When OFFLINE:
 
 ## 12. Documentation generated from implementation
 
-- `schema.sql` is the executable schema authority.
-- `markdown/db.md` must describe exactly the columns/constraints/indexes/triggers present in `schema.sql`.
+- `oracle/02_schema.sql` is the executable schema authority.
+- `markdown/db.md` must describe exactly the columns/constraints/indexes/triggers present in `oracle/02_schema.sql`.
 - `markdown/api.md` must describe actual registered routes and current request/response schemas.
 - `markdown/test_results.md` must contain actual executed test outcomes, not planned/predicted results.
 - `markdown/frontend.md` describes the implemented page/asset/JS architecture.
 
 ## 13. Implemented frontend architecture (12 Nov 2026)
 
-Server-rendered Jinja2 shells, compiled Tailwind CSS (no CDN), `src/static/css/app.css` design tokens and vanilla ES2017. No framework, bundler or npm step; Node is not installed.
+Server-rendered Jinja2 shells, compiled Tailwind CSS (no CDN), `src/static/css/app.css` design tokens and vanilla ES2017. No framework, bundler or npm step; Node is not installed. All data APIs proxy to ORDS.
 
 - **Shell**: `src/templates/base.html` owns the sidebar (role-filtered blocks), topbar, mobile off-canvas nav, toast region and one shared confirm `<dialog>`. Pages fill `title`, `breadcrumb`, `content`, `scripts`.
 - **Public landing page**: `src/templates/landing.html` is a static marketing page served at `GET /landing` for signed-out visitors; `GET /` redirects there. It reads no API and holds no session state. It links to `/login` via `url_for('login_page')`.
@@ -230,11 +222,11 @@ Server-rendered Jinja2 shells, compiled Tailwind CSS (no CDN), `src/static/css/a
 
 | Suite | Scope |
 |---|---|
-| `tests/test_*.py` (backend modules) | Schema, auth, booking, wallet, QR/events, reports, system toggle — Flask test client against a temp SQLite file |
+| `tests/test_*.py` (backend modules) | Schema, auth, booking, wallet, QR/events, reports, system toggle — Flask test client against ORDS via a temp test schema |
 | `tests/test_frontend.py` | Every page route renders for its role; anonymous requests redirect; wrong role gets 403; static assets; HTML 404; `PATCH /api/auth/me`; admin floors/types/slots contracts; live occupancy; Super Admin analytics, DB whitelist and `password_hash` masking, floor/slot CRUD, system toggle, CSV downloads |
 | `tests/test_e2e.py` | Playwright (Python package, Chromium headless shell) against a throwaway DB on `127.0.0.1:5099`: full customer booking→wallet→cancel, admin walk-in/slot/QR/analytics, Super Admin admin+wallet+floor+CSV+table+system flows, responsive overflow check. Console `pageerror` and `console.error` are asserted empty apart from the intentional 404 |
 
-Run commands are in `markdown/test_results.md`. No destructive browser test touches `database/parking_local.db`.
+Run commands are in `markdown/test_results.md`. No destructive browser test touches the Oracle `NOV_2026_BATCH` schema.
 
 ## 15. Deviations actually in effect
 
@@ -261,7 +253,7 @@ Run commands are in `markdown/test_results.md`. No destructive browser test touc
 
 ## 17. Financial and concurrency controls (implemented)
 
-- **Atomicity**: every money-moving request runs inside `transaction()` → `BEGIN IMMEDIATE` … `COMMIT`, with `ROLLBACK` on any exception (`src/services/db.py`). Confirmation writes: booking status, customer debit, Super Admin credit, both ledger rows and the revenue collection, or nothing.
+- **Atomicity**: every money-moving request runs inside an Oracle transaction (`BEGIN IMMEDIATE` … `COMMIT`, with `ROLLBACK` on any exception) in the ORDS handler layer. Confirmation writes: booking status, customer debit, Super Admin credit, both ledger rows and the revenue collection, or nothing.
 - **Idempotency**: booking confirmation refuses anything not `HELD`; QR exit refuses a booking that already has an `EXIT` event. Transaction references embed a uuid/microsecond suffix so concurrent writers cannot collide on `wallet_transactions.transaction_reference` (`UNIQUE`).
 - **Revalidation at confirm**: slot `control_status`, floor `floor_status` and overlapping `HELD`/`CONFIRMED` bookings (excluding self) are re-read inside the write transaction; the browser's earlier availability response is never trusted.
 - **Balances**: wallet balances are recomputed from the current row inside the same transaction (`UPDATE … SET wallet_balance = wallet_balance ± ?` style flow in the API), so concurrent adjustments cannot lose updates; a debit is rejected with 402 when funds are insufficient.

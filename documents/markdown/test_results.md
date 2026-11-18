@@ -104,7 +104,7 @@ Initial axe audit found serious `color-contrast` on `.page-subtitle`, `link-in-t
 - **No Safari, iOS, Android or Edge-channel run.** Playwright WebKit 27.2 is a proxy engine, not Safari; Chromium covers Chrome/Edge rendering only approximately.
 - Overtime exit-block and overtime settlement are covered by API tests, not by a browser flow.
 - Lighthouse was not run; axe-core was.
-- No load, soak or multi-instance concurrency test. SQLite is single-file; one app process is assumed.
+- No load, soak or multi-instance concurrency test. Oracle single-schema; one app process is assumed.
 - Backup/restore procedure is documented and a hot backup command was exercised, but no full restore drill was performed against a production-sized database.
 
 ---

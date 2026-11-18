@@ -1,26 +1,22 @@
-> **DEPRECATED (2026-11):** SQLite removed; QSPARK now uses Oracle only. See `oracle/02_schema.sql`.
-
 # QSPARK Smart Parking System - Database Design Documentation
 
-> Cross-reference: see `markdown/database_and_api_reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-15.
+> Cross-reference: see `markdown/database_and_api_reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-18.
+> Schema authority: `oracle/02_schema.sql` (Oracle `NOV_2026_BATCH` schema, ORDS module `qsparking.api.v3`).
 
 ## Overview
 
-This document describes the complete database design for the QSPARK Smart Parking Slot Booking and Management System.
-The schema consists of exactly 11 core tables with full integrity constraints, triggers, and relationships.
-
-**Data location:** As of 2026-11-16, all 11 `QSPARK_*` tables live in the Oracle `NOV_2026_BATCH` schema, exposed through ORDS module `qsparking.api.v3`. Flask proxies every `/api/*` data call to ORDS via `src/services/ords.py` and injects `?actor_user_id=` / `?actor_role=` from the session. SQLite `database/parking_local.db` remains in use **only** for authentication (password hashes, sessions, roles) — it is no longer the source of booking/wallet/slot data.
+This document describes the complete database design for the QSPARK Smart Parking Slot Booking and Management System. The schema consists of exactly 11 core `QSPARK_*` tables with full integrity constraints, indexes, triggers and relationships.
 
 All 11 tables contain the six mandatory metadata columns at the end:
-- `created_by` (FOREIGN KEY → users.user_id)
-- `created_at` (default: current timestamp)
-- `updated_by` (FOREIGN KEY → users.user_id)
-- `updated_at` (default: current timestamp, updated on record change)
-- `reserved1` (nullable TEXT)
-- `reserved2` (nullable TEXT)
+- `created_by` (NUMBER, FK → QSPARK_USERS.user_id, ON DELETE SET NULL)
+- `created_at` (TIMESTAMP(0), DEFAULT SYSTIMESTAMP NOT NULL)
+- `updated_by` (NUMBER, FK → QSPARK_USERS.user_id, ON DELETE SET NULL)
+- `updated_at` (TIMESTAMP(0), DEFAULT SYSTIMESTAMP NOT NULL)
+- `reserved1` (VARCHAR2(500 CHAR), nullable)
+- `reserved2` (VARCHAR2(500 CHAR), nullable)
 
 Foreign keys use `ON DELETE SET NULL` so historical records are not destroyed when an account is deactivated.
-Normal user deletion is soft deletion (account_status = 'DELETED'), not physical deletion.
+Normal user deletion is soft deletion (`account_status = 'DELETED'`), not physical deletion.
 
 ---
 

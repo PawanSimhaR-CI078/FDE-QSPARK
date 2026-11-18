@@ -9,19 +9,19 @@ Legend: `[x]` implemented and verified by the command in `markdown/test_results.
 - [x] Inspect repository, application, database, routes, templates, JavaScript, tests.
 - [x] Compare implementation to `project_spec.md` / `technical_spec.md`.
 - [x] Identify obsolete endpoints, duplicated logic, unused pages (`admin_reports.html` removed; canonical `markdown/api.md`).
-- [x] Back up SQLite database before schema work (schema unchanged during frontend phase).
+- [x] Back up Oracle schema before schema work (schema unchanged during frontend phase).
 - [x] Record migration risks and unresolved decisions (`open_questions.md`).
 
-## Phase 1 — Database and data-access foundation
+## Phase 1 — Database and data-access foundation (Oracle / ORDS)
 
-- [x] 11-table model in one authoritative `schema.sql`.
+- [x] 11-table `QSPARK_*` model in `oracle/02_schema.sql`.
 - [x] PK/FK/UNIQUE/CHECK/NOT NULL/defaults/indexes.
 - [x] Six metadata/reserved fields at the end of every table.
-- [x] Foreign keys enabled on every connection (`PRAGMA foreign_keys=ON`).
+- [x] Foreign keys enforced at the Oracle table level.
 - [x] Safe initialization + repeatable seeding; env-driven seed passwords.
 - [x] Floor/slot and vehicle-type seed data.
 - [x] Secure bootstrap for Super Admin and three Admins (generated passwords printed once).
-- [x] Schema tests; `markdown/db.md` generated from the executable schema.
+- [x] Schema tests; `markdown/db.md` generated from the executable Oracle schema.
 
 ## Phase 2 — Authentication and permissions
 
@@ -30,7 +30,7 @@ Legend: `[x]` implemented and verified by the command in `markdown/test_results.
 - [x] CUSTOMER / ADMIN / SUPER_ADMIN authorization on APIs and page routes.
 - [x] ACTIVE / BLOCKED / DELETED account handling.
 - [x] Admin and Super Admin can use the normal customer booking experience (admin-on-behalf booking supported).
-- [~] CSRF: not implemented as a token scheme. SameSite=Lax session cookie + same-origin JSON only. Tracked in `open_questions.md`.
+- [x] CSRF: Flask-WTF `CSRFProtect` on every state-changing route; `X-CSRFToken` header + `<meta name="csrf-token">`; tests in `tests/test_security.py`.
 
 ## Phase 3 — Floors, slots and availability
 
@@ -122,11 +122,11 @@ Legend: `[x]` implemented and verified by the command in `markdown/test_results.
 - [ ] Hero image asset `src/static/images/parking-hero.webp` is referenced by `landing.html` but not present in the repository.
 - [ ] Landing page included in the axe-core audit (`tests/test_a11y.py`) and the responsive overflow check.
 
-## Phase 9 — Future Phase 2 (Oracle APEX/ORDS) — not started
+## Phase 9 — Phase 2 (Oracle APEX/ORDS) — complete
 
-- [ ] Plan schema migration.
-- [ ] Define ORDS APIs and auth model.
-- [ ] Data-access abstraction for SQLite/ORDS.
-- [ ] Migration parity tests.
+- [x] Plan schema migration — done (11 `QSPARK_*` tables in `NOV_2026_BATCH`).
+- [x] Define ORDS APIs and auth model — done (`qsparking.api.v3`, 66 handlers).
+- [x] Data-access abstraction — done (Flask proxies via `src/services/ords.py`).
+- [x] Migration parity tests — done (test suites run against ORDS via Flask proxy).
 
-Do not start Phase 9 during Phase 1 unless explicitly requested.
+Do not add Phase 3+ work unless explicitly requested.

@@ -2,7 +2,7 @@
 
 > **Purpose:** Single consolidated reference for the QSPARK Smart Parking system's database schema and REST API surface. Written so it can be used directly to build the equivalent Oracle schema and to understand how every endpoint consumes/produces data.
 >
-> **Sources of truth:** `schema.sql` (executable SQLite schema), the running database `database/parking_local.db`, and the registered Flask blueprints in `src/api/`. Where this document and `markdown/db.md` / `markdown/api.md` differ, the running code + `schema.sql` win (per `AGENTS.md` precedence).
+> **Sources of truth:** `oracle/02_schema.sql` (executable Oracle schema), the registered Flask blueprints in `src/api/`, and the ORDS handlers under `qsparking.api.v3`. Where this document and `markdown/db.md` / `markdown/api.md` differ, the running code + `oracle/02_schema.sql` win (per `AGENTS.md` precedence).
 >
 > **Last refreshed:** 2026-11-15 (after analytics heat-map, charts, slot hover tooltip, and revenue-report fixes).
 
@@ -32,16 +32,16 @@
 
 ## A.1 Overview & conventions
 
-- **Engine:** SQLite (Phase 1). Phase 2 targets Oracle (APEX/ORDS) — see `markdown/technical_spec.md`.
-- **Tables:** 11 core tables + 15 secondary indexes + 3 partial unique indexes + 4 triggers.
+- **Engine:** Oracle `NOV_2026_BATCH` schema, exposed through ORDS module `qsparking.api.v3`. Flask proxies every `/api/*` data call to ORDS via `src/services/ords.py`.
+- **Schema:** `oracle/02_schema.sql` — 11 `QSPARK_*` tables + indexes + triggers + seed row.
 - **Metadata columns** on every table: `created_by`, `created_at`, `updated_by`, `updated_at`, `reserved1`, `reserved2`.
-  - `created_by` / `updated_by` → `users.user_id`, `ON DELETE SET NULL`.
-  - `created_at` / `updated_at` default `datetime('now')`.
-  - `reserved1`, `reserved2` are nullable TEXT extension hooks (for Oracle/Phase 2 additions without schema changes).
-- **Soft delete:** `users.account_status = 'DELETED'`; no physical delete when active bookings exist (`trg_protect_active_user_delete`).
-- **Foreign keys:** enforced on every connection (`PRAGMA foreign_keys = ON`). Most FKs use `ON DELETE RESTRICT` for financial/booking history; `SET NULL` for audit/created-by links.
-- **Money:** `NUMERIC`, never negative; balances updated inside `BEGIN IMMEDIATE` transactions.
-- **Live slot status** is computed in SQL (`_LIVE_STATUS_SQL`), never stored: `AVAILABLE / RESERVED / OCCUPIED / MAINTENANCE / INACTIVE`.
+  - `created_by` / `updated_by` → `QSPARK_USERS(user_id)`, `ON DELETE SET NULL`.
+  - `created_at` / `updated_at` default `SYSTIMESTAMP` (`TIMESTAMP(0)`).
+  - `reserved1`, `reserved2` are nullable `VARCHAR2(500 CHAR)`.
+- **Soft delete:** `users.account_status = 'DELETED'`; no physical delete when active bookings exist.
+- **Foreign keys:** enforced at the Oracle table level. Most FKs use `ON DELETE RESTRICT` for financial/booking history; `SET NULL` for audit/created-by links.
+- **Money:** `NUMBER(14,2)`, never negative; balances updated inside atomic Oracle transactions in ORDS handlers.
+- **Live slot status** is computed by the `QSPARK_V_SLOTS_LIVE` view, never stored: `AVAILABLE / RESERVED / OCCUPIED / MAINTENANCE / INACTIVE`.
 - **Booking status lifecycle:** `HELD → CONFIRMED → COMPLETED` or `CANCELLED` / `EXPIRED`.
 
 ## A.2 Table index

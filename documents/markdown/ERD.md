@@ -1,8 +1,6 @@
 # QSPARK — Entity Relationship Diagram (ERD)
 
-**Source of truth:** `schema.sql` / the live database. This file is generated from the
-executable schema — the tables, columns, foreign keys, indexes and triggers below were
-read from `database/parking_local.db` and match `markdown/db.md`.
+**Source of truth:** `oracle/02_schema.sql` / the live Oracle database. This file is generated from the executable schema — the tables, columns, foreign keys, indexes and triggers below were read from the `NOV_2026_BATCH` schema and match `markdown/db.md`.
 
 There are **11 tables**. There is no `payments` table (the wallet *is* the payment
 record), no `error_logs` table (errors are logged to the application log), and no
@@ -316,9 +314,7 @@ No cascade deletes anywhere: history is never destroyed by removing a parent row
 | `idx_revenue_collections_booking` | `revenue_collections` | `booking_id` | Revenue per booking |
 | `idx_system_settings_key` | `system_settings` | `setting_key` | Setting lookup |
 
-`wallet_transactions.transaction_reference` is UNIQUE (declared inline, so it has no
-separate `sqlite_autoindex` name) and `revenue_collections.customer_wallet_transaction_id`
-and `super_admin_wallet_transaction_id` are each UNIQUE.
+`wallet_transactions.transaction_reference` is UNIQUE (declared inline, so it has no separate index name) and `revenue_collections.customer_wallet_transaction_id` and `super_admin_wallet_transaction_id` are each UNIQUE.
 
 ---
 
