@@ -81,18 +81,7 @@
 
   async function loadAudit() {
     try {
-      document.getElementById('auditRows').innerHTML = U.emptyRow(5, 'Audit log viewer removed (ORDS-only mode).');
-      return;
-      var rows = (d.items || []).filter(function (r) {
-        return r.action_type === 'SYSTEM_ONLINE' || r.action_type === 'SYSTEM_OFFLINE';
-      }).slice(0, 15);
-      document.getElementById('auditRows').innerHTML = rows.length ? rows.map(function (r) {
-        return '<tr><td class="text-xs whitespace-nowrap">' + U.dateTime(r.created_at) + '</td>' +
-          '<td>' + U.esc(r.action_type) + '</td>' +
-          '<td>' + U.esc(r.old_values || '—') + '</td>' +
-          '<td>' + U.esc(r.new_values || '—') + '</td>' +
-          '<td class="text-xs">user #' + U.esc(r.created_by || '—') + '</td></tr>';
-      }).join('') : U.emptyRow(5, 'No status changes recorded yet.');
+      document.getElementById('auditRows').innerHTML = U.emptyRow(5, 'Status changes are recorded in audit_logs but are not viewable here yet.');
     } catch (err) {
       document.getElementById('auditRows').innerHTML = U.emptyRow(5, err.message);
     }
