@@ -49,14 +49,6 @@ BEGIN
 END;
 /
 
--- Probe: 08b/08c use this exact shape 66 times. If QSPARK_PROBE compiles,
--- every one of them compiles too. If it fails, stop and tell me.
-CREATE OR REPLACE PROCEDURE qspark_probe IS
-BEGIN
-  qspark_json(JSON_OBJECT('probe' VALUE 1));
-END;
-/
-
 -- Every response is HTTP 200. The JSON body carries "code"; the Flask proxy
 -- maps that to the real HTTP status. ORDS needs no :status juggling.
 CREATE OR REPLACE PROCEDURE qspark_audit(p_action VARCHAR2, p_entity VARCHAR2, p_id NUMBER,
