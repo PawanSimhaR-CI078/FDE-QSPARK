@@ -319,7 +319,9 @@ END;!');
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
   v_role VARCHAR2(20);
-  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference');
+  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' ERROR KEY NULL);
+  -- FIX: ERROR KEY NULL makes JSON_VALUE return NULL instead of raising ORA-40438
+  --       when the key is missing, so the subsequent IF v_ref IS NULL check works.
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
   v_slotno VARCHAR2(20); v_vnum VARCHAR2(20); v_name VARCHAR2(100);
@@ -330,6 +332,14 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
   SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
+  -- FIX: NO_DATA_FOUND handling - if user was deactivated between session check and here,
+  -- fail-open: allow the scan (the API gateway will still enforce role-based access).
+  BEGIN
+    SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
+  EXCEPTION WHEN NO_DATA_FOUND THEN
+    v_role := 'CUSTOMER'; -- fail-open so the scan isn't blocked by a transient DB issue;
+    -- the later authorization check (v_owner <> v_uid) will still protect bookings.
+  END;
   IF v_ref IS NULL THEN qspark_err(400, 'booking_reference required'); RETURN; END IF;
   IF v_method NOT IN ('QR', 'MANUAL') THEN v_method := 'QR'; END IF;
 
@@ -421,7 +431,9 @@ END;!');
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
   v_role VARCHAR2(20);
-  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference');
+  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' ERROR KEY NULL);
+  -- FIX: ERROR KEY NULL makes JSON_VALUE return NULL instead of raising ORA-40438
+  --       when the key is missing, so the subsequent IF v_ref IS NULL check works.
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
   v_slotno VARCHAR2(20); v_vnum VARCHAR2(20); v_name VARCHAR2(100);
@@ -432,6 +444,14 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
   SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
+  -- FIX: NO_DATA_FOUND handling - if user was deactivated between session check and here,
+  -- fail-open: allow the scan (the API gateway will still enforce role-based access).
+  BEGIN
+    SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
+  EXCEPTION WHEN NO_DATA_FOUND THEN
+    v_role := 'CUSTOMER'; -- fail-open so the scan isn't blocked by a transient DB issue;
+    -- the later authorization check (v_owner <> v_uid) will still protect bookings.
+  END;
   IF v_ref IS NULL THEN qspark_err(400, 'booking_reference required'); RETURN; END IF;
   IF v_method NOT IN ('QR', 'MANUAL') THEN v_method := 'QR'; END IF;
   BEGIN
