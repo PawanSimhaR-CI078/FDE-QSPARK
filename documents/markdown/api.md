@@ -24,7 +24,7 @@ All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-
 
 **Flask-only routes:** `auth/login` (verifies the scrypt hash returned by ORDS `api/auth/login`), `auth/logout`, `auth/session/end`, `auth/me` (cookie + ORDS), `qr/generate` (PNG bytes; booking data from ORDS), the CSV exports (built from ORDS JSON).
 
-**Route count:** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, **63 become ORDS handlers** across **52 templates** (+1 legacy `slots` alias = 53 templates / 64 handlers). ORDS object names live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
+**Route count (historical Flask-route decomposition):** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, 63 become ORDS handlers. **Verified live ORDS inventory (2026-11-19, after debug-probe cleanup):** module `qsparking.api.v3` has **57 templates / 70 handlers** (base path `ords/nov_2026_batch/qsparking/api/v3/`). The 10 `probe8`–`probe17` debug templates/handlers were deleted; product endpoints were untouched. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
 
 **Resolved 555s:** The following handlers were returning ORDS 555 until `oracle/08c_ords_writes.sql` and `oracle/08b_ords_reads.sql` fixes were applied:
 
@@ -262,6 +262,7 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 - 403 if table not whitelisted
 
 ### Analytics
+Backed by VALID PL/SQL procedures (wired 2026-11-19): `qspark_r_overview`, `qspark_r_overtime`, `qspark_r_heatmap`, `qspark_r_revenue`. Response shapes are unchanged.
 - GET `/api/super-admin/analytics/overview` → `{total_customers, total_bookings, completed_bookings, net_revenue, total_slots, occupied_slots, occupancy_percent}`
 - GET `/api/super-admin/analytics/overtime` → `{overtime:[{day, count, amount}]}`
 - GET `/api/super-admin/analytics/floor-heatmap` → `{floors:[{floor_code, floor_status, total_slots, occupied_slots, occupancy_percent}]}`

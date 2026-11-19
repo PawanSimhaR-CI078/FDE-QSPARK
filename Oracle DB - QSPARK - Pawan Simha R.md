@@ -27,14 +27,14 @@ Owner: Pawan Simha R
 | playwright | >=1.40.0 |
 | axe-playwright-python | >=0.1.5 |
 
-### 1.2 Actual installed set — `.venv` (`pip list`): 31 packages
+### 1.2 Actual installed set — `.venv` (`pip list`): 30 packages
 
-30 excluding `pip` itself. Direct imports: Flask, Werkzeug, Flask-WTF, python-dotenv, waitress, qrcode, Pillow, pytest, requests, playwright, axe-playwright-python.
+29 excluding `pip` itself. Direct imports: Flask, Werkzeug, Flask-WTF, python-dotenv, waitress, qrcode, Pillow, pytest, requests, playwright, axe-playwright-python.
 
-Transitive / indirect (installed but not declared): Jinja2, itsdangerous, click, blinker, MarkupSafe, WTForms, greenlet, pyee, python-slugify, text-unidecode, certifi, charset-normalizer, idna, urllib3, iniconfig, pluggy, packaging, colorama, pygments, and `python-docx==1.2.0`.
+Transitive / indirect (installed but not declared): Jinja2, itsdangerous, click, blinker, MarkupSafe, WTForms, greenlet, pyee, python-slugify, text-unidecode, certifi, charset-normalizer, idna, urllib3, iniconfig, pluggy, packaging, colorama, pygments.
 
 Notes:
-- `python-docx==1.2.0` is installed but **not** listed in `requirements.txt`, and no import of it was found. Either add it or uninstall it.
+- `python-docx==1.2.0` was installed but undeclared and unused; **uninstalled on 2026-11-19** (see `VERSION 3.0/CleanUp V2.md`).
 - `qrcode` pulls `Pillow`; `axe-playwright-python` pulls Playwright + python-slugify.
 - No Node/npm in the build: Tailwind is the standalone `.exe` in `tools/`.
 
@@ -91,7 +91,6 @@ Rebuild the inventory with:
 - `qspark_json(CLOB)`, `qspark_json(VARCHAR2)` — overloaded response writers
 - `qspark_items(CLOB)`
 - `qspark_err(NUMBER, VARCHAR2)`
-- `qspark_probe`
 - `qspark_audit(VARCHAR2, VARCHAR2, NUMBER, ...)`
 - `qspark_ref(VARCHAR2) RETURN VARCHAR2`
 - `qspark_num(VARCHAR2) RETURN NUMBER`
@@ -100,6 +99,7 @@ Rebuild the inventory with:
 
 `oracle/08b_ords_reads.sql`
 - `qspark_r_floors`, `qspark_r_vtypes`, `qspark_r_slots`, `qspark_r_users`, `qspark_r_rules`
+- Analytics reads wired to procedures on 2026-11-19: `qspark_r_heatmap`, `qspark_r_overtime`, `qspark_r_overview`, `qspark_r_revenue` (all VALID)
 
 `oracle/08c_ords_writes.sql`
 - `qspark_wallet_txn` (FUNCTION), `qspark_sa_user` (FUNCTION), `qspark_system_online` (FUNCTION), `qspark_expire_holds` (PROCEDURE)
@@ -240,7 +240,7 @@ ORDER  BY name, type, line;
 ## 4. ORDS API inventory — module `qsparking.api.v3`
 
 - Module: `qsparking.api.v3`, `uri_prefix = /qsparking/api/v3/`, status **PUBLISHED**
-- Verified live: 80 handler rows returned for the prefix filter.
+- Verified live after cleanup (2026-11-19): **57 templates, 70 handlers** in this module. The 10 `probe8`–`probe17` debug templates/handlers were deleted.
 
 ### 4.1 Auth
 | Method | URI template |
@@ -253,14 +253,14 @@ ORDER  BY name, type, line;
 | Method | URI template |
 |---|---|
 | GET | `api/slots/availability` |
-| GET | `api/slots/floors` *(commented out — no-op)* |
+| GET | `api/slots/floors` |
 | GET | `api/slots/vehicle-types` |
 | GET | `api/slots/:slot_id` |
 | POST | `api/bookings/hold` |
 | POST | `api/bookings/:ref/confirm` |
 | POST | `api/bookings/:ref/cancel` |
 | GET | `api/bookings/:ref` |
-| GET | `api/bookings/my` *(commented out — no-op)* |
+| GET | `api/bookings/my` |
 | GET | `api/bookings/wallet/transactions/me` |
 | POST | `api/qr/scan` |
 
@@ -309,17 +309,17 @@ ORDER  BY name, type, line;
 | GET | `api/super-admin/analytics/overview` |
 | GET | `api/super-admin/analytics/floor-heatmap` |
 | GET | `api/super-admin/analytics/overtime` |
-| GET | `api/super-admin/analytics/revenue` *(commented out — no-op)* |
+| GET | `api/super-admin/analytics/revenue` |
 
 ### 4.5 Legacy / compatibility aliases
 The Python layer calls these; keep them working even though newer paths exist.
 
 | Method | URI template |
 |---|---|
-| GET | `slots` *(commented out — no-op)* |
+| GET | `slots` |
 | GET | `api/admin/master/floors` |
 | PUT | `api/admin/master/floors/:floor_id` |
-| GET | `api/admin/master/slots` *(commented out — no-op)* |
+| GET | `api/admin/master/slots` |
 | PUT | `api/admin/master/slots/:slot_id/status` |
 | GET | `api/admin/master/users` |
 | GET | `api/admin/master/vehicle-types` |
@@ -343,18 +343,18 @@ The Python layer calls these; keep them working even though newer paths exist.
 | GET | `health` |
 | GET | `system-status` |
 
-### 4.8 Debug handlers — delete before handover
-`probe8`, `probe9`, `probe10`, `probe11`, `probe12`, `probe13`, `probe14`, `probe15`, `probe16`, `probe17` — all `POST`. These were used to verify bind variables and are not part of the product API.
+### 4.8 Debug handlers — deleted 2026-11-19
+`probe8`–`probe17` (all `POST`) were bind-variable test handlers, not part of the product API. All 10 templates and handlers were deleted from `qsparking.api.v3`; see `VERSION 3.0/CleanUp V2.md`.
 
 ---
 
 ## 5. Findings & open items
 
-1. **Debug probes still registered** (`probe8`–`probe17`). Drop them from `qsparking.api.v3`.
-2. **Commented-out handlers leave empty routes.** `api/slots/floors`, `slots`, `api/bookings/my`, `api/admin/master/slots`, `api/super-admin/analytics/revenue` were disabled by commenting the PL/SQL body. They still respond; either restore the body or delete the template.
+1. ~~Debug probes registered~~ — **deleted 2026-11-19** (`probe8`–`probe17`, plus `qspark_probe`).
+2. ~~Commented-out handlers~~ — **corrected**: `api/slots/floors`, `slots`, `api/bookings/my`, `api/admin/master/slots`, `api/super-admin/analytics/revenue` are live and used by the app; they were wrongly labelled as no-ops. `api/super-admin/analytics/revenue` was wired to `qspark_r_revenue` on 2026-11-19.
 3. **Duplicate template names with different handler IDs exist** (e.g. two `api/super-admin/...` blocks around ids 22741/22742 and two `api/admin/users` templates). Confirm this is intended (methods split across ids) and not an accidental re-registration.
 4. **`QSPARK_API` is redundant with the ORDS handlers.** The app calls ORDS handlers; the package is used by tests/scripts only. Decide whether to keep both or make the package call the same helpers.
-5. **`python-docx`** installed and undeclared, unused in code.
+5. ~~`python-docx` installed and undeclared~~ — **uninstalled 2026-11-19**.
 6. Prefix filtering misses any QSPARK object not named `QSPARK_*` (for example a bare `WALLET_TXN`). The live output shows none, but the filter cannot prove it.
 7. `user_ords_*` views are only readable when connected as `NOV_2026_BATCH`. From a shared login use the `all_ords_*` variant in §3.10.
 
@@ -372,6 +372,7 @@ The Python layer calls these; keep them working even though newer paths exist.
 | Indexes | 20 |
 | Package | `QSPARK_API` (7 members) |
 | Views | 1 (`QSPARK_V_SLOTS_LIVE`) |
-| Standalone PL/SQL | 19 routines |
-| Handler rows returned | 80 |
-| Python packages installed | 31 (30 excl. `pip`) |
+| Standalone PL/SQL | 18 routines (13 procedures + 5 functions; `qspark_probe` dropped) |
+| ORDS templates (module) | 57 |
+| ORDS handlers (module) | 70 |
+| Python packages installed | 30 (29 excl. `pip`) |

@@ -22,14 +22,15 @@ CEO wants a major update: keep the working ORDS integration, but add OIC (Oracle
 ## Current state
 
 - Data access today: Flask → ORDS module `qsparking.api.v3` → Oracle schema `NOV_2026_BATCH`.
-- 1 ORDS module, 57 product templates / 70 product handlers (67/80 incl. `probe8`–`probe17` debug handlers), 11 tables, 1 package, 19 standalone PL/SQL routines, 1 view.
+- 1 ORDS module, 57 templates / 70 handlers (debug probes deleted 2026-11-19), 11 tables, 1 package, 18 standalone PL/SQL routines (13 procedures + 5 functions), 1 view.
+- Analytics reads wired to procedures: `qspark_r_heatmap`, `qspark_r_overtime`, `qspark_r_overview`, `qspark_r_revenue` — all VALID.
 - No OIC connection or integration exists yet.
 
 ## Out of scope
 
 - Deleting ORDS, the 11 tables, or any existing handler.
 - Changing the frontend contract or UI behaviour.
-- Removing the `probe8`–`probe17` handlers (separate cleanup task).
+- ~~Removing the `probe8`–`probe17` handlers~~ — completed 2026-11-19 (see `CleanUp V2.md`).
 
 ## Open items before build
 

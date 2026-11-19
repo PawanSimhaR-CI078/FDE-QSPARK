@@ -1,6 +1,6 @@
 # QSPARK — Test results
 
-Only commands actually executed (Windows, `.\.venv\Scripts\python.exe`) are recorded here. Results are from 12 Nov 2026.
+Only commands actually executed (Windows, `.\.venv\Scripts\python.exe`) are recorded here. Base results are from 12 Nov 2026; the 19 Nov 2026 session is recorded at the end of this file.
 
 ## Release-readiness run (current implementation)
 
@@ -232,3 +232,28 @@ Added to `/super-admin/analytics`, built only from the existing `GET /api/admin/
 
 Definition used: a booking counts as kept unless CANCELLED; booking value sums `estimated_amount`
 for CONFIRMED/COMPLETED only, so HELD and cancelled rows add no money.
+
+---
+
+## Analytics procedure wiring + cleanup (19 Nov 2026)
+
+Four Super Admin analytics procedures were DB-only leftovers with stale INVALID statuses. No pytest
+suite exists in this repo (`tests/` is absent), so verification was done in SQL Developer as
+`NOV_2026_BATCH` plus a Flask test-client smoke check.
+
+| Check | Result |
+|---|---|
+| `ALTER PROCEDURE qspark_r_heatmap COMPILE` | VALID, `all_errors` empty |
+| `CREATE OR REPLACE` for `qspark_r_overtime`, `qspark_r_overview`, `qspark_r_revenue` | all compiled, VALID |
+| `ORDS.DEFINE_HANDLER` heatmap 22745 → `BEGIN qspark_r_heatmap(:actor_user_id); END;` | verified via `user_ords_handlers.source` |
+| overtime 22744, overview 22743 → procedure calls | verified |
+| `api/super-admin/analytics/revenue` 22746 → `qspark_r_revenue(...)` | verified |
+| `api/admin/reports/revenue` 22738 → inline `floor_revenue`/`grand_total` | restored after an incorrect re-point; verified |
+| `python -c "from app import create_app; ... test_client"` | `/login` 200, `/` 200, protected pages 302 (login redirect), 98 routes |
+
+Cleanup (SQL Developer): deleted `probe8`–`probe17` templates + handlers (all POST), dropped
+`qspark_probe`, uninstalled `python-docx==1.2.0`. Verified: 0 remaining probes, 0 `QSPARK_PROBE`,
+57 templates and 70 handlers in module `qsparking.api.v3`. See `VERSION 3.0/CleanUp V2.md`.
+
+Not verified: logged-in browser rendering of the five analytics pages against the recompiled
+procedures; the pytest suites referenced in `AGENTS.md` are not present in this checkout.

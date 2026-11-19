@@ -55,3 +55,25 @@ Deleting any of these breaks working pages.
 | ORDS handlers | 70 | 80 | 70 |
 
 Only the probes are removed, so the "including debug probes" column drops to the product figures; the product counts themselves are unchanged. No live endpoints were deleted.
+
+## Deletion completed — 2026-11-19
+
+Executed in SQL Developer as `NOV_2026_BATCH`:
+
+- Deleted 10 probe handlers (`probe8`–`probe17`, all POST) from `qsparking.api.v3`.
+- Deleted 10 probe templates (`probe8`–`probe17`).
+- Dropped `qspark_probe` (was INVALID).
+- Uninstalled `python-docx==1.2.0` from `.venv` (undeclared, unused).
+- Repo: removed `qspark_probe` definition from `oracle/08a_ords_helpers.sql`.
+
+Verified after deletion:
+
+| Check | Result |
+|---|---|
+| Remaining probe templates | 0 |
+| `QSPARK_PROBE` in `all_objects` | 0 |
+| ORDS templates (module `qsparking.api.v3`) | 57 |
+| ORDS handlers (module `qsparking.api.v3`) | 70 |
+| Standalone procedures | 13 |
+
+No application pages or endpoints were removed.

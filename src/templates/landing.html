@@ -10,9 +10,10 @@
 <header class="floating-nav">
   <nav class="floating-nav-container" aria-label="Primary">
     <a class="floating-nav-logo-link" href="#top" aria-label="QSPARK home">
-      <img class="floating-nav-logo" src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK">
+      <img class="floating-nav-logo" src="{{ url_for('static', filename='images/logo-dark.webp') }}" alt="QSPARK">
     </a>
     <div class="floating-nav-links">
+      <span class="nav-pill" aria-hidden="true"></span>
       <a class="floating-nav-link" href="#top" aria-current="page">Home</a>
       <a class="floating-nav-link" href="#about">About</a>
       <a class="floating-nav-link" href="#features">Features</a>
@@ -46,7 +47,7 @@
 </dialog>
 
 <section class="hero-video-section" id="top">
-  <video class="hero-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
+  <video class="hero-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" draggable="false">
     <source src="{{ url_for('static', filename='videos/Landing.webm') }}" type="video/webm">
   </video>
   <div class="hero-overlay"></div>
@@ -404,6 +405,14 @@
 
   // ---- active nav link on click + scroll-spy ----
   var navLinks = document.querySelectorAll('.floating-nav-link');
+  var navPill = document.querySelector('.nav-pill');
+  function movePill() {
+    if (!navPill) return;
+    var active = document.querySelector('.floating-nav-link[aria-current="page"]');
+    if (!active) { navPill.style.width = '0px'; return; }
+    navPill.style.width = active.offsetWidth + 'px';
+    navPill.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+  }
   function setActive(href) {
     navLinks.forEach(function (a) {
       if (a.getAttribute('href') === href) {
@@ -412,10 +421,13 @@
         a.removeAttribute('aria-current');
       }
     });
+    movePill();
   }
   navLinks.forEach(function (a) {
     a.addEventListener('click', function () { setActive(a.getAttribute('href')); });
   });
+  requestAnimationFrame(movePill);
+  window.addEventListener('resize', movePill);
   // scroll-spy: highlight the link whose section is in view
   var sectionIds = ['#top', '#about', '#features', '#how-it-works', '#qr-ticket', '#faq', '#contact'];
   if ('IntersectionObserver' in window) {
