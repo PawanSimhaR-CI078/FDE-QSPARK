@@ -175,6 +175,109 @@ BEGIN
 END;
 /
 
+CREATE OR REPLACE PROCEDURE qspark_r_overtime (
+   p_actor_user_id IN VARCHAR2 DEFAULT NULL
+) IS
+   v_cust NUMBER;
+   v_arr  CLOB;
+   v_out  CLOB;
+BEGIN
+   SELECT COUNT(*) INTO v_cust FROM qspark_users WHERE user_id = qspark_num(p_actor_user_id);
+   IF v_cust = 0 THEN qspark_err(404, 'User not found in system'); RETURN; END IF;
+
+   SELECT JSON_ARRAYAGG(JSON_OBJECT(
+         'day'   VALUE day_str,
+         'count' VALUE c
+   ) RETURNING CLOB) INTO v_arr
+   FROM (SELECT TO_CHAR(created_at, 'YYYY-MM-DD') AS day_str, COUNT(*) AS c
+         FROM qspark_audit_logs
+         WHERE created_at IS NOT NULL
+         GROUP BY TO_CHAR(created_at, 'YYYY-MM-DD')
+         ORDER BY day_str);
+
+   SELECT JSON_OBJECT('overtime' VALUE NVL(v_arr, '[]') FORMAT JSON RETURNING CLOB) INTO v_out FROM dual;
+   qspark_json(v_out);
+END;
+/
+
+CREATE OR REPLACE PROCEDURE qspark_r_overview (
+   p_date_from IN VARCHAR2 DEFAULT NULL,
+   p_date_to   IN VARCHAR2 DEFAULT NULL
+) IS
+   v_cust NUMBER; v_book NUMBER; v_done NUMBER; v_rev NUMBER; v_slots NUMBER; v_occ NUMBER;
+BEGIN
+   SELECT COUNT(*) INTO v_cust FROM qspark_users WHERE role = 'CUSTOMER' AND account_status = 'ACTIVE';
+
+   SELECT COUNT(*) INTO v_book FROM qspark_bookings
+    WHERE (p_date_from IS NULL OR booked_from >= TO_TIMESTAMP(p_date_from, 'YYYY-MM-DD'))
+      AND (p_date_to   IS NULL OR booked_from <  TO_TIMESTAMP(p_date_to, 'YYYY-MM-DD') + 1);
+
+   SELECT COUNT(*) INTO v_done FROM qspark_bookings WHERE booking_status = 'COMPLETED';
+   SELECT NVL(SUM(CASE WHEN collection_type = 'REFUND_REVERSAL' THEN -amount ELSE amount END), 0)
+     INTO v_rev FROM qspark_revenue_collections;
+   SELECT COUNT(*) INTO v_slots FROM qspark_parking_slots;
+   SELECT NVL(SUM(CASE WHEN status IN ('RESERVED', 'OCCUPIED') THEN 1 ELSE 0 END), 0)
+     INTO v_occ FROM qspark_v_slots_live;
+
+   qspark_json(JSON_OBJECT(
+     'total_customers'    VALUE v_cust,
+     'total_bookings'     VALUE v_book,
+     'completed_bookings' VALUE v_done,
+     'net_revenue'        VALUE ROUND(v_rev, 2),
+     'total_slots'        VALUE v_slots,
+     'occupied_slots'     VALUE v_occ,
+     'occupancy_percent'  VALUE CASE WHEN v_slots = 0 THEN 0
+                                     ELSE ROUND(100 * v_occ / v_slots, 2) END
+   ));
+END;
+/
+
+CREATE OR REPLACE PROCEDURE qspark_r_revenue (
+   p_actor_user_id IN VARCHAR2 DEFAULT NULL,
+   p_date_from     IN VARCHAR2 DEFAULT NULL,
+   p_date_to       IN VARCHAR2 DEFAULT NULL
+) IS
+   vf CLOB; vv CLOB; vd CLOB;
+   v_cust NUMBER;
+BEGIN
+   SELECT COUNT(*) INTO v_cust FROM qspark_users WHERE user_id = qspark_num(p_actor_user_id);
+   IF v_cust = 0 THEN qspark_err(404, 'User not found in system'); RETURN; END IF;
+
+   SELECT JSON_ARRAYAGG(JSON_OBJECT('floor_code' VALUE floor_code, 'amount' VALUE amount) RETURNING CLOB) INTO vf
+      FROM (SELECT f.floor_code, NVL(SUM(rc.amount), 0) AS amount
+              FROM qspark_revenue_collections rc
+              JOIN qspark_bookings b ON b.booking_id = rc.booking_id
+              JOIN qspark_parking_slots s ON s.slot_id = b.slot_id
+              JOIN qspark_floors f ON f.floor_id = s.floor_id
+             WHERE (p_date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(p_date_from, 'YYYY-MM-DD'))
+               AND (p_date_to   IS NULL OR b.booked_from <  TO_TIMESTAMP(p_date_to, 'YYYY-MM-DD') + 1)
+            GROUP BY f.floor_code);
+
+   SELECT JSON_ARRAYAGG(JSON_OBJECT('type_name' VALUE type_name, 'amount' VALUE amount) RETURNING CLOB) INTO vv
+      FROM (SELECT vt.type_name, NVL(SUM(rc.amount), 0) AS amount
+              FROM qspark_revenue_collections rc
+              JOIN qspark_bookings b ON b.booking_id = rc.booking_id
+              JOIN qspark_parking_slots s ON s.slot_id = b.slot_id
+              JOIN qspark_vehicle_types vt ON vt.vehicle_type_id = s.vehicle_type_id
+             WHERE (p_date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(p_date_from, 'YYYY-MM-DD'))
+               AND (p_date_to   IS NULL OR b.booked_from <  TO_TIMESTAMP(p_date_to, 'YYYY-MM-DD') + 1)
+            GROUP BY vt.type_name);
+
+   SELECT JSON_ARRAYAGG(JSON_OBJECT('day' VALUE TO_CHAR(created_at, 'YYYY-MM-DD'), 'amount' VALUE amount) RETURNING CLOB) INTO vd
+      FROM (SELECT TRUNC(rc.created_at) AS created_at, NVL(SUM(rc.amount), 0) AS amount
+              FROM qspark_revenue_collections rc
+              JOIN qspark_bookings b ON b.booking_id = rc.booking_id
+             WHERE (p_date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(p_date_from, 'YYYY-MM-DD'))
+               AND (p_date_to   IS NULL OR b.booked_from <  TO_TIMESTAMP(p_date_to, 'YYYY-MM-DD') + 1)
+            GROUP BY TRUNC(rc.created_at) ORDER BY TRUNC(rc.created_at));
+
+   SELECT JSON_OBJECT('by_floor'        VALUE NVL(vf, '[]') FORMAT JSON,
+                      'by_vehicle_type' VALUE NVL(vv, '[]') FORMAT JSON,
+                      'by_day'          VALUE NVL(vd, '[]') FORMAT JSON RETURNING CLOB) INTO vf FROM dual;
+   qspark_json(vf);
+END;
+/
+
 -- ---------------------------------------------------------------------------
 -- slots
 -- ---------------------------------------------------------------------------
@@ -611,24 +714,7 @@ BEGIN qspark_r_overtime(:actor_user_id); END;!');
 BEGIN qspark_r_heatmap(:actor_user_id); END;!');
 
   qspark_h('api/super-admin/analytics/revenue', 'GET', q'!
-BEGIN qspark_r_revenue(:actor_user_id, :date_from, :date_to); END!);
-BEGIN
-  SELECT JSON_ARRAYAGG(JSON_OBJECT('floor_code' VALUE floor_code, 'amount' VALUE amount) RETURNING CLOB) INTO vf
-    FROM (SELECT f.floor_code, NVL(SUM(rc.amount), 0) AS amount
-           GROUP BY vt.type_name);
-  SELECT JSON_ARRAYAGG(JSON_OBJECT('day' VALUE TO_CHAR(created_at, 'YYYY-MM-DD'),
-                                   'amount' VALUE amount) RETURNING CLOB) INTO vd
-    FROM (SELECT TRUNC(rc.created_at) AS created_at, NVL(SUM(rc.amount), 0) AS amount
-            FROM qspark_revenue_collections rc
-            JOIN qspark_bookings b ON b.booking_id = rc.booking_id
-           WHERE (:date_from IS NULL OR b.booked_from >= TO_TIMESTAMP(:date_from, 'YYYY-MM-DD'))
-             AND (:date_to IS NULL OR b.booked_from < TO_TIMESTAMP(:date_to, 'YYYY-MM-DD') + 1)
-           GROUP BY TRUNC(rc.created_at) ORDER BY TRUNC(rc.created_at));
-  SELECT JSON_OBJECT('by_floor' VALUE NVL(vf, '[]') FORMAT JSON,
-                          'by_vehicle_type' VALUE NVL(vv, '[]') FORMAT JSON,
-                          'by_day' VALUE NVL(vd, '[]') FORMAT JSON RETURNING CLOB) INTO v FROM dual;
-  qspark_json(v);
-END;!');
+BEGIN qspark_r_revenue(:actor_user_id, :date_from, :date_to); END;!');
 
   -- -------------------------------------------------------------------------
   -- system reads
