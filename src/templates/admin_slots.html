@@ -65,6 +65,8 @@
   async function loadFilters() {
     var [f, t] = await Promise.all([QS.get('/api/admin/floors'), QS.get('/api/admin/vehicle-types')]);
     floors = f.items || [];
+    // Sort floors by floor_code so dropdown shows B1, B2, B3, B4
+    floors.sort(function (a, b) { return a.floor_code.localeCompare(b.floor_code); });
     var fs = document.getElementById('floorSelect');
     fs.innerHTML = floors.map(function (x) {
       return '<option value="' + x.floor_id + '">' + U.esc(x.floor_code) + ' · ' + x.available_slots + ' free</option>';
@@ -94,6 +96,8 @@
       if (status && s.status !== status) return false;
       return true;
     });
+    // Sort slot numbers numerically: B1-01, B1-02, ..., B1-64
+    list.sort(function (a, b) { return a.slot_number.localeCompare(b.slot_number); });
     document.getElementById('summaryLabel').textContent = list.length + ' slot(s) shown';
     document.getElementById('slotGrid').innerHTML = list.length ? list.map(function (s) {
       return '<button type="button" class="slot" data-slot="' + s.slot_id + '" data-status="' + U.esc(s.status) + '" aria-pressed="' +
@@ -123,7 +127,7 @@
         ? '<p class="text-sm text-amber-700">This slot has a vehicle inside. It cannot be changed until the vehicle exits.</p>'
         : '<div class="flex flex-wrap gap-2">' + options
             .filter(function (o) { return o[0] !== stored; })
-            .map(function (o) { return '<button class="btn btn-secondary btn-sm" data-set="' + o[0] + '">' + o[1] + '</button>'; })
+            .map(function (o) { return '<button class="btn btn-secondary btn-sm flex-shrink-1" data-set="' + o[0] + '">' + o[1] + '</button>'; })
             .join('') + '</div>');
   }
 

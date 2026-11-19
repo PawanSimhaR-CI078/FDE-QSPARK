@@ -274,6 +274,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   padding: 2px;
 }
 .slot small { font-size: 0.6rem; font-weight: 500; opacity: 0.8; }
+.slot[data-status="ACTIVE"] { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .slot[data-status="AVAILABLE"] { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .slot[data-status="AVAILABLE"]:hover { border-color: #059669; }
 .slot[data-status="RESERVED"] { background: #fffbeb; border-color: #fde68a; color: #b45309; cursor: not-allowed; }
