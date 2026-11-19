@@ -4,6 +4,7 @@
 
 - Backend: Python + Flask.
 - Database: Oracle `NOV_2026_BATCH` schema, exposed through ORDS module `qsparking.api.v3`. Flask proxies every `/api/*` data call to ORDS via `src/services/ords.py`; SQLite is not used for business data.
+- **V3 confirmed change (19 Nov 2026, not yet implemented):** OIC becomes the only application-facing caller of every procedure, table, view and DB object. Flask will call OIC; OIC may call ORDS internally in Phase A. See `VERSION 3.0/GOAL V.3.0.md`.
 - Frontend: HTML, Jinja2, Tailwind CSS and vanilla JavaScript.
 - Authentication: Flask session-based authentication. Password hashes live in Oracle and are verified via `POST /ords/.../api/auth/login` with `QSPARK_INTERNAL_TOKEN`; the hash is never returned to the browser.
 - Password storage: Werkzeug password hashing (never plaintext), verified server-side against the ORDS-returned hash.

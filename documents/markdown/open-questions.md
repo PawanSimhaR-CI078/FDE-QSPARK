@@ -72,4 +72,10 @@ On exit the gate scan debits the overtime from the customer wallet in the same t
 
 ## Confirmed decisions
 
+### Q9. OIC-only data access — CONFIRMED (19 Nov 2026)
+
+CEO directive relayed by the user: **every procedure, table, view and database object must be called from OIC only**. Recorded as the V3 goal in `VERSION 3.0/GOAL V.3.0.md`.
+
+Implementation pending. ORDS stays installed and is called only by OIC in Phase A; Phase B adds `CLOB`-returning DB wrappers. Open sub-question: whether ORDS must be fully absent from the runtime, or only hidden behind OIC. Do not delete ORDS until that is answered and the `v2.0.0` backup is verified.
+
 No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project-spec.md`, `technical-spec.md` and the code in the same change.

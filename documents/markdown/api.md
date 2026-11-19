@@ -22,6 +22,8 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call.
 
+**V3 confirmed direction (19 Nov 2026, not yet implemented):** OIC becomes the only application-facing caller of these data objects. Flask will call OIC instead of ORDS; ORDS remains the internal backend until Phase B. JSON and status contracts stay unchanged. See `VERSION 3.0/GOAL V.3.0.md`.
+
 **Flask-only routes:** `auth/login` (verifies the scrypt hash returned by ORDS `api/auth/login`), `auth/logout`, `auth/session/end`, `auth/me` (cookie + ORDS), `qr/generate` (PNG bytes; booking data from ORDS), the CSV exports (built from ORDS JSON).
 
 **Route count (historical Flask-route decomposition):** `app.url_map` reports **74** method+path pairs — 11 stay in Flask, 63 become ORDS handlers. **Verified live ORDS inventory (2026-11-19, after debug-probe cleanup):** module `qsparking.api.v3` has **57 templates / 70 handlers** (base path `ords/nov_2026_batch/qsparking/api/v3/`). The 10 `probe8`–`probe17` debug templates/handlers were deleted; product endpoints were untouched. Every handler source uses `OWA_UTIL.mime_header('application/json', TRUE)`.
