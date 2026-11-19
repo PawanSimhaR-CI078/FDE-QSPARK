@@ -149,7 +149,7 @@ def create_app():
     @app.get("/")
     def root():
         if not session.get("user_id"):
-            return redirect("/login")
+            return render_template("landing.html", user=None)
         target = rbac.landing_path(session.get("role"))
         if target:
             return redirect(target)

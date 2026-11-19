@@ -7,12 +7,13 @@
   <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
   <title>{% block title %}QSPARK{% endblock %} · QSPARK</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block bodyclass %}{% endblock %}">
 <a class="skip-link" href="#main">Skip to main content</a>
 {% set current_user = user if user is defined and user else none %}
 {% macro nav(href, label, key, icon='circle') -%}
@@ -129,7 +130,7 @@
     });
     function ord(n){var s=['th','st','nd','rd'];var v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
     function tick(){var d=new Date();var h=d.getHours();var m=d.getMinutes();var s=d.getSeconds();var ampm=h>=12?'PM':'AM';h=h%12||12;var t=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' '+ampm;document.getElementById('clockTime').textContent=t;var mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];document.getElementById('clockDate').textContent=ord(d.getDate())+' '+mon[d.getMonth()]+' '+d.getFullYear();}
-    tick(); setInterval(tick,1000);
+    if (document.getElementById('clockTime')) { tick(); setInterval(tick,1000); }
     document.addEventListener('click', function (e) {
       if (!sidebar || window.innerWidth >= 1024 || !sidebar.classList.contains('is-open')) return;
       if (sidebar.contains(e.target) || (toggle && toggle.contains(e.target))) return;

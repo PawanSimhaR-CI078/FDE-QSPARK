@@ -10,7 +10,7 @@ Flask + Jinja2 templates, **compiled Tailwind CSS** (standalone binary, no Node/
 
 ```
 src/templates/base.html            layout: sidebar, topbar, mobile nav, toast region, confirm <dialog>, blocks title|breadcrumb|content|scripts
-src/templates/landing.html         public landing page (GET /landing) — static, no API calls
+src/templates/landing.html         public landing page at GET / for anonymous visitors — static, no API calls
 src/templates/login.html           public sign-in
 src/templates/dashboard.html       customer dashboard
 src/templates/booking.html         5-step booking wizard
@@ -50,9 +50,17 @@ Defined in `:root` in `app.css`: brand scale (`--brand-50/100/500/600/700`), `--
 `app.css` also carries the public **landing page** layer, appended after the application
 tokens: `.floating-nav*`, `.hero-*`, `.value-proposition-*`, `.features-*`, `.feature-*`,
 `.timeline-*`, `.architecture-*`, `.roles-*`, `.role-*`, `.tech-*`, `.faq-*`,
-`.final-cta-*`, `.mobile-menu*`, `.vp-icon`, `.wallet-note` and `.section-*`. Tailwind
-utilities handle layout only (grid/flex/spacing). Never introduce raw hex colours in
-templates; use the tokens.
+`.final-cta-*`, `.mobile-menu*`, `.vp-icon`, `.wallet-note`, `.section-*`, plus the
+video-hero/about/contact/footer additions (`.hero-video-section`, `.hero-video`,
+`.hero-overlay`, `.hero-label`, `.about-*`, `.value-*`, `.contact-*`, `.site-footer`,
+`.footer-*`, `.reveal`). Tailwind utilities handle layout only (grid/flex/spacing).
+Never introduce raw hex colours in templates; use the tokens.
+
+**Typography.** One family everywhere: Plus Jakarta Sans (body and headings) with
+JetBrains Mono for codes, slot numbers and `.mono`. The family is referenced only
+through `--font-sans`, `--font-heading` and `--font-mono` in `:root`, and fetched by the
+single Google Fonts `<link>` in `base.html`. Change those four places and every page
+follows; no rule may hardcode a font family.
 
 **CSS coverage rule:** every `class` used in a template must resolve to a rule in
 `app.css` or to a compiled Tailwind utility. A class that resolves to neither renders

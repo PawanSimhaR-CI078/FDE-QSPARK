@@ -4,6 +4,14 @@ module.exports = {
     "./src/templates/**/*.html",
     "./src/static/js/**/*.js",
   ],
-  theme: { extend: {} },
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)'],
+        heading: ['var(--font-heading)'],
+        mono: ['var(--font-mono)'],
+      },
+    },
+  },
   plugins: [],
 };

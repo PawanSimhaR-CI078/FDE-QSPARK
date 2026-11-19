@@ -144,6 +144,37 @@ BEGIN
 END;
 /
 
+CREATE OR REPLACE PROCEDURE qspark_r_heatmap (
+   p_actor_user_id IN VARCHAR2 DEFAULT NULL
+) IS
+   v_cust NUMBER;
+   v_arr  CLOB;
+   v_out  CLOB;
+BEGIN
+   SELECT COUNT(*) INTO v_cust FROM qspark_users WHERE user_id = qspark_num(p_actor_user_id);
+   IF v_cust = 0 THEN qspark_err(404, 'User not found in system'); RETURN; END IF;
+
+   SELECT JSON_ARRAYAGG(JSON_OBJECT(
+        'floor_code'        VALUE floor_code,
+        'floor_status'      VALUE floor_status,
+        'total_slots'       VALUE total_slots,
+        'occupied_slots'    VALUE occupied_slots,
+        'occupancy_percent' VALUE CASE WHEN total_slots = 0 THEN 0
+                                       ELSE ROUND(100 * occupied_slots / total_slots, 2) END
+   ) RETURNING CLOB)
+   INTO v_arr
+   FROM (SELECT f.floor_code, f.floor_status, COUNT(s.slot_id) AS total_slots,
+                NVL(SUM(CASE WHEN s.status IN ('RESERVED', 'OCCUPIED') THEN 1 ELSE 0 END), 0) AS occupied_slots
+         FROM qspark_floors f
+         LEFT JOIN qspark_v_slots_live s ON s.floor_id = f.floor_id
+         GROUP BY f.floor_id, f.floor_code, f.floor_status
+         ORDER BY f.floor_code);
+
+   SELECT JSON_OBJECT('floors' VALUE NVL(v_arr, '[]') FORMAT JSON RETURNING CLOB) INTO v_out FROM dual;
+   qspark_json(v_out);
+END;
+/
+
 -- ---------------------------------------------------------------------------
 -- slots
 -- ---------------------------------------------------------------------------
@@ -578,22 +609,6 @@ BEGIN qspark_r_overtime(:actor_user_id); END;!');
 
   qspark_h('api/super-admin/analytics/floor-heatmap', 'GET', q'!
 BEGIN qspark_r_heatmap(:actor_user_id); END;!');
-BEGIN
-  SELECT JSON_ARRAYAGG(JSON_OBJECT(
-           'floor_code' VALUE floor_code, 'floor_status' VALUE floor_status,
-           'total_slots' VALUE total_slots, 'occupied_slots' VALUE occupied_slots,
-           'occupancy_percent' VALUE CASE WHEN total_slots = 0 THEN 0
-                                          ELSE ROUND(100 * occupied_slots / total_slots, 2) END) RETURNING CLOB)
-    INTO v
-    FROM (SELECT f.floor_code, f.floor_status, COUNT(s.slot_id) AS total_slots,
-                 NVL(SUM(CASE WHEN s.status IN ('RESERVED', 'OCCUPIED') THEN 1 ELSE 0 END), 0) AS occupied_slots
-            FROM qspark_floors f
-            LEFT JOIN qspark_v_slots_live s ON s.floor_id = f.floor_id
-           GROUP BY f.floor_id, f.floor_code, f.floor_status
-           ORDER BY f.floor_code);
-  SELECT JSON_OBJECT('floors' VALUE NVL(v, '[]') FORMAT JSON RETURNING CLOB) INTO v FROM dual;
-  qspark_json(v);
-END;!');
 
   qspark_h('api/super-admin/analytics/revenue', 'GET', q'!
 BEGIN qspark_r_revenue(:actor_user_id, :date_from, :date_to); END!);

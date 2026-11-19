@@ -1,0 +1,617 @@
+{% extends "base.html" %}
+{% block title %}Smart Parking Management System{% endblock %}
+{% block bodyclass %}landing-page{% endblock %}
+{% block head %}
+<meta name="description" content="QSPARK is a smart parking management system: see live slot availability, reserve a space, pay from your wallet and pass through with a QR code.">
+<script>document.documentElement.classList.add('js');</script>
+{% endblock %}
+{% block content %}
+
+<header class="floating-nav">
+  <nav class="floating-nav-container" aria-label="Primary">
+    <a class="floating-nav-logo-link" href="#top" aria-label="QSPARK home">
+      <img class="floating-nav-logo" src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK">
+    </a>
+    <div class="floating-nav-links">
+      <a class="floating-nav-link" href="#top" aria-current="page">Home</a>
+      <a class="floating-nav-link" href="#about">About</a>
+      <a class="floating-nav-link" href="#features">Features</a>
+      <a class="floating-nav-link" href="#how-it-works">How It Works</a>
+      <a class="floating-nav-link" href="#qr-ticket">QR Ticket</a>
+      <a class="floating-nav-link" href="#faq">FAQ</a>
+      <a class="floating-nav-link" href="#contact">Contact</a>
+    </div>
+    <div class="floating-nav-actions">
+      <a class="btn btn-primary btn-pill" href="/login">Login</a>
+      <button class="floating-nav-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+      </button>
+    </div>
+  </nav>
+</header>
+
+<dialog class="mobile-menu" id="mobileMenu" aria-label="Site menu">
+  <div class="mobile-menu-content">
+    <button class="mobile-menu-close" id="menuClose" type="button" aria-label="Close menu">&times;</button>
+    <img class="mobile-menu-logo" src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK">
+    <a class="mobile-menu-link" href="#top" data-close>Home</a>
+    <a class="mobile-menu-link" href="#about" data-close>About</a>
+    <a class="mobile-menu-link" href="#features" data-close>Features</a>
+    <a class="mobile-menu-link" href="#how-it-works" data-close>How It Works</a>
+    <a class="mobile-menu-link" href="#qr-ticket" data-close>QR Ticket</a>
+    <a class="mobile-menu-link" href="#faq" data-close>FAQ</a>
+    <a class="mobile-menu-link" href="#contact" data-close>Contact</a>
+    <a class="mobile-menu-cta" href="/login">Login</a>
+  </div>
+</dialog>
+
+<section class="hero-video-section" id="top">
+  <video class="hero-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
+    <source src="{{ url_for('static', filename='videos/Landing.webm') }}" type="video/webm">
+  </video>
+  <div class="hero-overlay"></div>
+  <div class="hero-inner">
+    <span class="hero-label">Smart Parking Management System</span>
+    <h1 class="hero-title">Smart Parking. Smarter Journeys.</h1>
+    <p class="hero-lead">Experience a smarter way to park with QSPARK. Discover available parking spaces, reserve your slot, manage payments and enjoy seamless QR-powered entry and exit.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-pill" href="/login">Get Started</a>
+      <a class="btn btn-on-dark btn-pill" href="#features">Explore Features</a>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="about">
+  <div class="landing-container about-grid">
+    <div class="about-copy reveal">
+      <span class="section-eyebrow">About QSPARK</span>
+      <h2 class="section-title">Reimagining the Parking Experience</h2>
+      <p>QSPARK replaces circling the block and hunting for a free space with a simple reservation. Customers see which slots are free in real time, choose a vehicle type, floor and time window, then confirm the booking from an in-app wallet.</p>
+      <p>Entry and exit are verified with a QR code scanned by parking staff, so the record of who is parked where stays accurate without paper tokens or manual registers.</p>
+      <ul class="about-points">
+        <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Digital reservations instead of drive-around guesswork</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Wallet-based payment with a visible transaction history</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>QR-verified entry and exit at the gate</span></li>
+      </ul>
+    </div>
+    <div class="about-visual reveal" aria-hidden="true">
+      <div class="about-visual-head">
+        <span>Slot map preview</span>
+        <span class="badge badge-blue">Example</span>
+      </div>
+      <div class="slot-grid">
+        <span class="slot" data-status="AVAILABLE">B1-01</span>
+        <span class="slot" data-status="AVAILABLE">B1-02</span>
+        <span class="slot" data-status="AVAILABLE">B1-03</span>
+        <span class="slot" data-status="OCCUPIED">B1-04</span>
+        <span class="slot" data-status="OCCUPIED">B1-05</span>
+        <span class="slot" data-status="AVAILABLE">B1-06</span>
+        <span class="slot" data-status="RESERVED">B1-07</span>
+        <span class="slot" data-status="AVAILABLE">B1-08</span>
+        <span class="slot" data-status="AVAILABLE">B1-09</span>
+        <span class="slot" data-status="MAINTENANCE">B1-10</span>
+        <span class="slot" data-status="AVAILABLE">B1-11</span>
+        <span class="slot" data-status="AVAILABLE">B1-12</span>
+      </div>
+      <p class="about-visual-foot">Illustrative only — live status comes from your facility.</p>
+    </div>
+  </div>
+</section>
+
+<section class="features-section" id="features">
+  <div class="features-container">
+    <div class="section-header reveal">
+      <span class="section-eyebrow">Features</span>
+      <h2 class="section-title">Everything You Need for Smarter Parking</h2>
+      <p class="section-description">One system for drivers, floor staff and administrators — from choosing a slot to closing the books.</p>
+    </div>
+    <div class="features-grid">
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">local_parking</span></span>
+        <h3>Real-Time Slot Availability</h3>
+        <p>Discover available parking spaces and their current status before you leave the house.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
+        <h3>Smart Parking Reservations</h3>
+        <p>Select vehicle type, floor, parking slot and duration in a guided five-step flow.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span></span>
+        <h3>Digital Wallet Management</h3>
+        <p>Pay for bookings from an internal wallet balance and review every credit and debit.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span></span>
+        <h3>QR-Based Entry and Exit</h3>
+        <p>Staff scan the booking QR at the gate; the system records entry and exit against the booking.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">tune</span></span>
+        <h3>Intelligent Slot Management</h3>
+        <p>Administrators manage parking slots, reservations, maintenance and floor status in one place.</p>
+      </article>
+      <article class="feature-card reveal">
+        <span class="vp-icon"><span class="material-symbols-outlined" aria-hidden="true">insights</span></span>
+        <h3>Analytics and Insights</h3>
+        <p>Occupancy, booking and revenue views give operators the numbers behind daily decisions.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="how-it-works-section" id="how-it-works">
+  <div class="how-it-works-container">
+    <div class="section-header reveal">
+      <span class="section-eyebrow">How it works</span>
+      <h2 class="section-title">Parking Made Simple in Four Steps</h2>
+      <p class="section-description">The same flow every customer walks through, start to finish.</p>
+    </div>
+    <div class="timeline-container timeline-container--horizontal">
+      <div class="timeline-step reveal">
+        <span class="step-number">1</span>
+        <h3>Select Your Vehicle</h3>
+        <p>Choose your vehicle type and enter the required vehicle registration details.</p>
+      </div>
+      <div class="timeline-step reveal">
+        <span class="step-number">2</span>
+        <h3>Reserve Your Slot</h3>
+        <p>Choose your preferred floor, an available slot and the parking duration.</p>
+      </div>
+      <div class="timeline-step reveal">
+        <span class="step-number">3</span>
+        <h3>Confirm Your Booking</h3>
+        <p>Review the booking details and confirm the wallet payment.</p>
+      </div>
+      <div class="timeline-step reveal">
+        <span class="step-number">4</span>
+        <h3>Scan and Park</h3>
+        <p>Show your generated QR code at the gate for entry and exit verification.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section qr-ticket-section" id="qr-ticket">
+  <div class="landing-container">
+    <div class="qr-ticket-grid">
+      <div class="qr-ticket-copy reveal">
+        <span class="section-eyebrow">QR Ticket</span>
+        <h2 class="section-title">Your Parking Pass, Ready to Scan</h2>
+        <p>Every confirmed booking generates a QR ticket. Show it at the gate and parking staff scan it for instant entry and exit — no paper, no manual registers.</p>
+        <ul class="qr-ticket-points">
+          <li><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span><span><strong>One code, two scans.</strong> The same ticket covers entry and exit. The system records each scan against your booking.</span></li>
+          <li><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span><strong>Time-window aware.</strong> The ticket carries your booked slot, floor and time window so staff verify the right vehicle at the right time.</span></li>
+          <li><span class="material-symbols-outlined" aria-hidden="true">verified</span><span><strong>Server-verified.</strong> Every scan is validated against the booking state — duplicate or out-of-order scans are rejected.</span></li>
+          <li><span class="material-symbols-outlined" aria-hidden="true">phone_android</span><span><strong>Always available.</strong> The ticket lives on the confirmation page and in My Bookings, so you can pull it up anytime.</span></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <div class="ticket">
+          <div class="ticket-left">
+            <div class="ticket-brand">
+              <img src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK">
+              <span>Parking Ticket</span>
+            </div>
+            <div class="ticket-row">
+              <div><div class="ticket-label">Slot</div><div class="ticket-value">B1-14</div></div>
+              <div><div class="ticket-label">Floor</div><div class="ticket-value">B1</div></div>
+            </div>
+            <div class="ticket-row">
+              <div><div class="ticket-label">Vehicle</div><div class="ticket-value">KA-01-AB-1234</div></div>
+              <div><div class="ticket-label">Type</div><div class="ticket-value">Car</div></div>
+            </div>
+            <div class="ticket-row">
+              <div><div class="ticket-label">Entry</div><div class="ticket-value mono">09:00</div></div>
+              <div><div class="ticket-label">Exit</div><div class="ticket-value mono">11:30</div></div>
+            </div>
+            <div class="ticket-row">
+              <div><div class="ticket-label">Amount</div><div class="ticket-value">₹ 80.00</div></div>
+              <div><div class="ticket-label">Status</div><div class="ticket-status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Active</div></div>
+            </div>
+            <div class="ticket-ref">Ref: QSP-2026-00482 · Valid on booking date</div>
+          </div>
+          <div class="ticket-right">
+            <div class="ticket-qr">
+              <svg viewBox="0 0 25 25" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+                <!-- quiet zone -->
+                <rect width="25" height="25" fill="#fff"/>
+                <!-- finder: top-left -->
+                <rect x="2" y="2" width="7" height="7" fill="#000"/>
+                <rect x="3" y="3" width="5" height="5" fill="#fff"/>
+                <rect x="4" y="4" width="3" height="3" fill="#000"/>
+                <!-- finder: top-right -->
+                <rect x="16" y="2" width="7" height="7" fill="#000"/>
+                <rect x="17" y="3" width="5" height="5" fill="#fff"/>
+                <rect x="18" y="4" width="3" height="3" fill="#000"/>
+                <!-- finder: bottom-left -->
+                <rect x="2" y="16" width="7" height="7" fill="#000"/>
+                <rect x="3" y="17" width="5" height="5" fill="#fff"/>
+                <rect x="4" y="18" width="3" height="3" fill="#000"/>
+                <!-- timing: horizontal -->
+                <rect x="9" y="6" width="1" height="1" fill="#000"/>
+                <rect x="11" y="6" width="1" height="1" fill="#000"/>
+                <rect x="13" y="6" width="1" height="1" fill="#000"/>
+                <rect x="15" y="6" width="1" height="1" fill="#000"/>
+                <!-- timing: vertical -->
+                <rect x="6" y="9" width="1" height="1" fill="#000"/>
+                <rect x="6" y="11" width="1" height="1" fill="#000"/>
+                <rect x="6" y="13" width="1" height="1" fill="#000"/>
+                <rect x="6" y="15" width="1" height="1" fill="#000"/>
+                <!-- data modules (denser, more realistic) -->
+                <rect x="9" y="2" width="1" height="1" fill="#000"/>
+                <rect x="11" y="2" width="1" height="1" fill="#000"/>
+                <rect x="13" y="2" width="1" height="1" fill="#000"/>
+                <rect x="9" y="3" width="1" height="1" fill="#000"/>
+                <rect x="12" y="3" width="1" height="1" fill="#000"/>
+                <rect x="14" y="3" width="1" height="1" fill="#000"/>
+                <rect x="10" y="4" width="1" height="1" fill="#000"/>
+                <rect x="12" y="4" width="1" height="1" fill="#000"/>
+                <rect x="9" y="5" width="1" height="1" fill="#000"/>
+                <rect x="11" y="5" width="1" height="1" fill="#000"/>
+                <rect x="13" y="5" width="1" height="1" fill="#000"/>
+                <rect x="10" y="7" width="1" height="1" fill="#000"/>
+                <rect x="12" y="7" width="1" height="1" fill="#000"/>
+                <rect x="14" y="7" width="1" height="1" fill="#000"/>
+                <rect x="8" y="8" width="1" height="1" fill="#000"/>
+                <rect x="10" y="8" width="1" height="1" fill="#000"/>
+                <rect x="13" y="8" width="1" height="1" fill="#000"/>
+                <rect x="15" y="8" width="1" height="1" fill="#000"/>
+                <rect x="9" y="9" width="1" height="1" fill="#000"/>
+                <rect x="11" y="9" width="1" height="1" fill="#000"/>
+                <rect x="13" y="9" width="1" height="1" fill="#000"/>
+                <rect x="16" y="9" width="1" height="1" fill="#000"/>
+                <rect x="18" y="9" width="1" height="1" fill="#000"/>
+                <rect x="20" y="9" width="1" height="1" fill="#000"/>
+                <rect x="8" y="10" width="1" height="1" fill="#000"/>
+                <rect x="10" y="10" width="1" height="1" fill="#000"/>
+                <rect x="12" y="10" width="1" height="1" fill="#000"/>
+                <rect x="14" y="10" width="1" height="1" fill="#000"/>
+                <rect x="9" y="11" width="1" height="1" fill="#000"/>
+                <rect x="11" y="11" width="1" height="1" fill="#000"/>
+                <rect x="13" y="11" width="1" height="1" fill="#000"/>
+                <rect x="15" y="11" width="1" height="1" fill="#000"/>
+                <rect x="17" y="11" width="1" height="1" fill="#000"/>
+                <rect x="19" y="11" width="1" height="1" fill="#000"/>
+                <rect x="8" y="12" width="1" height="1" fill="#000"/>
+                <rect x="10" y="12" width="1" height="1" fill="#000"/>
+                <rect x="12" y="12" width="1" height="1" fill="#000"/>
+                <rect x="14" y="12" width="1" height="1" fill="#000"/>
+                <rect x="9" y="13" width="1" height="1" fill="#000"/>
+                <rect x="11" y="13" width="1" height="1" fill="#000"/>
+                <rect x="13" y="13" width="1" height="1" fill="#000"/>
+                <rect x="15" y="13" width="1" height="1" fill="#000"/>
+                <rect x="17" y="13" width="1" height="1" fill="#000"/>
+                <rect x="8" y="14" width="1" height="1" fill="#000"/>
+                <rect x="10" y="14" width="1" height="1" fill="#000"/>
+                <rect x="12" y="14" width="1" height="1" fill="#000"/>
+                <rect x="14" y="14" width="1" height="1" fill="#000"/>
+                <rect x="9" y="15" width="1" height="1" fill="#000"/>
+                <rect x="11" y="15" width="1" height="1" fill="#000"/>
+                <rect x="13" y="15" width="1" height="1" fill="#000"/>
+                <rect x="16" y="15" width="1" height="1" fill="#000"/>
+                <rect x="18" y="15" width="1" height="1" fill="#000"/>
+                <rect x="20" y="15" width="1" height="1" fill="#000"/>
+                <rect x="9" y="16" width="1" height="1" fill="#000"/>
+                <rect x="11" y="16" width="1" height="1" fill="#000"/>
+                <rect x="13" y="16" width="1" height="1" fill="#000"/>
+                <rect x="9" y="17" width="1" height="1" fill="#000"/>
+                <rect x="12" y="17" width="1" height="1" fill="#000"/>
+                <rect x="14" y="17" width="1" height="1" fill="#000"/>
+                <rect x="10" y="18" width="1" height="1" fill="#000"/>
+                <rect x="12" y="18" width="1" height="1" fill="#000"/>
+                <rect x="14" y="18" width="1" height="1" fill="#000"/>
+                <rect x="9" y="19" width="1" height="1" fill="#000"/>
+                <rect x="11" y="19" width="1" height="1" fill="#000"/>
+                <rect x="13" y="19" width="1" height="1" fill="#000"/>
+                <rect x="10" y="20" width="1" height="1" fill="#000"/>
+                <rect x="12" y="20" width="1" height="1" fill="#000"/>
+                <rect x="14" y="20" width="1" height="1" fill="#000"/>
+              </svg>
+            </div>
+            <span class="ticket-scan">Scan at gate</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+  <div class="landing-container">
+    <div class="section-header reveal">
+      <span class="section-eyebrow">Why QSPARK</span>
+      <h2 class="section-title">More Than Just a Parking System</h2>
+      <p class="section-description">Built around the parts of parking that actually cost time, money and goodwill.</p>
+    </div>
+    <div class="value-grid">
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+        <div><h3>Reduced parking search time</h3><p>Drivers pick a slot before arriving, so the search happens on a screen, not in a queue.</p></div>
+      </div>
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+        <div><h3>Organised parking management</h3><p>Floors, slots and reservations live in one map instead of a notebook at the booth.</p></div>
+      </div>
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        <div><h3>Transparent transactions</h3><p>Every booking payment and refund is written to a ledger you can actually read.</p></div>
+      </div>
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">qr_code</span>
+        <div><h3>Convenient QR verification</h3><p>One code covers entry and exit; the gate record is updated the moment it is scanned.</p></div>
+      </div>
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>
+        <div><h3>Centralised administrative control</h3><p>Slot states, vehicle types and page access are managed by administrators, with role checks on the server.</p></div>
+      </div>
+      <div class="value-item reveal">
+        <span class="material-symbols-outlined" aria-hidden="true">monitoring</span>
+        <div><h3>Data-driven operational insights</h3><p>Occupancy and revenue reporting turns day-to-day activity into decisions.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="faq-section" id="faq">
+  <div class="landing-container">
+    <div class="section-header reveal">
+      <span class="section-eyebrow">FAQ</span>
+      <h2 class="section-title">Frequently Asked Questions</h2>
+      <p class="section-description">Short answers to the questions drivers and operators ask most.</p>
+    </div>
+    <div class="faq-accordion reveal" id="faqList">
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ1" aria-expanded="false" aria-controls="faqA1"><span>What is QSPARK?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA1" role="region" aria-labelledby="faqQ1"><div class="faq-answer"><p>QSPARK is a smart parking management system. Customers reserve a slot and pay from a wallet; staff verify entry and exit with a QR scan; administrators manage floors, slots and reporting.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ2" aria-expanded="false" aria-controls="faqA2"><span>How do I reserve a parking slot?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA2" role="region" aria-labelledby="faqQ2"><div class="faq-answer"><p>Sign in, open Book a slot, then choose your vehicle type, enter the registration, pick a floor and an available slot, set the time window and confirm. Payment comes from your wallet balance.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ3" aria-expanded="false" aria-controls="faqA3"><span>Can I choose my preferred parking floor?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA3" role="region" aria-labelledby="faqQ3"><div class="faq-answer"><p>Yes. The booking flow lists each open floor with its free-slot count, and the slot map updates for the floor you pick. Floors closed by an administrator are not offered.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ4" aria-expanded="false" aria-controls="faqA4"><span>How does wallet-based payment work?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA4" role="region" aria-labelledby="faqQ4"><div class="faq-answer"><p>QSPARK uses an internal wallet, not a payment gateway. Your balance covers the booking amount at confirmation, and the wallet page shows every debit, credit and refund with a reference.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ5" aria-expanded="false" aria-controls="faqA5"><span>How does QR-based parking entry and exit work?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA5" role="region" aria-labelledby="faqQ5"><div class="faq-answer"><p>Your confirmed booking carries a QR code. Parking staff scan it at the gate, and the system marks the booking as entered or exited. Each booking accepts one entry and one exit scan.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ6" aria-expanded="false" aria-controls="faqA6"><span>Can I view my booking details?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA6" role="region" aria-labelledby="faqQ6"><div class="faq-answer"><p>Yes. My bookings lists your reservations with status, slot, time window and reference, and the confirmation page shows the QR code for an active booking.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ7" aria-expanded="false" aria-controls="faqA7"><span>What happens if a parking slot becomes unavailable?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA7" role="region" aria-labelledby="faqQ7"><div class="faq-answer"><p>Availability is re-checked on the server when you confirm. If another driver took the slot, the booking is refused and nothing is deducted from your wallet — pick another free slot.</p></div></div>
+      </div>
+      <div class="faq-item">
+        <h3><button class="faq-question" type="button" id="faqQ8" aria-expanded="false" aria-controls="faqA8"><span>How can administrators manage parking spaces?</span><span class="material-symbols-outlined faq-chevron" aria-hidden="true">expand_more</span></button></h3>
+        <div class="faq-answer-wrap" id="faqA8" role="region" aria-labelledby="faqQ8"><div class="faq-answer"><p>Administrators open Floors &amp; slots to mark a slot active, reserve it for staff or put it under maintenance. Deactivation is logical: booking, payment and audit history is kept.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-section" id="contact">
+  <div class="landing-container contact-grid">
+    <div class="reveal">
+      <span class="section-eyebrow">Contact</span>
+      <h2 class="section-title">Let's Make Parking Smarter Together</h2>
+      <p class="section-description">Questions about a booking, a wallet entry or bringing QSPARK to your facility? Send a message using the form.</p>
+      <ul class="about-points">
+        <li><span class="material-symbols-outlined" aria-hidden="true">support_agent</span><span>Booking and wallet questions are handled by parking operations.</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">badge</span><span>Accounts are created by the Super Admin — there is no public sign-up.</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span>Bookings run between 05:00 and 23:00.</span></li>
+      </ul>
+    </div>
+    <div class="contact-panel reveal">
+      <form class="contact-form" id="contactForm" novalidate>
+        <div class="form-row">
+          <div class="field">
+            <label class="label" for="contactName">Full name</label>
+            <input class="input" id="contactName" name="name" type="text" autocomplete="name" required aria-describedby="contactNameError">
+            <p class="field-error" id="contactNameError">Enter your name.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="contactEmail">Email address</label>
+            <input class="input" id="contactEmail" name="email" type="email" autocomplete="email" required aria-describedby="contactEmailError">
+            <p class="field-error" id="contactEmailError">Enter a valid email address.</p>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="contactSubject">Subject</label>
+          <input class="input" id="contactSubject" name="subject" type="text" required aria-describedby="contactSubjectError">
+          <p class="field-error" id="contactSubjectError">Add a short subject.</p>
+        </div>
+        <div class="field">
+          <label class="label" for="contactMessage">Message</label>
+          <textarea class="textarea" id="contactMessage" name="message" required aria-describedby="contactMessageError"></textarea>
+          <p class="field-error" id="contactMessageError">Write a message of at least 10 characters.</p>
+        </div>
+        <button class="btn btn-primary" type="submit">Send message</button>
+      </form>
+      <p class="contact-note hidden" id="contactResult" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<section class="final-cta-section">
+  <div class="final-cta-container">
+    <div class="final-cta-content reveal">
+      <h2>Ready to Experience Smarter Parking?</h2>
+      <p>Discover a more convenient and organised parking experience with QSPARK.</p>
+    </div>
+    <a class="final-cta-button" href="/login">Get Started Today</a>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <img src="{{ url_for('static', filename='images/logo-dark.webp') }}" alt="QSPARK">
+      <p>A smart parking management system for reservations, wallet payments and QR-verified access.</p>
+    </div>
+    <div class="footer-col">
+      <h2>Navigate</h2>
+      <ul>
+        <li><a href="#top">Home</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h2>Features</h2>
+      <ul>
+        <li><a href="#features">Slot availability</a></li>
+        <li><a href="#features">Reservations</a></li>
+        <li><a href="#features">Wallet</a></li>
+        <li><a href="#features">QR access</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h2>Account</h2>
+      <ul>
+        <li><a href="/login">Login</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>&copy; <span id="footerYear">2026</span> QSPARK. All rights reserved.</span>
+    <span>Parking operations run daily, 05:00–23:00.</span>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Decorative background video: respect reduced-motion by not playing it.
+  var heroVideo = document.querySelector('.hero-video');
+  if (heroVideo && reduceMotion) heroVideo.pause();
+
+  // ---- active nav link on click + scroll-spy ----
+  var navLinks = document.querySelectorAll('.floating-nav-link');
+  function setActive(href) {
+    navLinks.forEach(function (a) {
+      if (a.getAttribute('href') === href) {
+        a.setAttribute('aria-current', 'page');
+      } else {
+        a.removeAttribute('aria-current');
+      }
+    });
+  }
+  navLinks.forEach(function (a) {
+    a.addEventListener('click', function () { setActive(a.getAttribute('href')); });
+  });
+  // scroll-spy: highlight the link whose section is in view
+  var sectionIds = ['#top', '#about', '#features', '#how-it-works', '#qr-ticket', '#faq', '#contact'];
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          var id = '#' + entry.target.id;
+          if (sectionIds.indexOf(id) !== -1) setActive(id);
+        }
+      });
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+    sectionIds.forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (el) spy.observe(el);
+    });
+  }
+  var menu = document.getElementById('mobileMenu');
+  var toggle = document.getElementById('menuToggle');
+  var closeBtn = document.getElementById('menuClose');
+  if (menu && toggle) {
+    function openMenu() {
+      menu.showModal();
+      toggle.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu() {
+      menu.close();
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+    toggle.addEventListener('click', openMenu);
+    if (closeBtn) closeBtn.addEventListener('click', closeMenu);
+    menu.querySelectorAll('[data-close]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        closeMenu();
+        var href = a.getAttribute('href');
+        if (href && href.charAt(0) === '#') setActive(href);
+      });
+    });
+    menu.addEventListener('click', function (e) { if (e.target === menu) closeMenu(); });
+    menu.addEventListener('close', function () { toggle.setAttribute('aria-expanded', 'false'); });
+  }
+
+  // ---- FAQ accordion ----
+  var faq = document.getElementById('faqList');
+  if (faq) {
+    faq.querySelectorAll('.faq-question').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var item = btn.closest('.faq-item');
+        var open = item.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+  }
+
+  // ---- scroll reveals ----
+  var revealItems = document.querySelectorAll('.reveal');
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.1 });
+    revealItems.forEach(function (el) { io.observe(el); });
+  } else {
+    revealItems.forEach(function (el) { el.classList.add('is-visible'); });
+  }
+
+  // ---- contact form: validates locally, never claims to deliver ----
+  var form = document.getElementById('contactForm');
+  if (form) {
+    var result = document.getElementById('contactResult');
+    var checks = [
+      ['contactName', function (v) { return v.trim().length > 1; }],
+      ['contactEmail', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()); }],
+      ['contactSubject', function (v) { return v.trim().length > 2; }],
+      ['contactMessage', function (v) { return v.trim().length >= 10; }]
+    ];
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var firstBad = null;
+      checks.forEach(function (pair) {
+        var input = document.getElementById(pair[0]);
+        var error = document.getElementById(pair[0] + 'Error');
+        var ok = pair[1](input.value);
+        if (error) error.classList.toggle('is-visible', !ok);
+        input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        if (!ok && !firstBad) firstBad = input;
+      });
+      if (firstBad) { firstBad.focus(); return; }
+      if (result) {
+        result.textContent = 'This form is not connected to a mailbox yet, so nothing was sent. Please contact parking operations directly.';
+        result.classList.remove('hidden');
+      }
+      form.reset();
+    });
+  }
+
+  // ---- footer year ----
+  var year = document.getElementById('footerYear');
+  if (year) year.textContent = String(new Date().getFullYear());
+})();
+</script>
+{% endblock %}
