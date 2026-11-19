@@ -362,12 +362,17 @@ BEGIN
   SELECT COUNT(*) INTO v_cnt FROM qspark_booking_events WHERE booking_id = v_bid AND event_type = 'ENTRY';
   IF v_cnt = 0 THEN
     IF v_status <> 'CONFIRMED' THEN qspark_err(409, 'Booking must be CONFIRMED to enter'); RETURN; END IF;
-    INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, created_by)
-    VALUES (v_bid, 'ENTRY', v_method, v_uid);
-    qspark_json(JSON_OBJECT('action' VALUE 'ENTRY', 'booking_reference' VALUE v_ref,
-      'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
-      'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
-      'message' VALUE 'Entry granted'));
+    BEGIN
+      INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, created_by)
+      VALUES (v_bid, 'ENTRY', v_method, v_uid);
+      qspark_json(JSON_OBJECT('action' VALUE 'ENTRY', 'booking_reference' VALUE v_ref,
+        'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
+        'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
+        'message' VALUE 'Entry granted'));
+    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+      qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Entry already recorded for this booking'));
+      RETURN;
+    END;
     RETURN;
   END IF;
 
@@ -471,12 +476,17 @@ BEGIN
   SELECT COUNT(*) INTO v_cnt FROM qspark_booking_events WHERE booking_id = v_bid AND event_type = 'ENTRY';
   IF v_cnt = 0 THEN
     IF v_status <> 'CONFIRMED' THEN qspark_err(409, 'Booking must be CONFIRMED to enter'); RETURN; END IF;
-    INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, created_by)
-    VALUES (v_bid, 'ENTRY', v_method, v_uid);
-    qspark_json(JSON_OBJECT('action' VALUE 'ENTRY', 'booking_reference' VALUE v_ref,
-      'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
-      'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
-      'message' VALUE 'Entry granted'));
+    BEGIN
+      INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, created_by)
+      VALUES (v_bid, 'ENTRY', v_method, v_uid);
+      qspark_json(JSON_OBJECT('action' VALUE 'ENTRY', 'booking_reference' VALUE v_ref,
+        'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
+        'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
+        'message' VALUE 'Entry granted'));
+    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+      qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Entry already recorded for this booking'));
+      RETURN;
+    END;
     RETURN;
   END IF;
   BEGIN
@@ -517,8 +527,14 @@ BEGIN
       VALUES (v_owner, v_sa, v_bid, v_cid, v_sid, 'OVERTIME_CHARGE', v_amt, v_uid);
     END IF;
   END IF;
-  INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, event_note, created_by)
-  VALUES (v_bid, 'EXIT', v_method, 'overstay_hours=' || v_hours || ', overstay_amount=' || v_amt, v_uid);
+  BEGIN
+    INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, event_note, created_by)
+    VALUES (v_bid, 'EXIT', v_method, 'overstay_hours=' || v_hours || ', overstay_amount=' || v_amt, v_uid);
+    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+      qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Exit already recorded for this booking'));
+      RETURN;
+    END;
+  END IF;
   UPDATE qspark_parking_slots SET control_status = 'ACTIVE' WHERE slot_id = v_slot;
   UPDATE qspark_bookings SET booking_status = 'COMPLETED', updated_by = v_uid WHERE booking_id = v_bid;
   qspark_json(JSON_OBJECT('action' VALUE 'EXIT', 'booking_reference' VALUE v_ref,
