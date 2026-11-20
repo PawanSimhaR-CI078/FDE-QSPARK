@@ -223,9 +223,36 @@
     </div>
   </div>
 </section>
-  <div class="landing-container">
-    <div class="section-header reveal">
-      <span class="section-eyebrow">Why QSPARK</span>
+<!-- Pricing section -->
+<section class="pricing-section">
+  <div class="pricing-container">
+    <div class="pricing-card reveal">
+      <div class="pricing-header">
+        <h2 class="pricing-title">Pro Parking Management</h2>
+        <div class="pricing-toggle">
+          <button class="pricing-toggle-btn active" data-period="month" id="price-month">Monthly</button>
+          <button class="pricing-toggle-btn" data-period="year" id="price-year">Annual</button>
+        </div>
+      </div>
+      <div class="pricing-price" id="price-display">$29 <span id="price-period">/ mo</span></div>
+      <ul class="pricing-features">
+        <li class="pricing-feature"><span class="feature-icon"></span>Real-time slot availability</li>
+        <li class="pricing-feature feature-divider"></li>
+        <li class="pricing-feature"><span class="feature-icon"></span>Smart reservations</li>
+        <li class="pricing-feature feature-divider"></li>
+        <li class="pricing-feature"><span class="feature-icon"></span>Wallet management</li>
+        <li class="pricing-feature feature-divider"></li>
+        <li class="pricing-feature"><span class="feature-icon"></span>QR access</li>
+        <li class="pricing-feature feature-divider"></li>
+        <li class="pricing-feature"><span class="feature-icon"></span>Analytics dashboard</li>
+      </ul>
+      <a href="/login" class="pricing-cta">Get Started</a>
+      <p class="pricing-guarantee" id="guarantee-note">14-day money-back guarantee <span id="annual-total" style="display:none;">charged annually up front</span></p>
+    </div>
+  </div>
+</section>
+<!-- Why QSPARK -->
+<section class="why-qsparks-section">
       <h2 class="section-title">More Than Just a Parking System</h2>
       <p class="section-description">Built around the parts of parking that actually cost time, money and goodwill.</p>
     </div>
@@ -477,7 +504,47 @@
     menu.addEventListener('close', function () { toggle.setAttribute('aria-expanded', 'false'); });
   }
 
-  // ---- FAQ accordion ----
+  // Pricing toggle functionality
+(function () {
+    const priceMonth = 29;
+    const priceYear = 23;
+    const priceDisplay = document.getElementById('price-display');
+    const pricePeriod = document.getElementById('price-period');
+    const guaranteeNote = document.getElementById('guarantee-note');
+    const annualTotal = document.getElementById('annual-total');
+    const monthBtn = document.getElementById('price-month');
+    const yearBtn = document.getElementById('price-year');
+
+    function updatePrice(isMonthly) {
+      if (isMonthly) {
+        priceDisplay.textContent = '$29';
+        pricePeriod.textContent = '/ mo';
+        guaranteeNote.style.display = 'inline';
+        annualTotal.style.display = 'none';
+        monthBtn.classList.add('active');
+        yearBtn.classList.remove('active');
+      } else {
+        priceDisplay.textContent = '$23';
+        pricePeriod.textContent = '/ yr';
+        guaranteeNote.style.display = 'inline';
+        annualTotal.style.display = 'inline';
+        monthBtn.classList.remove('active');
+        yearBtn.classList.add('active');
+      }
+    }
+
+    monthBtn.addEventListener('click', function () {
+      updatePrice(true);
+    });
+    yearBtn.addEventListener('click', function () {
+      updatePrice(false);
+    });
+
+    // Initialize with monthly
+    updatePrice(true);
+  })();
+
+// ---- FAQ accordion ----
   var faq = document.getElementById('faqList');
   if (faq) {
     faq.querySelectorAll('.faq-question').forEach(function (btn) {

@@ -1393,3 +1393,152 @@ section[id] { scroll-margin-top: 8.5rem; }
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--brand-600); outline-offset: 2px; }
 .switch input:disabled { cursor: not-allowed; }
 .switch input:disabled + .switch-track { opacity: 0.55; }
+
+/* ---------- Pricing card ---------- */
+.pricing-section {
+  padding: 4rem 1rem;
+  background: var(--canvas);
+}
+
+.pricing-container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.pricing-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  text-align: center;
+  transition: transform 0.2s ease;
+}
+
+.pricing-card:hover {
+  transform: translateY(-4px);
+}
+
+.pricing-header {
+  margin-bottom: 1.5rem;
+}
+
+.pricing-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 0.5rem;
+}
+
+.pricing-toggle {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pricing-toggle-btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pricing-toggle-btn.active {
+  border-color: var(--brand-600);
+  color: var(--brand-600);
+}
+
+.pricing-price {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: var(--brand-600);
+  margin: 1rem 0;
+}
+
+.pricing-price span {
+  font-size: 1rem;
+  color: var(--muted);
+  margin-left: 0.25rem;
+}
+
+.pricing-features {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+}
+
+.pricing-features li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.pricing-features li:last-child {
+  border-bottom: none;
+}
+
+.pricing-feature {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.feature-icon {
+  color: var(--brand-600);
+  font-size: 1.25rem;
+}
+
+.pricing-feature.feature-divider {
+  border-left: 1px solid var(--border);
+  padding: 0 0.5rem;
+}
+
+.pricing-cta {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  background: var(--brand-600);
+  color: #fff;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+  margin-top: 1rem;
+  transition: background 0.2s ease;
+}
+
+.pricing-cta:hover {
+  background: var(--brand-700);
+}
+
+.pricing-guarantee {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.pricing-guarantee span {
+  color: var(--brand-600);
+  font-weight: 500;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 599px) {
+  .pricing-card {
+    padding: 1.5rem;
+  }
+  
+  .pricing-price {
+    font-size: 2rem;
+  }
+  
+  .pricing-features li {
+    padding: 0.5rem 0;
+    font-size: 0.8rem;
+  }
+}
