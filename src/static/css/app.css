@@ -1396,56 +1396,57 @@ section[id] { scroll-margin-top: 8.5rem; }
 
 /* ---------- Pricing card ---------- */
 .pricing-section {
-  padding: 4rem 1rem;
+  padding: 0.5rem 0;
   background: var(--canvas);
 }
 
 .pricing-container {
-  max-width: 800px;
+  max-width: 500px;
   margin: 0 auto;
+  padding: 0 0.5rem;
 }
 
 .pricing-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 2rem;
-  text-align: center;
-  transition: transform 0.2s ease;
+  border-radius: var(--radius);
+  padding: 0.5rem;
+  text-align: left;
+  transition: none;
 }
 
 .pricing-card:hover {
-  transform: translateY(-4px);
+  transform: none;
 }
 
 .pricing-header {
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.15rem;
 }
 
 .pricing-title {
-  font-size: 1.25rem;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--text);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.1rem;
 }
 
 .pricing-toggle {
   display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
+  gap: 0.15rem;
+  margin-bottom: 0.1rem;
 }
 
 .pricing-toggle-btn {
-  padding: 0.5rem 1rem;
+  padding: 0.15rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.65rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.08s ease;
+  flex: 1;
 }
 
 .pricing-toggle-btn.active {
@@ -1454,28 +1455,28 @@ section[id] { scroll-margin-top: 8.5rem; }
 }
 
 .pricing-price {
-  font-size: 2.5rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--brand-600);
-  margin: 1rem 0;
+  margin: 0.1rem 0;
 }
 
 .pricing-price span {
-  font-size: 1rem;
+  font-size: 0.75rem;
   color: var(--muted);
-  margin-left: 0.25rem;
+  margin-left: 0.05rem;
 }
 
 .pricing-features {
   list-style: none;
   padding: 0;
-  margin: 1.5rem 0;
+  margin: 0.1rem 0;
 }
 
 .pricing-features li {
-  padding: 0.75rem 0;
+  padding: 0.1rem 0;
   border-bottom: 1px solid var(--border);
-  font-size: 0.875rem;
+  font-size: 0.65rem;
   color: var(--muted);
 }
 
@@ -1486,30 +1487,31 @@ section[id] { scroll-margin-top: 8.5rem; }
 .pricing-feature {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.1rem;
 }
 
 .feature-icon {
   color: var(--brand-600);
-  font-size: 1.25rem;
+  font-size: 0.8rem;
 }
 
 .pricing-feature.feature-divider {
   border-left: 1px solid var(--border);
-  padding: 0 0.5rem;
+  padding: 0 0.1rem;
 }
 
 .pricing-cta {
-  display: inline-block;
-  padding: 0.75rem 1.5rem;
+  display: block;
+  padding: 0.25rem 0.5rem;
   background: var(--brand-600);
   color: #fff;
   border-radius: var(--radius);
-  font-size: 1rem;
+  font-size: 0.7rem;
   font-weight: 500;
   text-decoration: none;
-  margin-top: 1rem;
-  transition: background 0.2s ease;
+  margin: 0.15rem auto 0;
+  transition: background 0.08s ease;
+  width: 100%;
 }
 
 .pricing-cta:hover {
@@ -1517,9 +1519,10 @@ section[id] { scroll-margin-top: 8.5rem; }
 }
 
 .pricing-guarantee {
-  margin-top: 1rem;
-  font-size: 0.875rem;
+  margin: 0.1rem 0 0;
+  font-size: 0.6rem;
   color: var(--muted);
+  text-align: left;
 }
 
 .pricing-guarantee span {
@@ -1530,15 +1533,15 @@ section[id] { scroll-margin-top: 8.5rem; }
 /* Mobile responsiveness */
 @media (max-width: 599px) {
   .pricing-card {
-    padding: 1.5rem;
+    padding: 0.75rem;
   }
   
   .pricing-price {
-    font-size: 2rem;
+    font-size: 1.1rem;
   }
   
   .pricing-features li {
-    padding: 0.5rem 0;
-    font-size: 0.8rem;
+    padding: 0.25rem 0;
+    font-size: 0.7rem;
   }
 }
