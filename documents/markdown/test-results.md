@@ -276,6 +276,22 @@ browser checks against the dev server (`:5000`), logged in as a real CUSTOMER ag
 | `/confirm/QSP-20261114-222957-85A8336F` | card rendered, real QR, `Active`, gate events, download button |
 | Computed style of generated card vs landing `.ticket` | display/border-radius/box-shadow/max-width/background identical (only auto-sized column widths differ) |
 
+### Details-dialog ticket proportions fix (same day)
+
+Live browser check found the ticket rendering taller than wide in the My Bookings Details dialog:
+the shared `.app-dialog` capped it at 430 px, so `.ticket` shrank to 375 px, its two value cells
+wrapped, and the card measured 375×349. On viewports under 600 px the global `@media (max-width:
+599px)` stacked the card into one column (271×496).
+
+| Viewport | Before | After |
+|---|---|---|
+| 1232 px (user's Edge) | 375×349, wrapped values | **420×313**, `258.667px 160px` columns, all values single-line |
+| 373 px (narrow pane) | 271×496, stacked | **302×270**, `220.667px 80px` columns, all values single-line |
+
+Fix: `#detailDialog` gets `max-width:480px`; under 600 px a dialog-scoped override keeps the
+landscape layout with a compact QR panel instead of the landing page's stack. CONFIRMED still
+shows the real QR; CANCELLED still shows `Cancelled` + "QR not available". No console errors.
+
 Not verified: the booking.html success panel end to end — completing a real booking would debit
 a live wallet, so it was checked by the shared-helper output and by the template/element wiring
 instead. PNG rasterisation mirrors the CSS by hand; future `.ticket` style changes must update

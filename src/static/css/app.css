@@ -1318,6 +1318,17 @@ section[id] { scroll-margin-top: 5rem; }
 @media (max-width: 599px) {
   .ticket { grid-template-columns: 1fr; max-width: 320px; }
   .ticket-right { border-left: none; border-top: 2px dashed var(--border); }
+  /* the details dialog keeps the landscape ticket; only the landing page stacks */
+  #detailDialog { width: calc(100% - 1rem); }
+  #detailBody { padding: 0.75rem; }
+  #detailDialog .ticket { grid-template-columns: minmax(0, 1fr) 80px; max-width: 100%; }
+  #detailDialog .ticket-left { padding: 0.85rem; }
+  #detailDialog .ticket-right { padding: 0.6rem; border-left: 2px dashed var(--border); border-top: 0; }
+  #detailDialog .ticket-qr { width: 64px; height: 64px; padding: 4px; }
+  #detailDialog .ticket-row { gap: 0.5rem; margin-bottom: 0.5rem; }
+  #detailDialog .ticket-value { font-size: 0.8rem; }
+  #detailDialog .ticket-value.mono { font-size: 0.7rem; }
+  #detailDialog .ticket-scan, #detailDialog .ticket-ref { font-size: 0.55rem; }
 }
 .site-footer { background: var(--text); color: rgba(255, 255, 255, 0.72); padding: clamp(2.5rem, 5vw, 4rem) var(--gutter) 2rem; }
 .footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)); gap: 2.5rem; max-width: 1180px; margin: 0 auto; }
