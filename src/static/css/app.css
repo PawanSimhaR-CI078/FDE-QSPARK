@@ -1400,7 +1400,69 @@ section[id] { scroll-margin-top: 8.5rem; }
   background: var(--canvas);
 }
 
-.pricing-container {
+/* Payment methods section */
+.payment-methods-section {
+  padding: 2rem 1rem;
+  background: var(--canvas);
+}
+
+.payment-methods-container {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.payment-methods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.payment-method {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-align: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.payment-method:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.payment-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 1rem;
+  color: var(--brand-600);
+  font-size: 2rem;
+}
+
+.payment-name {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 0.25rem;
+}
+
+.payment-desc {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 599px) {
+  .payment-methods-section {
+    padding: 1rem 0;
+  }
+  
+  .payment-method {
+    padding: 1rem;
+  }
+}
   max-width: 560px;
   margin: 0 auto;
   padding: 0 1rem;
