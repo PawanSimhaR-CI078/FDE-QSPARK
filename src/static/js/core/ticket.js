@@ -153,21 +153,21 @@
     ctx.fillText('Ref: ' + b.booking_reference + ' · Valid on booking date', 280, 414);
 
     ctx.fillStyle = '#ffffff';
-    roundRect(ctx, 669, 104, 122, 122, 8);
+    roundRect(ctx, 650, 90, 160, 160, 8);
     ctx.fill();
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 1;
     ctx.stroke();
     if (qrImg) {
-      ctx.drawImage(qrImg, 675, 110, 110, 110);
+      ctx.drawImage(qrImg, 656, 96, 148, 148);
     } else {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '11px sans-serif';
-      ctx.fillText('QR not available', 730, 170);
+      ctx.fillText('QR not available', 730, 175);
     }
     ctx.fillStyle = '#64748b';
     ctx.font = '700 10px sans-serif';
-    ctx.fillText(qrImg ? 'SCAN AT GATE' : 'QR NOT AVAILABLE', 730, 250);
+    ctx.fillText(qrImg ? 'SCAN AT GATE' : 'QR NOT AVAILABLE', 730, 270);
     ctx.textAlign = 'left';
     return el;
   }
