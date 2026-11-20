@@ -417,7 +417,7 @@
       U.toast('Booking confirmed.', 'success');
       var dl = document.createElement('button');
       dl.type = 'button';
-      dl.className = 'btn btn-secondary';
+      dl.className = 'btn btn-primary';
       dl.textContent = 'Download ticket';
       dl.addEventListener('click', function () { QSTicket.download(ticket, qr.qr_base64); });
       document.getElementById('confirmResult').appendChild(dl);

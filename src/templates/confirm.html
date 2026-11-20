@@ -5,7 +5,7 @@
 <div class="page-header flex flex-wrap items-end justify-between gap-3">
   <div>
     <h1 class="page-title">Booking detail</h1>
-    <p class="page-subtitle mono">{{ booking_reference }}</p>
+    <p class="page-subtitle">Your parking pass</p>
   </div>
   <a class="btn btn-secondary" href="/bookings/my">Back to my bookings</a>
 </div>
@@ -13,7 +13,7 @@
 <div id="ticketBox"><div class="skeleton" style="height:260px"></div></div>
 
 <section class="card mt-4">
-  <div class="card-header"><h2 class="card-title">Gate events</h2></div>
+  <div class="card-header"><h2 class="card-title">Actual Check-in</h2></div>
   <div class="card-body">
     <ul class="text-sm" id="eventList"><li class="text-muted">Loading events…</li></ul>
     <div class="mt-4 flex flex-wrap gap-2" id="actions"></div>
@@ -44,7 +44,7 @@
       }
 
       document.getElementById('ticketBox').innerHTML = QSTicket.html(b, qrB64) +
-        (qrB64 ? '<div class="flex justify-center mt-3"><button class="btn btn-secondary" type="button" id="dlTicket">Download ticket</button></div>' : '');
+        (qrB64 ? '<div class="flex justify-center mt-3"><button class="btn btn-primary" type="button" id="dlTicket">Download ticket</button></div>' : '');
       if (qrB64) {
         document.getElementById('dlTicket').addEventListener('click', function () { QSTicket.download(b, qrB64); });
       }

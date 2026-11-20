@@ -34,6 +34,8 @@ src/static/js/core/ticket.js       window.QSTicket — html, download; the share
 
 The ticket card (`.ticket*` classes in `app.css`) is the same layout as the landing-page sample. `QSTicket.html(booking, qrBase64)` renders real booking data; `QSTicket.download(...)` rasterises that card to a PNG. When a booking has no QR (not CONFIRMED), the card shows a "QR not available" placeholder.
 
+Ticket content rules: the header is always "Parking Ticket" (never the reference); the reference appears once at the bottom with a copy button; the booking date and "Booked slot 07:00 – 15:00" are shown instead of ambiguous Entry/Exit labels; live gate activity is labelled "Actual Check-in"; CONFIRMED tickets add "Valid until <time>". Values are sans-serif with tabular numerals and `white-space: nowrap`. Tapping the QR opens a full-screen enlargement dialog (brightness is browser-controlled, not settable from JS). The Close action is secondary and Download is primary.
+
 Page-to-API mapping is documented per route in `markdown/api.md`.
 
 ## CSS build

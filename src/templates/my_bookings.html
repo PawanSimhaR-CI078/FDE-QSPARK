@@ -52,7 +52,7 @@
 <dialog class="app-dialog" id="detailDialog" aria-labelledby="detailTitle" style="max-width:480px">
   <div style="padding:1.25rem" id="detailBody"></div>
   <div class="flex justify-center px-5 pb-5">
-    <button class="btn btn-danger" type="button" style="min-width:160px" onclick="document.getElementById('detailDialog').close()">Close</button>
+    <button class="btn btn-secondary" type="button" style="min-width:160px" onclick="document.getElementById('detailDialog').close()">Close</button>
   </div>
 </dialog>
 {% endblock %}
@@ -145,10 +145,10 @@
           } catch (e) { qrB64 = null; }
         }
         document.getElementById('detailBody').innerHTML =
-          '<h2 class="text-base font-semibold mb-3" id="detailTitle">' + U.esc(b.booking_reference) + '</h2>' +
+          '<h2 class="text-base font-semibold mb-3" id="detailTitle">Parking Ticket</h2>' +
           QSTicket.html(b, qrB64) +
-          '<h3 class="text-sm font-semibold mt-4 mb-1">Gate events</h3><ul class="text-sm">' + events + '</ul>' +
-          '<div class="flex justify-center mt-4"><button class="btn btn-secondary" type="button" id="dlTicket">Download ticket</button></div>';
+          '<h3 class="text-sm font-semibold mt-4 mb-1">Actual Check-in</h3><ul class="text-sm">' + events + '</ul>' +
+          '<div class="flex justify-center mt-4"><button class="btn btn-primary" type="button" id="dlTicket">Download ticket</button></div>';
         document.getElementById('dlTicket').addEventListener('click', function () { QSTicket.download(b, qrB64); });
         var dlg = document.getElementById('detailDialog');
         dlg.showModal();

@@ -297,3 +297,18 @@ a live wallet, so it was checked by the shared-helper output and by the template
 instead. PNG rasterisation mirrors the CSS by hand; future `.ticket` style changes must update
 `src/static/js/core/ticket.js` too. Material Symbols cannot be rasterised onto canvas, so the
 downloaded status pill uses a drawn check glyph.
+
+### Ticket UX polish (same day)
+
+| Check | Result |
+|---|---|
+| Landing sample ticket: 8 labels incl. `Date`, `Booked slot`, `Valid until 11:30 AM`, single ref + copy icon, QR enlarge | PASS (browser eval, 0 console errors) |
+| My Bookings details CONFIRMED at 1232 px | card 420×360, QR 140px, values single-line, `Valid until 2:00 PM`, `Tap to enlarge`, download `btn-primary`, Close `btn-secondary` |
+| Same dialog at 373 px | card 302×289, QR 74px, no value wrapping (scrollWidth == width) |
+| CANCELLED booking | "QR not available" placeholder, no `Valid until`, ref + copy icon |
+| QR tap → `#qrFullscreen` dialog | opens with real base64 QR / landing image, correct ref; close works |
+| Copy ref button | toast "Reference copied." |
+| `QSTicket.download` PNG | `QSP-UX-CHECK.png`, 110,308 bytes, completed, 0 console errors |
+| Jinja parse (base, landing, booking, confirm, my_bookings) | PASS |
+
+Not verified: automatic screen-brightness boost (no browser API); actual gate scanner readability of the enlarged QR; no automated test suite exists in this checkout.
