@@ -345,15 +345,22 @@ dialog.app-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 1.25rem;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0);
+  border: 1px solid rgba(255, 255, 255, 0);
   border-radius: 9999px;
+  backdrop-filter: blur(0px) saturate(100%);
+  -webkit-backdrop-filter: blur(0px) saturate(100%);
+  box-shadow: 0 8px 32px rgba(2, 6, 23, 0);
+  transition: background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, backdrop-filter 0.4s ease, -webkit-backdrop-filter 0.4s ease;
+  min-height: 52px;
+  min-width: max-content;
+}
+.floating-nav.nav-solid .floating-nav-container {
+  background: rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(16px) saturate(160%);
   -webkit-backdrop-filter: blur(16px) saturate(160%);
   box-shadow: 0 8px 32px rgba(2, 6, 23, 0.28);
-  min-height: 52px;
-  align-items: center;
-  min-width: max-content;
 }
 
 .floating-nav-logo {
@@ -378,11 +385,12 @@ dialog.app-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
   left: 0;
   height: 100%;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.2);
-  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  background: rgba(255, 255, 255, 0);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.35s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.4s ease;
   pointer-events: none;
   z-index: 0;
 }
+.floating-nav.nav-solid .nav-pill { background: rgba(255, 255, 255, 0.2); }
 .floating-nav-link { z-index: 1; }
 
 .floating-nav-link {
@@ -399,14 +407,8 @@ dialog.app-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
   white-space: nowrap;
 }
 
-.floating-nav-link[aria-current="page"] {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-}
-.floating-nav-link.nav-highlight {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.18);
-}
+.floating-nav-link:hover { text-decoration: none; }
+.floating-nav-link[aria-current="page"] { color: #fff; }
 
 .floating-nav-cta {
   margin-left: auto;
