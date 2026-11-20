@@ -257,3 +257,27 @@ Cleanup (SQL Developer): deleted `probe8`–`probe17` templates + handlers (all 
 
 Not verified: logged-in browser rendering of the five analytics pages against the recompiled
 procedures; the pytest suites referenced in `AGENTS.md` are not present in this checkout.
+
+---
+
+## Shared parking-ticket card (20 Nov 2026)
+
+No pytest suite exists in this checkout, so verification used Jinja template parsing plus live
+browser checks against the dev server (`:5000`), logged in as a real CUSTOMER against ORDS.
+
+| Check | Result |
+|---|---|
+| `python -c "from jinja2 import ...; e.get_template(n) for n in base/booking/confirm/my_bookings"` | `templates parse OK` |
+| `QSTicket.html(sample)` — all eight labels + values, no `undefined`, `.ticket` classes | PASS (browser eval, 0 console errors) |
+| `QSTicket.download(...)` → `QSP-TEST-TICKET.png` | 93,620 bytes, completed, no console errors |
+| My Bookings → Details (CONFIRMED `QSP-20261114-222957-85A8336F`) | card rendered, real QR, `Active`, "Scan at gate", download button |
+| Download from that dialog → `QSP-20261114-222957-85A8336F.png` | 102,367 bytes, completed |
+| My Bookings → Details (CANCELLED `QSP-20261113-221109-9DAE06F1`) | card rendered, `Cancelled` slate pill, "QR not available" placeholder, no QR |
+| `/confirm/QSP-20261114-222957-85A8336F` | card rendered, real QR, `Active`, gate events, download button |
+| Computed style of generated card vs landing `.ticket` | display/border-radius/box-shadow/max-width/background identical (only auto-sized column widths differ) |
+
+Not verified: the booking.html success panel end to end — completing a real booking would debit
+a live wallet, so it was checked by the shared-helper output and by the template/element wiring
+instead. PNG rasterisation mirrors the CSS by hand; future `.ticket` style changes must update
+`src/static/js/core/ticket.js` too. Material Symbols cannot be rasterised onto canvas, so the
+downloaded status pill uses a drawn check glyph.

@@ -146,17 +146,11 @@
   <div class="card-header"><h2 class="card-title">Booking confirmed</h2></div>
   <div class="card-body">
     <p class="text-sm mb-3" id="successMessage"></p>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;align-items:start">
-      <dl class="text-sm" id="successDetails"></dl>
-      <div class="text-center">
-        <img id="successQr" alt="Booking QR code" style="width:180px;height:180px;border:1px solid var(--border);border-radius:8px;background:#fff">
-         <div id="confirmResult" class="mt-2"></div>
-        <p class="hint mt-2">Show this QR at the entry gate.</p>
-      </div>
-    </div>
-    <div class="flex gap-2 mt-4">
+    <div id="successTicket"></div>
+    <div class="flex flex-wrap gap-2 mt-4">
       <a class="btn btn-primary" href="/bookings/my">View my bookings</a>
       <a class="btn btn-secondary" href="/dashboard">Dashboard</a>
+      <div id="confirmResult" class="flex gap-2"></div>
     </div>
   </div>
 </section>
@@ -416,23 +410,17 @@
       var panel = document.getElementById('successPanel');
       panel.classList.remove('hidden');
       document.getElementById('successMessage').textContent = 'Your slot is reserved. The amount was debited from your wallet.';
-      document.getElementById('successDetails').innerHTML =
-        '<div class="mb-2"><span class="text-muted text-xs uppercase">Reference</span><div class="mono">' + U.esc(held.booking_reference) + '</div></div>' +
-        '<div class="mb-2"><span class="text-muted text-xs uppercase">Slot</span><div>' + U.esc(held.slot_number) + ' · ' + U.esc(held.vehicle_type) + '</div></div>' +
-        '<div class="mb-2"><span class="text-muted text-xs uppercase">Window</span><div>' + U.dateTime(held.booked_from) + ' → ' + U.dateTime(held.booked_until) + '</div></div>' +
-        '<div class="mb-2"><span class="text-muted text-xs uppercase">Amount paid</span><div class="font-semibold">' + U.money(confirmed.amount_debited) + '</div></div>' +
-        '<div><span class="text-muted text-xs uppercase">Wallet balance</span><div class="font-semibold">' + U.money(confirmed.new_wallet_balance) + '</div></div>';
-      document.getElementById('successQr').src = 'data:image/png;base64,' + qr.qr_base64;
+      var ticket = Object.assign({}, held, { estimated_amount: confirmed.amount_debited });
+      document.getElementById('successTicket').innerHTML = QSTicket.html(ticket, qr.qr_base64);
       var navWallet = document.getElementById('navWallet');
       if (navWallet) navWallet.textContent = Number(confirmed.new_wallet_balance).toFixed(2);
       U.toast('Booking confirmed.', 'success');
-      var dl = document.createElement('a');
-      dl.href = 'data:image/png;base64,' + qr.qr_base64;
-      dl.download = held.booking_reference + '.png';
-      dl.className = 'btn btn-secondary btn-sm';
-      dl.textContent = 'Download QR';
-      var result = document.getElementById('confirmResult');
-      if (result) result.appendChild(dl);
+      var dl = document.createElement('button');
+      dl.type = 'button';
+      dl.className = 'btn btn-secondary';
+      dl.textContent = 'Download ticket';
+      dl.addEventListener('click', function () { QSTicket.download(ticket, qr.qr_base64); });
+      document.getElementById('confirmResult').appendChild(dl);
     } catch (err) {
       if (err.status === 402) {
         U.toast(err.message + ' Wallet: ' + U.money(err.payload && err.payload.wallet_balance) +

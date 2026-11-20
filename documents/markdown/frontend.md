@@ -29,7 +29,10 @@ tailwind.config.js                 content paths: src/templates/**/*.html, src/s
 tools/tailwindcss.exe              standalone Tailwind v3.4.17 CLI (downloaded, gitignored)
 src/static/js/core/api.js          window.QS — fetch wrapper + X-CSRFToken
 src/static/js/core/ui.js           window.QSUI — esc, money, dateTime, debounce, toast, confirmDialog, setBusy, statusBadge, emptyRow
+src/static/js/core/ticket.js       window.QSTicket — html, download; the shared parking-ticket card used on booking confirmation, My Bookings details and /confirm/<ref>
 ```
+
+The ticket card (`.ticket*` classes in `app.css`) is the same layout as the landing-page sample. `QSTicket.html(booking, qrBase64)` renders real booking data; `QSTicket.download(...)` rasterises that card to a PNG. When a booking has no QR (not CONFIRMED), the card shows a "QR not available" placeholder.
 
 Page-to-API mapping is documented per route in `markdown/api.md`.
 
@@ -73,7 +76,7 @@ project:
 
 ## JavaScript rules
 
-- Load `core/api.js` then `core/ui.js` (base.html does this); page script goes in `{% block scripts %}`.
+- Load `core/api.js`, then `core/ui.js`, then `core/ticket.js` (base.html does this); page script goes in `{% block scripts %}`.
 - All HTTP goes through `QS.get/post/put/patch/del/del/download`. It sends `credentials: 'same-origin'` and `X-CSRFToken` (read from `<meta name="csrf-token">`) on every non-GET request, JSON by default, redirects to `/login?error=session_expired` on 401, and throws `Error` with `.status`, `.payload`, `.network`. Never call `fetch` directly in a page.
 - Render dynamic HTML through `U.esc()` for every interpolated value. Never inject unescaped user data.
 - Guard DOM lookups, use `U.setBusy(btn, …)` to prevent double submits, `U.confirmDialog()` for irreversible actions, `U.toast()` for outcomes.

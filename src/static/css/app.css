@@ -1047,7 +1047,7 @@ html:has(.landing-page) { scroll-behavior: smooth; }
 
 .landing-section { padding: var(--section-y) var(--gutter); }
 .landing-container { max-width: var(--shell); margin: 0 auto; }
-section[id] { scroll-margin-top: 8.5rem; }
+section[id] { scroll-margin-top: 5rem; }
 
 .section-eyebrow {
   display: inline-block;
@@ -1297,6 +1297,7 @@ section[id] { scroll-margin-top: 8.5rem; }
   padding: 6px;
 }
 .ticket-qr img { width: 100%; height: 100%; object-fit: contain; }
+.ticket-qr-empty { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .ticket-scan { font-size: 0.65rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 .ticket-status {
   display: inline-flex; align-items: center; gap: 0.3rem;
@@ -1304,6 +1305,9 @@ section[id] { scroll-margin-top: 8.5rem; }
   background: #ecfdf5; color: #047857;
   font-size: 0.7rem; font-weight: 700;
 }
+.ticket-status.is-blue { background: #eff6ff; color: #1d4ed8; }
+.ticket-status.is-amber { background: #fffbeb; color: #b45309; }
+.ticket-status.is-slate { background: #f1f5f9; color: #475569; }
 .ticket-status .material-symbols-outlined { font-size: 14px; }
 .ticket-ref { font-size: 0.65rem; color: var(--muted); margin-top: 0.5rem; text-align: center; }
 .ticket-perf {

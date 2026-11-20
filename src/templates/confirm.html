@@ -10,21 +10,15 @@
   <a class="btn btn-secondary" href="/bookings/my">Back to my bookings</a>
 </div>
 
-<div class="grid grid-2">
-  <section class="card">
-    <div class="card-header"><h2 class="card-title">Reservation</h2></div>
-    <div class="card-body" id="detailBox"><div class="skeleton" style="width:70%"></div></div>
-  </section>
-  <section class="card">
-    <div class="card-header"><h2 class="card-title">QR code &amp; gate events</h2></div>
-    <div class="card-body">
-      <div id="qrBox" class="text-sm text-muted">QR code is issued once the booking is confirmed.</div>
-      <div class="divider"></div>
-      <ul class="text-sm" id="eventList"><li class="text-muted">Loading events…</li></ul>
-      <div class="mt-4 flex gap-2" id="actions"></div>
-    </div>
-  </section>
-</div>
+<div id="ticketBox"><div class="skeleton" style="height:260px"></div></div>
+
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">Gate events</h2></div>
+  <div class="card-body">
+    <ul class="text-sm" id="eventList"><li class="text-muted">Loading events…</li></ul>
+    <div class="mt-4 flex flex-wrap gap-2" id="actions"></div>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
@@ -33,33 +27,28 @@
   var U = QSUI;
   var ref = {{ booking_reference|tojson }};
 
-  function row(label, value) {
-    return '<div style="display:flex;justify-content:space-between;gap:1rem;padding:0.35rem 0;border-bottom:1px solid #f1f5f9">' +
-      '<span class="text-muted text-sm">' + label + '</span><span class="text-sm font-medium text-right">' + value + '</span></div>';
-  }
-
   async function load() {
     try {
       var b = await QS.get('/api/bookings/' + encodeURIComponent(ref));
-      document.getElementById('detailBox').innerHTML =
-        row('Status', U.statusBadge(b.booking_status)) +
-        row('Vehicle', U.esc(b.vehicle_number) + ' · ' + U.esc(b.vehicle_type)) +
-        row('Slot', U.esc(b.floor_code) + ' · ' + U.esc(b.slot_number)) +
-        row('Start', U.dateTime(b.booked_from)) +
-        row('End', U.dateTime(b.booked_until)) +
-        row('Amount', U.money(b.estimated_amount)) +
-        row('Booked by', U.esc(b.full_name || '—'));
       var events = b.events || [];
       document.getElementById('eventList').innerHTML = events.length
         ? events.map(function (e) { return '<li>' + U.esc(e.event_type) + ' · ' + U.dateTime(e.created_at) + ' · ' + U.esc(e.scan_method) + '</li>'; }).join('')
         : '<li class="text-muted">No gate events recorded yet.</li>';
 
+      var qrB64 = null;
       if (b.booking_status === 'CONFIRMED') {
-        var qr = await QS.post('/api/qr/generate', { booking_reference: ref });
-        document.getElementById('qrBox').innerHTML =
-          '<img alt="Booking QR code" style="width:180px;height:180px;border:1px solid var(--border);border-radius:8px;background:#fff" src="data:image/png;base64,' + qr.qr_base64 + '">' +
-          '<p class="hint mt-1">Show this at the entry gate. The same code is reused for exit.</p>';
+        try {
+          var qr = await QS.post('/api/qr/generate', { booking_reference: ref });
+          qrB64 = qr.qr_base64;
+        } catch (e) { qrB64 = null; }
       }
+
+      document.getElementById('ticketBox').innerHTML = QSTicket.html(b, qrB64) +
+        (qrB64 ? '<div class="flex justify-center mt-3"><button class="btn btn-secondary" type="button" id="dlTicket">Download ticket</button></div>' : '');
+      if (qrB64) {
+        document.getElementById('dlTicket').addEventListener('click', function () { QSTicket.download(b, qrB64); });
+      }
+
       if (b.booking_status === 'HELD') {
         document.getElementById('actions').innerHTML = '<button class="btn btn-primary" id="payNow">Pay and confirm</button>';
         document.getElementById('payNow').addEventListener('click', async function (e) {
@@ -75,7 +64,7 @@
         });
       }
     } catch (err) {
-      document.getElementById('detailBox').innerHTML = '<p class="text-sm text-red-600">' + U.esc(err.message) + '</p>';
+      document.getElementById('ticketBox').innerHTML = '<p class="text-sm text-red-600">' + U.esc(err.message) + '</p>';
       U.toast(err.message, 'error');
     }
   }
@@ -83,4 +72,3 @@
 })();
 </script>
 {% endblock %}
-
