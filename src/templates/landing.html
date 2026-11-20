@@ -223,34 +223,9 @@
     </div>
   </div>
 </section>
-  <div class="pricing-container" style="max-width: 560px; padding: 0 1rem;">
-    <div class="pricing-card reveal" style="padding: 1rem; margin: 1rem 0;">
-      <div class="pricing-header" style="text-align: left; margin-bottom: 0.5rem;">
-        <h2 class="pricing-title" style="font-size: 1rem;">Pro Parking Management</h2>
-        <div class="pricing-toggle" style="justify-content: flex-start; gap: 0.5rem;">
-          <button class="pricing-toggle-btn active" data-period="month" id="price-month">Monthly</button>
-          <button class="pricing-toggle-btn" data-period="year" id="price-year">Annual</button>
-        </div>
-      </div>
-      <div class="pricing-price" id="price-display" style="font-size: 1.25rem; margin: 0.25rem 0;">$29 <span id="price-period">/ mo</span></div>
-      <ul class="pricing-features" style="font-size: 0.75rem; margin: 0.25rem 0;">
-        <li class="pricing-feature"><span class="feature-icon"></span>Real-time slot availability</li>
-        <li class="pricing-feature feature-divider"></li>
-        <li class="pricing-feature"><span class="feature-icon"></span>Smart reservations</li>
-        <li class="pricing-feature feature-divider"></li>
-        <li class="pricing-feature"><span class="feature-icon"></span>Wallet management</li>
-        <li class="pricing-feature feature-divider"></li>
-        <li class="pricing-feature"><span class="feature-icon"></span>QR access</li>
-        <li class="pricing-feature feature-divider"></li>
-        <li class="pricing-feature"><span class="feature-icon"></span>Analytics dashboard</li>
-      </ul>
-      <a href="/login" class="pricing-cta" style="font-size: 0.85rem; padding: 0.5rem 1rem;">Get Started</a>
-      <p class="pricing-guarantee" id="guarantee-note" style="font-size: 0.8rem; margin-top: 0.25rem;">14-day money-back guarantee <span id="annual-total" style="display:none;">charged annually up front</span></p>
-    </div>
-  </div>
-</section>
-<!-- Why QSPARK -->
-<section class="why-qsparks-section">
+  <div class="landing-container">
+    <div class="section-header reveal">
+      <span class="section-eyebrow">Why QSPARK</span>
       <h2 class="section-title">More Than Just a Parking System</h2>
       <p class="section-description">Built around the parts of parking that actually cost time, money and goodwill.</p>
     </div>
@@ -502,47 +477,7 @@
     menu.addEventListener('close', function () { toggle.setAttribute('aria-expanded', 'false'); });
   }
 
-  // Pricing toggle functionality
-(function () {
-    const priceMonth = 29;
-    const priceYear = 23;
-    const priceDisplay = document.getElementById('price-display');
-    const pricePeriod = document.getElementById('price-period');
-    const guaranteeNote = document.getElementById('guarantee-note');
-    const annualTotal = document.getElementById('annual-total');
-    const monthBtn = document.getElementById('price-month');
-    const yearBtn = document.getElementById('price-year');
-
-    function updatePrice(isMonthly) {
-      if (isMonthly) {
-        priceDisplay.textContent = '$29';
-        pricePeriod.textContent = '/ mo';
-        guaranteeNote.style.display = 'inline';
-        annualTotal.style.display = 'none';
-        monthBtn.classList.add('active');
-        yearBtn.classList.remove('active');
-      } else {
-        priceDisplay.textContent = '$23';
-        pricePeriod.textContent = '/ yr';
-        guaranteeNote.style.display = 'inline';
-        annualTotal.style.display = 'inline';
-        monthBtn.classList.remove('active');
-        yearBtn.classList.add('active');
-      }
-    }
-
-    monthBtn.addEventListener('click', function () {
-      updatePrice(true);
-    });
-    yearBtn.addEventListener('click', function () {
-      updatePrice(false);
-    });
-
-    // Initialize with monthly
-    updatePrice(true);
-  })();
-
-// ---- FAQ accordion ----
+  // ---- FAQ accordion ----
   var faq = document.getElementById('faqList');
   if (faq) {
     faq.querySelectorAll('.faq-question').forEach(function (btn) {
