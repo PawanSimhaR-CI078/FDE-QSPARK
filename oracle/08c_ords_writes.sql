@@ -319,8 +319,8 @@ END;!');
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
   v_role VARCHAR2(20);
-  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' ERROR KEY NULL);
-  -- FIX: ERROR KEY NULL makes JSON_VALUE return NULL instead of raising ORA-40438
+  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' NULL ON ERROR);
+  -- FIX: NULL ON ERROR makes JSON_VALUE return NULL instead of raising ORA-40438
   --       when the key is missing, so the subsequent IF v_ref IS NULL check works.
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
@@ -369,7 +369,7 @@ BEGIN
         'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
         'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
         'message' VALUE 'Entry granted'));
-    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+    EXCEPTION WHEN DUP_VAL_ON_INDEX THEN
       qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Entry already recorded for this booking'));
       RETURN;
     END;
@@ -436,8 +436,8 @@ END;!');
 DECLARE
   v_uid NUMBER := qspark_num(:actor_user_id);
   v_role VARCHAR2(20);
-  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' ERROR KEY NULL);
-  -- FIX: ERROR KEY NULL makes JSON_VALUE return NULL instead of raising ORA-40438
+  v_ref VARCHAR2(50) := JSON_VALUE(:body, '$.booking_reference' NULL ON ERROR);
+  -- FIX: NULL ON ERROR makes JSON_VALUE return NULL instead of raising ORA-40438
   --       when the key is missing, so the subsequent IF v_ref IS NULL check works.
   v_method VARCHAR2(10) := UPPER(NVL(JSON_VALUE(:body, '$.scan_method'), 'QR'));
   v_bid NUMBER; v_owner NUMBER; v_slot NUMBER; v_status VARCHAR2(20);
@@ -483,7 +483,7 @@ BEGIN
         'user_name' VALUE v_name, 'vehicle_number' VALUE v_vnum, 'slot_number' VALUE v_slotno,
         'entry_time' VALUE TO_CHAR(v_now, 'YYYY-MM-DD"T"HH24:MI:SS'),
         'message' VALUE 'Entry granted'));
-    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+    EXCEPTION WHEN DUP_VAL_ON_INDEX THEN
       qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Entry already recorded for this booking'));
       RETURN;
     END;
@@ -530,11 +530,10 @@ BEGIN
   BEGIN
     INSERT INTO qspark_booking_events (booking_id, event_type, scan_method, event_note, created_by)
     VALUES (v_bid, 'EXIT', v_method, 'overstay_hours=' || v_hours || ', overstay_amount=' || v_amt, v_uid);
-    EXCEPTION WHEN DUP_VAL_ON INDEX THEN
+    EXCEPTION WHEN DUP_VAL_ON_INDEX THEN
       qspark_json(JSON_OBJECT('code' VALUE 409, 'error' VALUE 'Exit already recorded for this booking'));
       RETURN;
     END;
-  END IF;
   UPDATE qspark_parking_slots SET control_status = 'ACTIVE' WHERE slot_id = v_slot;
   UPDATE qspark_bookings SET booking_status = 'COMPLETED', updated_by = v_uid WHERE booking_id = v_bid;
   qspark_json(JSON_OBJECT('action' VALUE 'EXIT', 'booking_reference' VALUE v_ref,

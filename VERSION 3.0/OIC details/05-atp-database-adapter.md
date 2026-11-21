@@ -69,4 +69,4 @@ Rules:
 
 ## Dynamic invoke connections (26.10)
 
-Oracle 26.10 can override an ATP/AI Database invoke connection at runtime from a payload property or lookup. This allows one integration to target multiple same-application endpoints without several invoke connections in a switch. Not needed for QSPARK today; one `QSPARK DATABASE` connection is enough.
+Oracle 26.10 can override an ATP/AI Database invoke connection at runtime from a payload property or lookup. This allows one integration to target multiple same-application endpoints without several invoke connections in a switch. Not needed for QSPARK today; one `Qspark Database` connection is enough.

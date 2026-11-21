@@ -1,196 +1,114 @@
-# QSPARK OIC Integration Map — living document
+# QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: proposed baseline; implementation not started
-Owner: Pawan Simha R
-Created: 2026-11-19
-Last updated: 2026-11-19
-Location: `VERSION 3.0/OIC-INTEGRATION-MAP.md`
+Status: project + all 3 connections created; 0 active integrations (first `QSPARK_AUTH_V1` attempt failed with `ICS-18122` and was discarded)
+Updated: 2026-11-20
+Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
-## 0. How to use this file
+## Confirmed decisions
 
-- Update the **Status** column on every OIC change.
-- Never store passwords, wallet secrets or tokens here. Store only names, types, usage and timestamps.
-- Keep `resource` enum values stable: Flask will call them by name.
-- One wrapper routine per `resource`/write case. No SQL inside OIC switches.
+- **GET operations: ORDS only**, with **one** exception — `QSPARK_SLOTS_READ_V1`, a child integration of the booking microservice that calls ORDS through a REST Invoke connection. All 34 handlers in `oracle/08b_ords_reads.sql` stay live.
+- **POST / PUT / PATCH / DELETE: OIC only**, including login and QR scan.
+- **One OIC project** holds every connection and integration, including the database connection.
+- **CEO microservice directive (20 Nov 2026):** one functional flow — booking — is built as a true microservice: a parent orchestration with connected child integrations, each with its own error scope. Every other domain stays an individual pass-through integration.
+- **Runtime switch is mandatory (user requirement, 20 Nov 2026):** `WRITE_BACKEND=ORDS|OIC`, default `ORDS`. Flip writes without code edits or redeploy; both paths keep the same JSON/status contract.
 
----
+Cancelled: the 7-integration / GET-dispatcher / 63-wrapper design and the Phase A/B OIC-fronts-ORDS design.
 
-## 1. Current OIC inventory — reported by user, 19 Nov 2026
+## Booking microservice — the one orchestrated flow
 
-### 1.1 Connections
-
-| Name | Type | Adapter / auth | Current usage | Status | Last updated |
-|---|---|---|---|---|---|
-| `QSPARK DATABASE` | Invoke | Oracle Autonomous ATP — wallet + password | Not used in any integration yet. Intended invoke target for every DB activity. | Configured | Nov 19, 2026 01:20:32 PM IST |
-| `QSPARK GET TRIGGER` | Trigger | REST | Not used in any integration yet. Intended trigger for the single GET dispatcher. | Configured | Nov 19, 2026 05:46:32 PM IST |
-
-### 1.2 Integrations
-
-| Name | Trigger | Status |
-|---|---|---|
-| — | — | **0 integrations created** |
-
----
-
-## 2. Decisions locked for Phase B
-
-1. OIC is the only application-facing caller of QSPARK data objects; Flask never calls Oracle/ORDS directly for data.
-2. The existing ORDS module stays installed and untouched, but no new ORDS REST connection is planned because the DB connection already exists.
-3. All GET requests go into **one** integration: `QSPARK_GET_DISPATCHER_V1`.
-4. Writes are split into **six** resource-family integrations, not one mega-write integration.
-5. Role is never caller-supplied. OIC passes `actor_user_id`; the wrapper derives role from `QSPARK_USERS`.
-6. Response shape stays identical to ORDS: success is the resource JSON; error is `{"code":<n>,"error":"..."}`; HTTP is always 200 and Flask maps `code`.
-7. Wrapper layer: `QSPARK_OIC_READ` (functions returning `CLOB`) and `QSPARK_OIC_WRITE` (procedures with `p_json OUT CLOB`).
-
----
-
-## 3. Connection plan
-
-| # | Connection name | Type | Needed for | Status |
-|---:|---|---|---|---|
-| 1 | `QSPARK DATABASE` | Invoke | All DB reads and writes | **Already created** |
-| 2 | `QSPARK GET TRIGGER` | Trigger | `QSPARK_GET_DISPATCHER_V1` only | **Already created, empty** |
-| 3 | `QSPARK WRITE TRIGGER` | Trigger | The six write integrations | **Planned — create before write phase** |
-
-**Count:** 2 exist today; **3 total** for full V3. For the GET-only phase, no new connection is needed. If you prefer to avoid a third connection, rename `QSPARK GET TRIGGER` to `QSPARK REST TRIGGER` and reuse it for writes — but the separated name is cleaner for audit.
-
----
-
-## 4. Master integration map
-
-| # | Integration name | Trigger conn. | Invoke conn. | Cases | Phase | Status | Depends on |
-|---:|---|---|---|---:|---|---|---|
-| 1 | `QSPARK_GET_DISPATCHER_V1` | `QSPARK GET TRIGGER` | `QSPARK DATABASE` | 34 GET resources | B1 | **To build first** | `QSPARK_OIC_READ` package |
-| 2 | `QSPARK_AUTH_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 2 (`login`, `profile_update`) | B2 | Planned | `QSPARK_OIC_WRITE` package |
-| 3 | `QSPARK_BOOKING_WRITES_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 5 (hold, confirm, cancel, QR generate, QR scan) | B2 | Planned | #2 pattern |
-| 4 | `QSPARK_ADMIN_USERS_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 4 (create, update, delete, wallet adjust) | B2 | Planned | #2 pattern |
-| 5 | `QSPARK_ADMIN_CONFIG_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 4 (slot control, rule create/update/delete) | B2 | Planned | #2 pattern |
-| 6 | `QSPARK_SUPER_ADMIN_ADMINS_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 4 (create, update, delete, status) | B2 | Planned | #2 pattern |
-| 7 | `QSPARK_SUPER_ADMIN_INFRA_V1` | `QSPARK WRITE TRIGGER` | `QSPARK DATABASE` | 10 (wallet, floors, slots, booking cancel, system status, page access) | B2 | Planned | #2 pattern |
-
-**Total integrations: 7** — 1 GET dispatcher + 6 write integrations.
-**Total DB wrapper routines: 63** — 34 read functions + 29 write procedures, matching the 63 proxied Flask routes.
-
----
-
-## 5. Integration 1 detail — `QSPARK_GET_DISPATCHER_V1`
-
-### 5.1 Trigger
-
-```http
-GET /qspark/read?resource=<enum>&id=<n>&ref=<text>&floor_id=<n>&vehicle_type_id=<n>&date_from=<date>&date_to=<date>&status=<text>&floor=<text>&vehicle_type=<text>&user_search=<text>
-X-QSPARK-Internal-Token: <shared server-to-server token>
-X-QSPARK-Actor-Id: <user_id>
+```text
+INT01 QSPARK_BOOKING_FLOW_V1  (parent, 1 REST trigger)
+   ├─ scope get  → INT02 QSPARK_SLOTS_READ_V1     → QSPARK ORDS (REST Invoke) → GET api/slots/availability
+   └─ scope book → INT03 QSPARK_BOOKING_WRITES_V1 → QSPARK Database → sp_booking_hold + sp_booking_confirm
 ```
 
-### 5.2 Switch rules
+Each child has its own fault handler. An error in either child (`get` or `book`) bubbles to the parent's global scope, which stops the flow and returns `{code, step, error}` (`step` = `get` | `book`). Downstream audit/table handling is not ours. No notify scope, no email logic.
 
-- Switch key: `resource` query parameter.
-- Fixed whitelist only; unknown value → `{"code":400,"error":"Unknown resource"}`.
-- Aliases get their own enum value but call the same wrapper.
-- The switch never builds SQL. It only invokes the mapped wrapper.
-- `actor_role` is never accepted; wrapper derives it from `actor_user_id`.
-- CSV resources return `text/csv`; all others return `application/json`; HTTP stays 200.
+## Backend switch design
 
-### 5.3 GET case map (34 cases)
+- GET always uses ORDS directly, except the one slot-availability child above.
+- Flask routes call 4 write functions in `src/services/ords.py`: `ords_post`, `ords_put`, `ords_patch`, `ords_delete`. One env flag `WRITE_BACKEND=ORDS|OIC` (default `ORDS`) routes those 4 to `src/services/oic.py` when `OIC`.
+- `.env.example` documents the flag; `.env` is never overwritten. About 40 call sites keep their current function names.
+- **Never delete `oracle/08c_ords_writes.sql` handlers.** The ORDS write path stays runnable so rollback is one env change.
+- Cutover = flip `WRITE_BACKEND`; rollback = flip it back. Parity tests compare both paths first.
 
-| # | `resource` | Wrapper `QSPARK_OIC_READ.fn_…` | Params | Allowed roles |
-|---:|---|---|---|---|
-| 1 | `health` | `health` | — | public |
-| 2 | `auth_me` | `auth_me` | actor | authenticated |
-| 3 | `slots_floors` | `slots_floors` | — | public |
-| 4 | `slots_vtypes` | `slots_vtypes` | — | public |
-| 5 | `slots_availability` | `slots_availability` | `floor_id`, `vehicle_type_id` | public |
-| 6 | `slot_item` | `slot_item` | `id` | public |
-| 7 | `booking_item` | `booking_item` | `ref`, actor | owner or Admin+ |
-| 8 | `bookings_my` | `bookings_my` | actor | authenticated |
-| 9 | `wallet_tx_me` | `wallet_tx_me` | actor | authenticated |
-| 10 | `system_status` | `system_status` | — | public |
-| 11 | `page_access` | `page_access` | actor | any authenticated |
-| 12 | `admin_floors` | `admin_floors` | — | Admin+ |
-| 13 | `admin_vtypes` | `admin_vtypes` | — | Admin+ |
-| 14 | `admin_slots` | `admin_slots` | `floor_id` | Admin+ |
-| 15 | `admin_dashboard` | `admin_dashboard` | — | Admin+ |
-| 16 | `admin_bookings` | `admin_bookings` | `date_from`, `date_to`, `status`, `floor`, `vehicle_type`, `user_search` | Admin+ |
-| 17 | `admin_users` | `admin_users` | — | Admin+ |
-| 18 | `admin_user` | `admin_user` | `id` | Admin+ |
-| 19 | `admin_user_wallet` | `admin_user_wallet` | `id` | Admin+ |
-| 20 | `admin_rules` | `admin_rules` | — | Admin+ |
-| 21 | `report_occupancy` | `report_occupancy` | `date_from`, `date_to` | Admin+ |
-| 22 | `report_revenue` | `report_revenue` | `date_from`, `date_to` | Admin+ |
-| 23 | `report_revenue_summary` | `report_revenue_summary` | `date_from`, `date_to` | SUPER_ADMIN |
-| 24 | `report_occupancy_csv` | `report_occupancy_csv` | `date_from`, `date_to` | SUPER_ADMIN |
-| 25 | `report_revenue_csv` | `report_revenue_csv` | `date_from`, `date_to` | SUPER_ADMIN |
-| 26 | `analytics_overview` | `analytics_overview` | — | SUPER_ADMIN |
-| 27 | `analytics_overtime` | `analytics_overtime` | — | SUPER_ADMIN |
-| 28 | `analytics_floor_heatmap` | `analytics_floor_heatmap` | — | SUPER_ADMIN |
-| 29 | `analytics_revenue` | `analytics_revenue` | `date_from`, `date_to` | SUPER_ADMIN |
-| 30 | `super_admins` | `super_admins` | — | SUPER_ADMIN |
-| 31 | `super_admin` | `super_admin` | `id` | SUPER_ADMIN |
-| 32 | `super_user_wallet` | `super_user_wallet` | `id` | SUPER_ADMIN |
-| 33 | `super_report_occupancy_csv` | `report_occupancy_csv` | `date_from`, `date_to` | SUPER_ADMIN — alias of #24 |
-| 34 | `super_report_revenue_csv` | `report_revenue_csv` | `date_from`, `date_to` | SUPER_ADMIN — alias of #25 |
+## Live OIC inventory (reported by user, 2026-11-20)
 
----
+| Object | Actual name | Type / role | Status |
+|---|---|---|---|
+| Project | `QSPARK Management System` | OIC project | **Created** |
+| DB connection | `Qspark Database` | Oracle ATP — **Trigger and Invoke** (wallet + password) | **Created inside project, connection tested** |
+| REST trigger connection | `QSPARK WRITE TRIGGER` | REST Trigger | **Created inside project** |
+| REST invoke connection | `QSPARK ORDS` | REST Invoke | **Created inside project, test passed** |
+| Integrations | — | — | **0 active** |
 
-## 6. Wrapper package plan
+The DB connection's "Trigger" role is unused; drag it into the Invoke lane only. Standalone `QSPARK GET TRIGGER` stays untouched.
 
-### 6.1 `QSPARK_OIC_READ` — 34 functions returning `CLOB`
+## Connections — final count: 3
 
-Same names as section 5.3 with prefix `fn_`. Each function:
+| Name | Role used | Adapter | Purpose |
+|---|---|---|---|
+| `Qspark Database` | Invoke | Oracle ATP (wallet + password) | All 31 write stored-procedure calls |
+| `QSPARK WRITE TRIGGER` | Trigger | REST | Trigger on all 8 integrations |
+| `QSPARK ORDS` | Invoke | REST | Slot-availability child calls ORDS GET |
 
-1. Derives role from `p_actor_user_id` via `QSPARK_USERS`.
-2. Checks allowed roles / ownership.
-3. Returns the exact existing JSON shape.
-4. Returns `{"code":<n>,"error":"..."}` on failure; never raises to OIC.
+No fourth connection is in scope. No email/SMTP or notification connection exists. `QSPARK ORDS` Base URI: `https://ga97be9115f23e9-moviestreamworkshop.adb.ap-mumbai-1.oraclecloudapps.com/ords/nov_2026_batch/qsparking/api/v3/` (REST Invoke, Basic Authentication, username `NOV_2026_BATCH`; `moviestreamworkshop_high` is the wallet service name). The resource path is configured per operation, not on the connection.
 
-If the OIC DB adapter cannot consume a `CLOB` function return, convert each to a procedure with `p_json OUT CLOB`.
+## Integrations — final count: 8
 
-### 6.2 `QSPARK_OIC_WRITE` — 29 procedures with `p_json OUT CLOB`
+| # | Integration | Ops | Shape |
+|---:|---|---:|---|
+| 1 | `QSPARK_AUTH_V1` | 2 | pass-through |
+| 2 | `QSPARK_ADMIN_USERS_V1` | 4 | pass-through |
+| 3 | `QSPARK_SUPER_ADMIN_ADMINS_V1` | 4 | pass-through |
+| 4 | `QSPARK_BOOKING_WRITES_V1` | 5 | pass-through + book child |
+| 5 | `QSPARK_ADMIN_CONFIG_V1` | 6 | pass-through |
+| 6 | `QSPARK_SUPER_ADMIN_INFRA_V1` | 10 | pass-through |
+| 7 | `QSPARK_SLOTS_READ_V1` | 1 | microservice child (get slots) |
+| 8 | `QSPARK_BOOKING_FLOW_V1` | 1 | microservice parent (orchestration) |
 
-| Integration | Procedures |
+Operation → wrapper detail: `VERSION 3.0/OIC details/06-integration-map-revised.md`.
+
+## Multiverb capacity
+
+Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 / 6 / 10` = 31 operations; `QSPARK_SUPER_ADMIN_INFRA_V1` has 1 spare slot. The parent has 1 trigger and the slots child has 1, so the 11-cap is not a constraint for them. Business identifiers required: `actor_id`, `booking_ref`, `operation`.
+
+## Write wrappers — generated and compiled VALID
+
+`oracle/10_oic_write_wrappers.sql` is generated by `tools/gen_oic_wrappers.py` from `oracle/08c_ords_writes.sql` (30 write handlers) plus the login handler in `oracle/08d_ords_auth.sql`. Package `QSPARK_OIC_WRITE` has 31 procedures; PACKAGE and PACKAGE BODY both compiled `VALID` in `NOV_2026_BATCH` on 2026-11-20. Signature: `p_dummy IN`, `p_actor_id IN`, `p_path IN CLOB`, `p_payload IN CLOB`, `p_token IN VARCHAR2`, `p_json OUT CLOB`. Regenerate from the generator; never hand-edit the SQL. Run scripts in SQL Developer only — never silently.
+
+## Totals
+
+| Item | Count |
+|---|---:|
+| OIC projects | 1 (created) |
+| OIC connections in project | 3 of 3 created |
+| OIC integrations | 0 of 8 active |
+| Multiverb write operations | 31 |
+| Microservice child GET operations in OIC | 1 |
+| Orchestration triggers | 1 |
+| Total OIC operations | 33 |
+| ORDS GET handlers kept | 34 |
+
+## Status log
+
+| Date | Event |
 |---|---|
-| `QSPARK_AUTH_V1` | `sp_login`, `sp_profile_update` |
-| `QSPARK_BOOKING_WRITES_V1` | `sp_booking_hold`, `sp_booking_confirm`, `sp_booking_cancel`, `sp_booking_qr_generate`, `sp_booking_qr_scan` |
-| `QSPARK_ADMIN_USERS_V1` | `sp_admin_user_create`, `sp_admin_user_update`, `sp_admin_user_delete`, `sp_admin_user_wallet_adjust` |
-| `QSPARK_ADMIN_CONFIG_V1` | `sp_admin_slot_control`, `sp_rule_create`, `sp_rule_update`, `sp_rule_delete` |
-| `QSPARK_SUPER_ADMIN_ADMINS_V1` | `sp_super_admin_create`, `sp_super_admin_update`, `sp_super_admin_delete`, `sp_super_admin_status` |
-| `QSPARK_SUPER_ADMIN_INFRA_V1` | `sp_super_user_wallet_adjust`, `sp_floor_create`, `sp_floor_update`, `sp_floor_delete`, `sp_slot_create`, `sp_slot_update`, `sp_slot_delete`, `sp_super_booking_cancel`, `sp_system_status_update`, `sp_page_access_patch` |
+| 2026-11-19 | `QSPARK GET TRIGGER` REST connection created (standalone, empty). |
+| 2026-11-19 | CTO revised plan: GET→ORDS, writes→OIC, one project. |
+| 2026-11-20 | Oracle docs researched; 6 write integrations mapped; GET dispatcher cancelled. |
+| 2026-11-20 | Project `QSPARK Management System` created. |
+| 2026-11-20 | `Qspark Database` ATP connection created inside project, Trigger+Invoke, test passed. |
+| 2026-11-20 | `oracle/10_oic_write_wrappers.sql` compiled VALID (31 procedures). |
+| 2026-11-20 | First `QSPARK_AUTH_V1` trigger attempt failed with `ICS-18122: Another artifact already exists with the name entered`; no node was created. Integration discarded; build fresh. |
+| 2026-11-20 | CEO microservice directive: one booking orchestration with child integrations and per-scope error handling. Plan re-cut to 3 connections / 8 integrations / 33 operations. |
+| 2026-11-20 | Booking flow trimmed to two scopes (`get`, `book`); no notify/email scope; child errors return to parent, downstream audit out of scope. |
+| 2026-11-20 | All 3 connections created: `QSPARK WRITE TRIGGER` (REST Trigger), `QSPARK ORDS` (REST Invoke, Basic auth, username `NOV_2026_BATCH`, base `.../api/v3/`, test passed). |
 
-Write rules: role/ownership checked inside the procedure; money changes and audit rows in one transaction; ledger references unique; aliases share cases.
+## Open items
 
----
-
-## 7. Build order
-
-| Step | Owner | Action | Exit criteria |
-|---:|---|---|---|
-| 1 | You | Move this file to `VERSION 3.0/OIC-INTEGRATION-MAP.md` after switching agents | File exists in repo |
-| 2 | Me | Generate `oracle/09_oic_read_wrappers.sql` (34 functions) | Compiles VALID in Oracle |
-| 3 | You | Create first integration `QSPARK_GET_DISPATCHER_V1`; attach `QSPARK GET TRIGGER` + `QSPARK DATABASE` | Integration saved |
-| 4 | You | Add 34 switch cases using section 5.3 | All cases mapped |
-| 5 | Me | Add Flask `DATA_BACKEND=OIC_DB` adapter for GET only | Parity on 34 GETs |
-| 6 | You | Create `QSPARK WRITE TRIGGER`, then the 6 write integrations | 7 integrations total |
-| 7 | Me | Generate `oracle/10_oic_write_wrappers.sql` (29 procedures) | Compiles VALID; financial tests pass |
-| 8 | Both | Flip default to OIC for all routes; keep ORDS installed | Full parity; docs updated |
-
----
-
-## 8. Status log
-
-| Date | Event | Updated by |
-|---|---|---|
-| 2026-11-19 | `QSPARK DATABASE` connection configured with wallet + password | User |
-| 2026-11-19 | `QSPARK GET TRIGGER` REST connection configured, empty, intended for all GETs | User |
-| 2026-11-19 | 0 integrations created; 7-integration / 3-connection map proposed | AI |
-| 2026-11-19 | Map saved in repo at `VERSION 3.0/OIC-INTEGRATION-MAP.md` | AI |
-
----
-
-## 9. Open items
-
-- Confirm the 7-integration split (1 GET + 6 write) with the CEO.
-- Confirm whether to add `QSPARK WRITE TRIGGER` or reuse/relabel the existing REST trigger.
-- Provide the OIC base URL and the Flask↔OIC auth model.
-- Confirm `CLOB` function return support in the OIC DB adapter; otherwise use `OUT CLOB` procedures.
-- ~~Copy this draft into `VERSION 3.0/OIC-INTEGRATION-MAP.md` after leaving Plan mode.~~ Done 2026-11-19.
+- Decide atomic booking step: combined PL/SQL procedure (recommended) or saga compensation for hold+confirm.
+- Build the 6 pass-through integrations, then `QSPARK_SLOTS_READ_V1`, then `QSPARK_BOOKING_FLOW_V1`.
+- Confirm the 8 project endpoint URLs after activation.
+- Confirm Flask↔OIC auth (internal token + actor id).
+- Decide whether to retire standalone `QSPARK GET TRIGGER`.

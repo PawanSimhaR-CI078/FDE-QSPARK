@@ -2,7 +2,7 @@
 
 ## One OIC project for QSPARK
 
-Suggested name: `QSPARK_V3`
+Project name (created 2026-11-20): **`QSPARK Management System`**
 
 Naming rules: English letters, numbers, underscores and dashes. Do not use `-BA-` or `_BA_` (reserved for accelerator projects).
 
@@ -22,10 +22,11 @@ Import/export: a project can be exported as a `.CAR` file and imported into anot
 
 | OIC name | Role | Adapter | Current state | Action |
 |---|---|---|---|---|
-| `QSPARK DATABASE` | Invoke | Oracle Autonomous AI Transaction Processing (ATP), wallet + password | Configured, unused | Move/copy into `QSPARK_V3`; use for all write invokes. |
-| `QSPARK GET TRIGGER` | Trigger | REST | Configured, empty | Rename/repurpose to `QSPARK WRITE TRIGGER`; use as the REST trigger for all 6 write integrations. If rename is not possible, create `QSPARK WRITE TRIGGER` and delete the unused GET one later. |
+| `Qspark Database` | Trigger + Invoke (we use Invoke only) | Oracle Autonomous AI Transaction Processing (ATP), wallet + password | **Created inside `QSPARK Management System`, test passed** | Use for all write stored-procedure invokes. |
+| `QSPARK WRITE TRIGGER` | Trigger | REST | **Created inside project** | Trigger for all 8 integrations. |
+| `QSPARK ORDS` | Invoke | REST | **Created inside project, test passed** | `QSPARK_SLOTS_READ_V1` calls the ORDS slot-availability GET through it. |
 
-No third connection is required for the CTO plan. If Flask must call ORDS for GETs, it does so directly; OIC needs no ORDS invoke connection.
+Final count is **3 connections, all created**. `QSPARK ORDS` details: REST Invoke, Base URI `https://ga97be9115f23e9-moviestreamworkshop.adb.ap-mumbai-1.oraclecloudapps.com/ords/nov_2026_batch/qsparking/api/v3/`, security **Basic Authentication**, username `NOV_2026_BATCH`. (`moviestreamworkshop_high` is the wallet service name, not a user.) The resource path, e.g. `api/admin/master/floors`, is set per integration operation, not on the connection. Standalone `QSPARK GET TRIGGER` stays untouched; Flask still calls ORDS directly for every other GET. No email/notification connection exists.
 
 ## ATP connection details that matter
 

@@ -1,72 +1,84 @@
-# GOAL V.3.0 — OIC-only middleware, ORDS retained internally
+# GOAL V.3.0 — OIC writes, one booking microservice, ORDS reads
 
-Status: confirmed CEO direction / implementation pending
+Status: confirmed 2026-11-20 / implementation pending
 Owner: Pawan Simha R
-Date: 2026-11-19
+Updated: 2026-11-20
 
-## CEO directive (confirmed 19 Nov 2026)
+## Leadership directives
 
-> "Every procedure, table, view and database object need to be called from OIC only."
+1. **CEO (19 Nov 2026):** "Every procedure, table, view and database object need to be called from OIC only."
+2. **CTO revision (19 Nov 2026):** doing everything through OIC takes too long. Use ORDS for GETs, full OIC for state-changing methods, and keep all OIC objects in one project.
+3. **CEO (20 Nov 2026):** integrations must follow a microservice shape. One functional flow is enough for now: **booking**. A parent integration owns the flow and connects two child integrations — get slots, book — each with its own error scope. Errors from children bubble to the parent, which stops the flow and returns a structured error. Downstream audit/table handling of that error is not our part. There is no notify/email scope.
+4. **User (20 Nov 2026):** writes must be switchable between ORDS and OIC at any time via `WRITE_BACKEND=ORDS|OIC` (default `ORDS`), with no code edit or redeploy.
 
-Meaning used in this document:
+## Architecture now
 
-- OIC becomes the **single application-facing entry point** for QSPARK data access.
-- Flask must not call Oracle tables, views, procedures, functions or ORDS URLs directly for data.
-- ORDS objects are **not deleted**. In Phase A they are called **only by OIC**, so the existing UI/JSON contracts stay unchanged.
-- Phase B replaces the OIC → ORDS hop with OIC → Oracle DB using `CLOB`-returning wrapper functions. No ORDS/DB object is removed without a separate approved change and a verified backup.
+```text
+Browser → Flask
+   ├── GET  → ORDS (all reads)
+   │          └── exception: slot availability → OIC child QSPARK_SLOTS_READ_V1 → ORDS
+   └── POST/PUT/PATCH/DELETE → OIC project QSPARK Management System → Qspark Database → Oracle
+```
 
-Open confirmation: if "OIC only" means ORDS must disappear from the runtime from day 1, Phase B becomes mandatory immediately and is slower. Do not delete ORDS until that is answered and the `v2.0.0` backup is verified.
+Flask still owns session cookies, CSRF, page rendering and all existing JSON/status contracts. ORDS stays installed; nothing is deleted.
 
-## Current state
+## Booking microservice (the orchestrated flow)
 
-- Data access today: Flask → ORDS module `qsparking.api.v3` → Oracle schema `NOV_2026_BATCH`.
-- 1 ORDS module, 57 templates / 70 handlers (debug probes deleted 2026-11-19), 11 tables, 1 package, 18 standalone PL/SQL routines (13 procedures + 5 functions), 1 view.
-- Analytics reads wired to procedures: `qspark_r_heatmap`, `qspark_r_overtime`, `qspark_r_overview`, `qspark_r_revenue` — all VALID.
-- No OIC connection or integration exists yet.
+```text
+QSPARK_BOOKING_FLOW_V1
+   ├─ QSPARK_SLOTS_READ_V1      get slots (calls ORDS via QSPARK ORDS)
+   └─ QSPARK_BOOKING_WRITES_V1  book (hold + confirm)
+```
 
-## Conflict with the current baseline
+- Each child has its own fault handler.
+- Parent has one scope per step plus a global fault handler. Any child error bubbles to the parent, which stops the flow and returns `{code, step, error}`.
+- Downstream audit/table handling of that error is not our part. No notify scope, no email logic; the frontend shows its own confirmation message.
+- The hold+confirm atomicity decision (combined PL/SQL procedure vs saga compensation) is still open.
 
-`technical-spec.md`, `api.md` and `src/services/ords.py` describe the V2 truth: Flask proxies data calls to ORDS. The CEO directive supersedes that for V3. The safe migration is to keep the same JSON contracts and change only who calls ORDS first: Flask stops, OIC starts. No UI or endpoint contract changes.
+All other domains are individual pass-through integrations: Auth, Admin Users, Super Admin Admins, Admin Config, Super Admin Infra.
 
-## Object coverage — what "every object called from OIC" means here
+## Final OIC inventory
 
-| Object group | Count | Required V3 handling |
+| Item | Count | Status |
 |---|---:|---|
-| QSPARK tables | 11 | Never called by Flask/browser directly. Read/write only through OIC-exposed operations and DB wrappers. |
-| View `QSPARK_V_SLOTS_LIVE` | 1 | Add a thin `CLOB`-returning JSON wrapper; OIC calls the wrapper, not the view. |
-| Package `QSPARK_API` | 1 (7 members) | Keep the logic. Add `CLOB` wrappers only where the OIC DB adapter needs JSON. Do not duplicate business rules. |
-| Standalone procedures/functions | 18 (13 + 5) | Same rule: keep logic, wrap the output as JSON for OIC. Existing `OWA_UTIL`/`HTP.p` handlers cannot be consumed by the OIC DB adapter. |
-| ORDS module `qsparking.api.v3` | 57 / 70 | Phase A: OIC calls these REST endpoints. Phase B: each maps to a DB wrapper. Keep all aliases. |
-| Flask routes | 11 local + 63 proxied | Auth, QR PNG and CSV rendering stay in Flask, but their data comes from OIC. All 63 data calls go through one backend adapter. |
+| Projects | 1 | `QSPARK Management System` created |
+| Connections | 3 | all created (`Qspark Database`, `QSPARK WRITE TRIGGER`, `QSPARK ORDS`) |
+| Integrations | 8 | 0 active (first AUTH attempt discarded) |
+| Multiverb write operations | 31 | wrappers compiled VALID |
+| Slot-availability GET in OIC | 1 | planned (microservice child) |
+| Orchestration triggers | 1 | planned (microservice parent) |
+| Total OIC operations | 33 | — |
+| ORDS GET handlers kept | 34 | live |
 
-## Integration shape — chosen
+See `VERSION 3.0/OIC-INTEGRATION-MAP.md` for the authoritative object list and `VERSION 3.0/OIC details/06-integration-map-revised.md` for operation-level contracts.
 
-- **One generic OIC dispatcher** accepts `method`, `path`, `query`, `body` and server-derived actor identity, then maps to an existing ORDS endpoint in Phase A.
-- Optional **three role facades** (`/qspark/superadmin/*`, `/qspark/admin/*`, `/qspark/user/*`) are allowed, but only as thin wrappers that call the dispatcher with the role fixed by the endpoint.
-- Role is **never** taken from a caller header/body. Flask derives it from the session/DB and OIC enforces the facade scope.
-- Rejected: one OIC integration per table/view/procedure, and three mega-integrations containing SQL or business switches. Both duplicate routing logic and create a large blast radius.
+## Rejected / cancelled designs
 
-## Fastest safe sequence
+- One generic OIC dispatcher with `method`/`path`/`query`/`body` switch cases.
+- Phase A (OIC fronts ORDS for every call) and Phase B (OIC → DB wrappers for everything).
+- One OIC integration per table/view/procedure; three role facades containing business switches.
+- A seventh standalone GET integration for slot availability — it is a child, not a public service.
+- A second attempt to finish an integration whose operations already exist (causes `ICS-18122`).
 
-| Step | You do | I do (after agent switch) | Exit criteria |
+## Switch and rollback
+
+- `WRITE_BACKEND=ORDS` (default) — original Flask → ORDS writes.
+- `WRITE_BACKEND=OIC` — the same four Flask write functions call OIC.
+- Flip either way with an environment change. Keep ORDS write handlers runnable at all times.
+- Parity tests compare status + JSON body on both paths before each flip.
+
+## Sequence
+
+| Step | You do | I do | Exit criteria |
 |---|---|---|---|
-| 0. Confirm wording | Answer whether ORDS must be fully removed from runtime, or only hidden behind OIC | Record the answer here | One decision recorded |
-| 1. Verify backup | Check `QSPARK_v2_*.log` has no `ORA-`; confirm ORDS CSV has 70 rows | `backup-before-v3.md` already corrected | Backup signed off |
-| 2. Phase A connection | Create OIC REST connection to ORDS; give me the OIC base URL + auth model | Add `DATA_BACKEND=OIC`, OIC client, health check, normalized errors | `/api/auth/me`, `/api/slots/floors`, dashboard parity |
-| 3. Flip default | Set `DATA_BACKEND=OIC` in the environment | Keep `ORDS` as reversible fallback behind the flag | All 63 proxied routes return identical JSON/status |
-| 4. Phase B wrappers | Create OIC DB connection; give me connectivity details | Generate `CLOB` wrapper SQL for each procedure/view used by the app | OIC DB adapter consumes JSON directly |
-| 5. Cut over | Switch to `DATA_BACKEND=OIC_DB` after parity | Do not delete ORDS objects | App works with ORDS untouched and unused by Flask |
-| 6. Close out | Run smoke/parity checks | Update `api.md`, `deployment.md`, `test-results.md` | Docs match live behavior |
+| 1 | ~~Create `QSPARK WRITE TRIGGER` + `QSPARK ORDS` connections~~ | Document names/URLs | **Done: 3 connections in project** |
+| 2 | Build 6 pass-through integrations | Give operation-by-operation mapping and verify contracts | 31 wrappers invoked, endpoints recorded |
+| 3 | Build `QSPARK_SLOTS_READ_V1` | Define ORDS request/response mapping | Slot list returned via OIC |
+| 4 | Build `QSPARK_BOOKING_FLOW_V1` | Decide atomicity approach; wire scopes | End-to-end book with error bubbling |
+| 5 | Give endpoint URLs | Implement switch, parity tests, flip writes | Identical responses both paths |
 
-## Out of scope
+## Open items
 
-- Deleting ORDS, the 11 tables, or any existing handler.
-- Changing the frontend contract or UI behaviour.
-- ~~Removing the `probe8`–`probe17` handlers~~ — completed 2026-11-19 (see `CleanUp V2.md`).
-
-## Open items before build
-
-- **Open confirmation:** strict no-ORDS-at-runtime, or OIC-fronted ORDS as the interim?
-- OIC tenancy URL, credential model and DB connectivity (private endpoint / ATP wallet).
-- Exact OIC auth between Flask and OIC (internal token + actor identity, same standard as ORDS).
-- Parity test strategy: route-by-route compare status + JSON body against the ORDS baseline before flipping the default.
+- Atomic booking step: combined procedure vs saga compensation.
+- Flask↔OIC auth model (internal token + `X-QSPARK-Actor-Id`).
+- Whether to retire standalone `QSPARK GET TRIGGER`.

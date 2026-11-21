@@ -4,12 +4,13 @@ Status: live research notes; updated from Oracle Integration 3 docs on 2026-11-2
 Owner: Pawan Simha R
 Purpose: single place to understand how OIC works and how QSPARK V3 will use it.
 
-## Current decision (CTO, 19 Nov 2026)
+## Current decision (CTO 19 Nov 2026; CEO microservice directive 20 Nov 2026)
 
-- **GET operations:** stay on ORDS. Flask → ORDS → Oracle.
+- **GET operations:** stay on ORDS. Flask → ORDS → Oracle. One exception: `QSPARK_SLOTS_READ_V1`, a child of the booking microservice, calls ORDS through `QSPARK ORDS` (REST Invoke).
 - **Write operations:** use OIC only. Flask → OIC → Oracle ATP adapter.
-- All connections and integrations live in **one OIC project**.
-- ORDS is not deleted; it remains the read path.
+- **One functional flow — booking — is a microservice:** parent `QSPARK_BOOKING_FLOW_V1` with two children, `QSPARK_SLOTS_READ_V1` (get slots) and `QSPARK_BOOKING_WRITES_V1` (book). Each child has its own error scope; errors bubble to the parent, which stops and returns a structured error. No notify/email scope.
+- All connections and integrations live in **one OIC project**. Final inventory: **3 connections (all created), 8 integrations, 33 operations**.
+- ORDS is not deleted; it remains the read path. Frontend shows its own confirmation message; no email is built here.
 
 ## Files
 
