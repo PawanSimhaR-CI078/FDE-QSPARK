@@ -62,7 +62,7 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 
 **App name:** `QSPARK`, confirmed by direct probe (`common_error_log` row 87) and INT01 real fault (row 88). All INT01 CEH maps hardcode this literal; mapping it from the fault errorCode logged under `406` instead.
 
-**`instance_id` source:** `ora:getFlowId()` in the CEH request Map — OIC's documented function for the current flow/instance id. The original `$tracking_var_3` mapping was wrong: CEH row 128 from a real INT01 fault has `CREATED_BY = 1` and `INSTANCE_ID = 1`, while other applications log real OIC ids such as `A05__ujKEfGnauXizVD_8w`. Replace `instance_id` in all three INT01 CEH maps with `ora:getFlowId()`, force a fault, confirm the new log row carries a real instance id, then use the same expression for the seven remaining integrations. `user` should come from `X-QSPARK-Actor-Id`, not `$tracking_var_3`.
+**`instance_id` source — resolved 25 Nov 2026:** drag `Integration Metadata → Metadata Details → Runtime Details → Instance ID` in the CEH request Map. The generated expression is `$self/nsmpr1:metadata/nsmpr1:runtime/nsmpr1:instanceId` (the `nsmpr1` prefix is generated per map). Applied in all three INT01 CEH maps; forced faults produced log rows 130/131 (`QSPARK | 406`) with real ids `yUht7OjOEfGnauXizVD_8w` and `2Vyjx-jOEfGSG7t0hlSRHQ`. The old `$tracking_var_3` mapping logged `1` (row 128). Use this metadata source for the seven remaining integrations. New finding: rows 130/131 have blank `CREATED_BY`, so the `user` mapping (changed away from `$tracking_var_3`) still needs correction in all three maps — recheck the `X-QSPARK-Actor-Id` source expression.
 
 ## In effect — previously open, now decided by the implementation
 
