@@ -80,4 +80,4 @@ For a map-only Test panel: click **Generate inputs** before **Execute**; an empt
 ## 7. Status
 
 INT05 `QSPARK_ADMIN_CONFIG_V1` — all 6 operations verified 25 Nov 2026.
-INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` — `super_user_wallet_adjust`, `floor_create`, `floor_update`, `floor_delete` verified 25 Nov 2026; remaining 6 in progress.
+INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` — all 10 operations verified and integration activated 25 Nov 2026. OIC phase complete: 8 integrations, 33 operations.
