@@ -26,6 +26,8 @@ Purpose: single place to understand how OIC works and how QSPARK V3 will use it.
 | `08-source-links.md` | Every Oracle doc/PDF used, grouped by topic. |
 | `09-glossary-and-gotchas.md` | Terms, limits and anti-patterns. |
 | `10-operations-security-monitoring.md` | Activation/tracing, versioning, observability, Flask→OIC auth, limits, daily workflow. |
+| `11-verified-build-pattern.md` | Repeatable trigger/invoke/map/test pattern proven on INT05 and INT04. |
+| `operation-config-template.md` | Exact reply format for operation setup details (section F). |
 
 ## Update rules
 

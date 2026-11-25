@@ -1,7 +1,7 @@
 # QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: project + all 3 connections created; INT06 `QSPARK_AUTH_V1`, INT07 `QSPARK_ADMIN_USERS_V1`, INT02 `QSPARK_SLOTS_READ_V1` and INT03 `QSPARK_BOOKING_WRITES_V1` activated and verified end to end; 4 integrations remaining (first `QSPARK_AUTH_V1` attempt failed with `ICS-18122` and was discarded)
-Updated: 2026-11-23
+Status: project + all 3 connections created; 7 integrations activated and verified (INT01, INT02, INT03, INT05, INT06, INT07, INT08); INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` activated with 4 of 10 operations verified (first `QSPARK_AUTH_V1` attempt failed with `ICS-18122` and was discarded)
+Updated: 2026-11-25
 Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
 ## Confirmed decisions
@@ -40,7 +40,7 @@ Each child has its own fault handler. An error in either child (`get` or `book`)
 | DB connection | `Qspark Database` | Oracle ATP — **Trigger and Invoke** (wallet + password) | **Created inside project, connection tested** |
 | REST trigger connection | `QSPARK WRITE TRIGGER` | REST Trigger | **Created inside project** |
 | REST invoke connection | `QSPARK ORDS` | REST Invoke | **Created inside project, test passed** |
-| Integrations | — | — | **4 activated + verified (INT06, INT07, INT02, INT03); 4 pending** |
+| Integrations | — | — | **7 activated + verified (INT01, INT02, INT03, INT05, INT06, INT07, INT08); INT04 active, 4/10 ops verified** |
 
 The DB connection's "Trigger" role is unused; drag it into the Invoke lane only. Standalone `QSPARK GET TRIGGER` stays untouched.
 
@@ -182,6 +182,34 @@ Verified in Postman with OIC Basic auth and `X-QSPARK-Actor-Id: 1`:
 
 Build lessons: (1) `X-QSPARK-Actor-Id` must be declared as a Custom Request Header on **each** operation; an unlisted header is dropped by OIC and the wrapper returns 401 `Authentication required`. (2) Editing the trigger reset `Map to sp_super_admin_create` to `Map (Unconfigured)` and left only `P_ACTOR_ID`, which caused 400 `full_name, phone, username and password_hash are required`; reconfigure the input map with `P_DUMMY`, `P_ACTOR_ID`, `P_PATH`, `P_PAYLOAD`, then Validate/Save/Activate. (3) Request-body fields must be matched with `local-name()` including capitalised alternatives (`Full Name`, `Account Status`) or the target fields arrive empty. (4) A NULL `account_status` passes the wrapper's `NOT IN` check because SQL three-valued logic returns NULL, then fails with `ORA-01407` on update; the map must supply `account_status`. (5) The four response maps must map `OutputParameters/P_JSON → data` or the body is blank.
 
+### INT05 — activated and verified (2026-11-25)
+
+Integration `QSPARK_ADMIN_CONFIG_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. Activated endpoint base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_ADMIN_CONFIG_V1/1.0
+```
+
+Operations: `POST /admin/cancellation-rules` → `SP_RULE_CREATE`; `PUT /admin/cancellation-rules/{rule_id}` → `SP_RULE_UPDATE`; `DELETE /admin/cancellation-rules/{rule_id}` → `SP_RULE_DELETE`; `PUT /admin/master/slots/{slot_id}/status` → `SP_ADMIN_SLOT_STATUS`; `PATCH /admin/slots/{slot_id}/control-status` → `SP_ADMIN_SLOT_CONTROL`; `PUT /admin/master/floors/{floor_id}` → `SP_ADMIN_FLOOR_UPDATE`. OIC trigger auth: `basicAuthentication`; header `X-QSPARK-Actor-Id: 1`. Responses are HTTP 200 `{"data":"<JSON string>"}`.
+
+Verified in OIC Test console and Postman: rule create (`rule_id:27`), rule update, rule delete (`Rule deactivated`), slot status (`ADMIN_RESERVED`), slot control restored to `ACTIVE`, floor update (`Floor updated`, floor 1 restored to `OPEN`). Reusing rule code `OICTEST001` correctly returned a business ORA-00001 inside `data`.
+
+Build lessons: (1) template params must be `slot_id`/`floor_id`/`rule_id`, not generic `{id}`; (2) the custom header prefix (`ns24`, `ns22`, `ns26`, …) is per operation — Designer drag generates the right one, hand-pasting another operation's prefix validates but sends NULL; (3) the generated sample has two `X-QSPARK-Actor-Id` nodes, so the scalar path needs `[1]` or the map throws `XPath expression failed to execute`; (4) an empty Test Source panel gives the same XPath error — click **Generate inputs** first; (5) an Invoke with no procedure selected produces misleading faults.
+
+### INT04 — building, 4 of 10 operations verified (2026-11-25)
+
+Integration `QSPARK_SUPER_ADMIN_INFRA_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is created/activated. Activated endpoint base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_SUPER_ADMIN_INFRA_V1/1.0
+```
+
+All 10 trigger operations and all 10 invoke/response Map pairs are built. OIC trigger auth: `basicAuthentication`; header `X-QSPARK-Actor-Id: 1`. Verified so far in OIC Test console and Postman: `POST /super-admin/users/{user_id}/wallet-adjustments` (user 56, +10 then reversal pending), `POST /super-admin/floors` (`floor_id:9` OICF1, `floor_id:10` OICF2), `PUT /super-admin/floors/{floor_id}` (`Floor updated`, restored to `OPEN`), `DELETE /super-admin/floors/{floor_id}` (floor 10, `Floor deactivated`). Remaining: `slot_create`, `slot_update`, `slot_delete`, `super_booking_cancel`, `session_timeout_update`, `system_status_update`.
+
+Build rule confirmed here: tick *Add and review parameters* only when the resource URI contains `{param}`; no-body operations omit *Configure a request payload*.
+
+The full repeatable flow (naming, XSLT skeleton, verify template, gotchas) is in `VERSION 3.0/OIC details/11-verified-build-pattern.md`.
+
 ## Multiverb capacity
 
 Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 / 6 / 10` = 31 operations; `QSPARK_SUPER_ADMIN_INFRA_V1` has 1 spare slot. The parent has 1 trigger and the slots child has 1, so the 11-cap is not a constraint for them. Business identifiers required: `actor_id`, `booking_ref`, `operation`.
@@ -196,7 +224,7 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 |---|---:|
 | OIC projects | 1 (created) |
 | OIC connections in project | 3 of 3 created |
-| OIC integrations | 6 of 8 activated + verified (INT01, INT02, INT03, INT06, INT07, INT08) |
+| OIC integrations | 7 of 8 activated + verified (INT01, INT02, INT03, INT05, INT06, INT07, INT08); INT04 active, 4/10 ops verified |
 | Multiverb write operations | 31 |
 | Microservice child GET operations in OIC | 1 |
 | Orchestration triggers | 1 |
@@ -228,17 +256,19 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 | 2026-11-23 | INT02 `QSPARK_SLOTS_READ_V1` built, activated and verified in OIC Test console and Postman (24 items for floor 1 / vehicle type 2). |
 | 2026-11-23 | INT03 `QSPARK_BOOKING_WRITES_V1` built with 5 multiverb operations, activated and verified in Postman: hold, confirm, QR ENTRY/EXIT, admin QR rejection, cancel. Fixed lowercase `ref` in `p_path` for confirm/cancel and configured the confirm/cancel response maps (`P_JSON → data`). |
 | 2026-11-25 | INT08 `QSPARK_SUPER_ADMIN_ADMINS_V1` activated and verified in Postman: create, update, status, delete. Added `X-QSPARK-Actor-Id` to all four trigger operations; rebuilt the create input map after the trigger edit cleared it; fixed the status `P_PAYLOAD` that caused ORA-01407. |
+| 2026-11-25 | INT05 `QSPARK_ADMIN_CONFIG_V1` built, activated and verified: rule create/update/delete, slot status, slot control, floor update. Per-operation header prefixes and `[1]` on the actor header were required to avoid NULL actor and XPath faults. |
+| 2026-11-25 | INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` created with 10 operations, invokes and response maps; wallet adjust, floor create/update/delete verified. Documented the repeatable build pattern in `11-verified-build-pattern.md`. |
 
-## Remaining work (2026-11-25 — 6 of 8 integrations verified)
+## Remaining work (2026-11-25 — 7 of 8 integrations verified)
 
-**A. OIC integrations (2 left).** Build order for the MSA first, then the remaining pass-throughs:
+**A. OIC integrations (1 left).**
 
 | # | Integration | Ops | Work | Depends on |
 |---:|---|---:|---|---|
 | 1 | INT01 `QSPARK_BOOKING_FLOW_V1` | 1 trigger | Done: Active, all fault handlers wired, CEH row verified, book/get error-reply maps activated | INT02, INT03 |
 | 2 | INT08 `QSPARK_SUPER_ADMIN_ADMINS_V1` | 4 | Done: Active, create/update/status/delete verified in Postman | — |
-| 3 | INT05 `QSPARK_ADMIN_CONFIG_V1` | 6 | admin config writes | — |
-| 4 | INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` | 10 | infra writes (1 spare multiverb slot) | — |
+| 3 | INT05 `QSPARK_ADMIN_CONFIG_V1` | 6 | Done: Active, all six operations verified in OIC Test and Postman | — |
+| 4 | INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` | 10 | 4 verified (wallet adjust, floor create/update/delete); 6 input maps pending test: slot create/update/delete, super booking cancel, session timeout, system status | — |
 
 Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` separate** (30-minute hold); confirm re-validates and posts money atomically. No combined procedure, no saga.
 
@@ -252,4 +282,4 @@ Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` se
 
 **D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. Still needed: global handlers on INT02, INT03, INT06, INT07, INT08. `user`/`instance_id` both currently map from `$tracking_var_3`; confirm the real `instance_id` source (open question Q9).
 
-**E. Docs / cleanup.** Endpoint URLs recorded for INT01, INT02, INT03, INT06, INT07, INT08 (6 of 8); INT05/INT04 pending. Decide whether to retire standalone `QSPARK GET TRIGGER`.
+**E. Docs / cleanup.** Endpoint URLs recorded for all 8 integrations; INT04 needs the final six operation verifications. Decide whether to retire standalone `QSPARK GET TRIGGER`.

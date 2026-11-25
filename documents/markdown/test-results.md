@@ -431,4 +431,46 @@ https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.
 
 Build fixes recorded during this session: (1) `X-QSPARK-Actor-Id` was declared on `super_admin_update` only, so OIC dropped it on the other three operations and wrappers returned 401; added it to all four; (2) editing the trigger reset `Map to sp_super_admin_create` to `Map (Unconfigured)`, leaving only `P_ACTOR_ID`, which produced 400 `full_name, phone, username and password_hash are required`; rebuilt all four input parameters; (3) `P_PAYLOAD` in the create map needed `local-name()` matches with capitalised alternatives for the generated request elements; (4) the status map had no `account_status`, so `NULL` passed the `NOT IN` check and the update raised `ORA-01407`; mapped `account_status`; (5) all four response maps map `OutputParameters/P_JSON → data`.
 
-Not verified: Flask `WRITE_BACKEND=OIC` switch; INT05, INT04. INT08 global CEH handler is not wired.
+Not verified: Flask `WRITE_BACKEND=OIC` switch; INT04 (in progress). INT05 and INT08 global CEH handlers are not wired.
+
+## OIC INT05 admin config endpoint (25 Nov 2026, manual OIC Test + Postman)
+
+No pytest suite was run; this integration is external to Flask. The user called both the OIC Test console and the activated endpoint with OIC Basic auth and `X-QSPARK-Actor-Id: 1`. Base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_ADMIN_CONFIG_V1/1.0
+```
+
+| Check | Result |
+|---|---|
+| `POST /admin/cancellation-rules` with `rule_code:"OICTEST001"` | `{"data":"{\"rule_id\":24,\"message\":\"Rule created\"}"}` |
+| Same code reused | Business ORA-00001 on `UQ_QSPARK_CANCELLATION_RULES_CODE` inside `data` — correct validation |
+| Fresh `rule_code:"OICTEST002"` | `{"data":"{\"rule_id\":27,\"message\":\"Rule created\"}"}` |
+| `PUT /admin/cancellation-rules/27` with `refund_percent:80`, `penalty_percent:20` | Reported working after map fix; exact body not pasted into the chat |
+| `DELETE /admin/cancellation-rules/27` | `{"data":"{\"message\":\"Rule deactivated\"}"}` in both OIC Test and Postman |
+| `PUT /admin/master/slots/46/status` body `{"control_status":"ADMIN_RESERVED"}` | `{"data":"{\"slot_id\":46,\"control_status\":\"ADMIN_RESERVED\"}"}` in both |
+| `PATCH /admin/slots/46/control-status` body `{"control_status":"ACTIVE"}` | `{"data":"{\"slot_id\":46,\"control_status\":\"ACTIVE\"}"}` in both |
+| `PUT /admin/master/floors/1` body `{"floor_status":"CLOSED"}`, then `OPEN` | `{"data":"{\"message\":\"Floor updated\"}"}` in both; floor restored to `OPEN` |
+
+Build fixes recorded during this session: (1) path template params are `slot_id`/`floor_id`/`rule_id`, not `{id}`; (2) each operation's custom-header namespace prefix differs (`ns24`, `ns22`, `ns26`, …) and must be generated in Designer — copying another operation's prefix validates but sends NULL and returns 401; (3) OIC's sample has two actor-id header nodes, so the scalar XPath needs `[1]`; (4) calling Execute with an empty Test Source also throws `XPath expression failed to execute` — **Generate inputs** first; (5) duplicate target elements and an Invoke without a selected procedure must be fixed before activation.
+
+## OIC INT04 super-admin infra endpoint (25 Nov 2026, manual OIC Test + Postman — in progress)
+
+All 10 operations and 10 invoke/response map pairs are built; 4 verified so far. Base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_SUPER_ADMIN_INFRA_V1/1.0
+```
+
+| Check | Result |
+|---|---|
+| `POST /super-admin/users/56/wallet-adjustments` body `{"amount":10,"description":"OIC test adjustment"}` (OIC Test) | `{"data":"{\"user_id\":56,\"adjustment\":10,\"previous_balance\":1000,\"new_balance\":1010}"}` |
+| Same call in Postman | `{"data":"{\"user_id\":56,\"adjustment\":10,\"previous_balance\":1010,\"new_balance\":1020}"}` — reversal not yet applied |
+| `POST /super-admin/floors` body `{"floor_code":"OICF1"}` | `{"data":"{\"floor_id\":9,\"floor_code\":\"OICF1\"}"}` |
+| `POST /super-admin/floors` body `{"floor_code":"OICF2"}` | `{"data":"{\"floor_id\":10,\"floor_code\":\"OICF2\"}"}` |
+| `PUT /super-admin/floors/1` body `{"floor_status":"CLOSED"}` | `{"data":"{\"message\":\"Floor updated\"}"}` in both; restored to `OPEN` |
+| `DELETE /super-admin/floors/10` | `{"data":"{\"message\":\"Floor deactivated\"}"}` in both; soft delete |
+
+Build rule confirmed: tick *Add and review parameters* only when the URI contains `{param}`; no-body operations omit *Configure a request payload*. The repeatable pattern is documented in `VERSION 3.0/OIC details/11-verified-build-pattern.md`.
+
+Pending: `slot_create`, `slot_update`, `slot_delete`, `super_booking_cancel`, `session_timeout_update`, `system_status_update`. Not verified: Flask `WRITE_BACKEND=OIC` switch; INT04 global CEH handler.

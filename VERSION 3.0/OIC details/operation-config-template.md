@@ -1,6 +1,6 @@
 # OIC Operation Config Template
 
-Use this format whenever setting up an OIC REST operation (QSPARK V3). Fill placeholders per operation.
+Use this format whenever setting up an OIC REST operation (QSPARK V3). Fill placeholders per operation. When asked only for operation setup details, answer in the exact shape from section F.
 
 ## A. Trigger wizard (per operation)
 
@@ -19,7 +19,7 @@ Use this format whenever setting up an OIC REST operation (QSPARK V3). Fill plac
 | What does this operation do? | `<one line>` |
 | Relative resource URI | `<path, e.g. /bookings/{ref}/confirm>` |
 | Action | `POST/PUT/PATCH/DELETE/GET` |
-| Add and review parameters for this endpoint | ✅ if path/query/header params |
+| Add and review parameters for this endpoint | ✅ only when the URI has `{param}` or the operation defines query params; not just because a custom header exists |
 | Configure a request payload for this endpoint | ✅ if body |
 | Configure this endpoint to receive the response | ✅ |
 | Request Headers | **Custom** when `X-QSPARK-Actor-Id` needed |
@@ -96,6 +96,46 @@ Every fault handler also calls the shared CEH (org-provided, outside this projec
 - `items:[]` in response sample yields no mapper child fields — include one full item.
 - Hand-pasted mapper XSLT can cause undeclared ns prefix faults; rebuild in Designer.
 - Reply Map must source Invoke response, not trigger request.
+- The generated sample has two `X-QSPARK-Actor-Id` nodes; a scalar `p_actor_id` needs `[1]` on the header path.
+- Full repeatable flow: `11-verified-build-pattern.md`.
 - INT02 activated prefix is `SLOTS_AVAILABLE`, not integration name.
 - `/auth/me ` trailing-space path bug returns 404.
 - Write wrappers commit; business failures still return JSON with `code/error`.
+
+## F. Exact reply format for "give me operation details"
+
+Use this shape verbatim when the user asks for the details to create an operation. Replace `<...>` placeholders; omit *Configure a request payload* for no-body operations.
+
+````text
+**Operation N — `<op_name>`**
+
+**Basic Info**
+- Operation name: `<op_name>`
+- Description: `<one line>`
+- URI: `<resource path with {param}>`
+- Verb: `<VERB>`
+- Tick: *Add and review parameters* (only when the URI has `{param}`), *Configure a request payload* (only when there is a body), *Configure this endpoint to receive the response*, **Custom** under *Configure Request Headers?*
+- Leave response headers, CORS and JWT claims untouched.
+
+**Request Parameters** — no query params. Template param `<param>` (string) auto-detected; leave it.
+
+**Configure Request** — JSON Sample, inline:
+```json
+{<request sample>}
+```
+Media type `JSON`. Leave *Allow Dynamic JSON* and both multipart boxes unchecked.
+
+**Configure Request Headers** — Add Custom:
+- Name: `X-QSPARK-Actor-Id`
+- Description: `QSPARK actor user id`
+
+**Configure Response** — JSON Sample, inline:
+```json
+{"data":"sample"}
+```
+Media type `JSON`. Leave multipart boxes unchecked.
+
+Click **Done** to add the operation, then give me the next one.
+
+Skipped: invoke and maps. Risk: `<operation-specific risk>`.
+````
