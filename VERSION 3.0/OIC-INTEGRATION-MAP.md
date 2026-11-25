@@ -1,6 +1,6 @@
 # QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. Remaining: CEH wiring on INT02–INT08, INT01 `user` CEH mapping, Flask cutover. Q9 `instance_id` resolved.
+Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. CEH stays on INT01 only by user decision (2026-11-25); INT02–INT08 wiring is deferred until explicitly requested. Remaining: INT01 blank `user` CEH mapping, Flask cutover. Q9 `instance_id` resolved.
 Updated: 2026-11-25
 Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
@@ -65,7 +65,7 @@ A shared CEH integration now exists outside `QSPARK Management System`, in proje
 - Logs: `select * from common_error_log;` (each row has an `Error_ID`).
 - QSPARK still replies `{code,step,error}` to its own caller. The CEH call lives in fault handlers only and never changes a success response. No email/notify step is added inside QSPARK — CEH owns the downstream email.
 
-Wiring status: INT01 `get`, `book` and global handlers have a Map + Invoke with literal App Name `QSPARK`, validated on a real fault. Global handlers on INT02–INT08, including INT08, are still unwired. `instance_id` maps from `Integration Metadata → Runtime Details → Instance ID` (verified in log rows 130/131); `user` is blank in those rows and still needs correction. INT01 uses the existing `QSPARK ORDS`/`Qspark Database` invokes; no extra CEH connection was added.
+Wiring status: INT01 `get`, `book` and global handlers have a Map + Invoke with literal App Name `QSPARK`, validated on a real fault. CEH is intentionally limited to INT01 for now (user decision 2026-11-25); INT02–INT08 are unwired and will only be wired if explicitly requested. `instance_id` maps from `Integration Metadata → Runtime Details → Instance ID` (verified in log rows 130/131); `user` is blank in those rows and still needs correction. INT01 uses the existing `QSPARK ORDS`/`Qspark Database` invokes; no extra CEH connection was added.
 
 ## Integrations — final count: 8
 
@@ -272,7 +272,7 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 
 ## Remaining work (2026-11-25 — OIC build complete, 8 of 8 verified)
 
-**A. OIC integrations — all built, activated and verified.** Only CEH wiring remains (item D below).
+**A. OIC integrations — all built, activated and verified.** CEH is scoped to INT01 only; no further wiring planned unless requested (item D below).
 
 | # | Integration | Ops | Status |
 |---:|---|---:|---|
@@ -291,6 +291,6 @@ Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` se
 
 **C. Security.** Rotate the internal token exposed in chat — update `.env` (`QSPARK_INTERNAL_TOKEN`), `qspark_system_settings`, and all Postman / OIC test headers. Do this before any cutover test.
 
-**D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. Still needed: global handlers on INT02, INT03, INT04, INT05, INT06, INT07, INT08. On 2026-11-25 the CEH owner registered the recipient for App Name `QSPARK`; a forced INT01 `book` fault produced log row 128 (`QSPARK | 406`) and an email to `pawan.simha@conneqtiongroup.com`, so CEH email delivery is confirmed. That row also resolved Q9: `user`/`instance_id` both mapped from `$tracking_var_3` and logged `1`, whereas real OIC instance ids look like `A05__ujKEfGnauXizVD_8w`. `instance_id` was switched to the `Integration Metadata → Runtime Details → Instance ID` source in all three INT01 CEH maps; forced faults produced rows 130/131 with real ids (`yUht7OjOEfGnauXizVD_8w`, `2Vyjx-jOEfGSG7t0hlSRHQ`) and email delivery. Both rows have blank `CREATED_BY`, so fix the `user` mapping in all three maps before wiring the seven remaining integrations. Use the same metadata source for `instance_id`.
+**D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. INT02–INT08 are intentionally not wired (user decision 2026-11-25) — do not add CEH handlers there unless explicitly requested. On 2026-11-25 the CEH owner registered the recipient for App Name `QSPARK`; a forced INT01 `book` fault produced log row 128 (`QSPARK | 406`) and an email to `pawan.simha@conneqtiongroup.com`, so CEH email delivery is confirmed. That row also resolved Q9: `user`/`instance_id` both mapped from `$tracking_var_3` and logged `1`, whereas real OIC instance ids look like `A05__ujKEfGnauXizVD_8w`. `instance_id` was switched to the `Integration Metadata → Runtime Details → Instance ID` source in all three INT01 CEH maps; forced faults produced rows 130/131 with real ids (`yUht7OjOEfGnauXizVD_8w`, `2Vyjx-jOEfGSG7t0hlSRHQ`) and email delivery. Both rows have blank `CREATED_BY`, so fix the `user` mapping in all three maps before wiring the seven remaining integrations. Use the same metadata source for `instance_id`.
 
 **E. Docs / cleanup.** Endpoint URLs and verification results recorded for all 8 integrations. Decide whether to retire standalone `QSPARK GET TRIGGER`. Record the original `idle_timeout_minutes` value — INT04 test set it to `15` without recording the prior setting.

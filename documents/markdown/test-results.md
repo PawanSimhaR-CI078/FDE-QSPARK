@@ -411,7 +411,7 @@ The org-provided `COMMON_ERROR_HANDLER` V1.0.1 in project `INTEGRATION_CEH` is d
 
 Evidence: direct probe `POST .../INTEGRATION_CEH/.../1.0/ceh/QSPARK` → `{"status":"SUCCESS","message":"Error logged"}`, row 87 `QSPARK | ERR-QSPARK-PROBE`. Re-run of the reused-vehicle fault after reactivation → row 88 `QSPARK | 406 | CASDK-0041...`. `QSPARK` is the correct registered app name.
 
-Row 128 from the forced fault: `APPLICATION_NAME = QSPARK`, `ERROR_CODE = 406`, matching CDATA message, `CREATED_BY = 1`, `INSTANCE_ID = 1`, `CREATION_DATE = 25-NOV-26 12.17.02 PM`. After mapping `Instance ID` from `Integration Metadata → Runtime Details`, rows 130/131 (`QSPARK | 406`) carry real ids `yUht7OjOEfGnauXizVD_8w` and `2Vyjx-jOEfGSG7t0hlSRHQ`, resolving Q9. Both new rows have blank `CREATED_BY`, so the `user` mapping still needs correction in all three INT01 CEH maps. Still open: CEH handlers on INT02/03/04/05/06/07/08 unwired.
+Row 128 from the forced fault: `APPLICATION_NAME = QSPARK`, `ERROR_CODE = 406`, matching CDATA message, `CREATED_BY = 1`, `INSTANCE_ID = 1`, `CREATION_DATE = 25-NOV-26 12.17.02 PM`. After mapping `Instance ID` from `Integration Metadata → Runtime Details`, rows 130/131 (`QSPARK | 406`) carry real ids `yUht7OjOEfGnauXizVD_8w` and `2Vyjx-jOEfGSG7t0hlSRHQ`, resolving Q9. Both new rows have blank `CREATED_BY`, so the `user` mapping still needs correction in all three INT01 CEH maps. CEH handlers on INT02/03/04/05/06/07/08 are intentionally unwired by user decision (2026-11-25); wire only if requested.
 
 Re-verified 25 Nov 2026 after the CEH owner registered the recipient for App Name `QSPARK`: the same reused-vehicle orchestration fault returned `{"code":406,"step":"book","message":"<![CDATA[CASDK-0041…]]>"}` and delivered an email to `pawan.simha@conneqtiongroup.com` with the same code and message. The log query `select error_id, app_name, error_code, error_message, created_at from common_error_log` failed with `ORA-00904: CREATED_AT invalid identifier`; use `select * from common_error_log order by error_id desc fetch first 5 rows only;` instead.
 
@@ -433,7 +433,7 @@ https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.
 
 Build fixes recorded during this session: (1) `X-QSPARK-Actor-Id` was declared on `super_admin_update` only, so OIC dropped it on the other three operations and wrappers returned 401; added it to all four; (2) editing the trigger reset `Map to sp_super_admin_create` to `Map (Unconfigured)`, leaving only `P_ACTOR_ID`, which produced 400 `full_name, phone, username and password_hash are required`; rebuilt all four input parameters; (3) `P_PAYLOAD` in the create map needed `local-name()` matches with capitalised alternatives for the generated request elements; (4) the status map had no `account_status`, so `NULL` passed the `NOT IN` check and the update raised `ORA-01407`; mapped `account_status`; (5) all four response maps map `OutputParameters/P_JSON → data`.
 
-Not verified: Flask `WRITE_BACKEND=OIC` switch. INT05 and INT08 global CEH handlers are not wired.
+Not verified: Flask `WRITE_BACKEND=OIC` switch. CEH on INT02–INT08 is intentionally out of scope (user decision 2026-11-25).
 
 ## OIC INT05 admin config endpoint (25 Nov 2026, manual OIC Test + Postman)
 
@@ -482,4 +482,4 @@ https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.
 
 Build rule confirmed: tick *Add and review parameters* only when the URI contains `{param}`; no-body operations omit *Configure a request payload*. The repeatable pattern is documented in `VERSION 3.0/OIC details/11-verified-build-pattern.md`.
 
-Not verified: Flask `WRITE_BACKEND=OIC` switch; INT04 global CEH handler. OIC build phase is complete: 8 integrations, 33 operations, all activated and verified.
+Not verified: Flask `WRITE_BACKEND=OIC` switch. CEH on INT02–INT08 is intentionally out of scope (user decision 2026-11-25). OIC build phase is complete: 8 integrations, 33 operations, all activated and verified.
