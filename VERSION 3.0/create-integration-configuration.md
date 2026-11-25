@@ -114,10 +114,10 @@ INT02 invoke: `QSPARK ORDS` → `GET api/slots/availability` with optional query
 
 ## Step 7 — scopes and fault handling (INT01 only)
 
-- Create scopes `get` and `book`; leave them empty/ready. Do not wire children yet.
-- Add a global fault handler returning `{code:500, step:"parent", error:"..."}`.
-- Do not wait for the external error handler; wire it later when available.
-- No `notify` scope and no email logic.
+- Create scopes `get` and `book`; each gets its own fault handler.
+- Each fault handler calls the shared CEH at `POST .../project/INTEGRATION_CEH/COMMON_ERROR_HANDLER/1.0/ceh/QSPARK` with `{"errorCode":"...","errorMessage":"...","user":"...","instance_id":"..."}`, then returns `{code,step,message}` (the trigger response schema has no `Error` field; `step` is the literal `get` or `book`). Built and verified 24 Nov 2026.
+- Same CEH call is still to be added to the global fault handler of INT02–INT08. For new builds, map `{app-name}` as the literal `QSPARK` — mapping it from the fault errorCode logs under `406` instead.
+- No `notify` scope and no email logic inside QSPARK — CEH handles the email downstream.
 
 ## Integration inventory
 
@@ -178,7 +178,9 @@ Total: **8 integrations, 33 operations, 2 multi-verb**.
 | Operation | Resource | Verb | Wrapper | Extra header |
 |---|---|---|---|---|
 | `login` | `/auth/login` | POST | `sp_login` | `X-QSPARK-Internal-Token` |
-| `profile_update` | `/auth/me` | PATCH | `sp_profile_update` | — |
+| `profile_update` | `/auth/me` | PATCH | `sp_profile_update` | `X-QSPARK-Actor-Id`, `X-QSPARK-Internal-Token` |
+
+Verified 2026-11-23: built, activated and tested in the OIC Test console. `login` must have `P_JSON` enabled on the `sp_login` Invoke output, then map `P_JSON → Data` — an empty `Map login` returns blank HTTP 200. `profile_update` needs the same `P_JSON → Data` response mapping; remove any stale `nstrgmpr:` wrapper block before Validate. The `/auth/me` resource path must have **no trailing space** — `/auth/me ` makes OIC return 404 `Resource[/auth/me] not found`. Gender values: `MALE|FEMALE|OTHER|PREFER_NOT_TO_SAY`.
 
 **INT07 — `QSPARK_ADMIN_USERS_V1`**
 | Operation | Resource | Verb | Wrapper |
@@ -188,13 +190,17 @@ Total: **8 integrations, 33 operations, 2 multi-verb**.
 | `admin_user_delete` | `/admin/users/{id}` | DELETE | `sp_admin_user_delete` |
 | `admin_user_wallet_adjust` | `/admin/users/{id}/wallet-adjustments` | POST | `sp_admin_user_wallet_adjust` |
 
+Verified 2026-11-23: built, activated and tested end to end in Postman with OIC Basic auth + `X-QSPARK-Actor-Id: 1`. Build gotcha for the response mapper: the trigger operation must have **"Configure this endpoint to receive the response"** enabled with sample `{"data":"sample"}`, otherwise the target has no `data` field and validation fails with "Mapping is not associated with a valid target schema." Map `OutputParameters/P_JSON` → `data` in Designer; if XSLT was hand-edited, remove any stale extra `data` element before Validate. Response body format is `{"data":"<JSON string>"}`.
+
 **INT08 — `QSPARK_SUPER_ADMIN_ADMINS_V1`**
 | Operation | Resource | Verb | Wrapper |
 |---|---|---|---|
 | `super_admin_create` | `/super-admin/admins` | POST | `sp_super_admin_create` |
-| `super_admin_update` | `/super-admin/admins/{id}` | PUT | `sp_super_admin_update` |
-| `super_admin_delete` | `/super-admin/admins/{id}` | DELETE | `sp_super_admin_delete` |
-| `super_admin_status` | `/super-admin/admins/{id}/status` | PATCH | `sp_super_admin_status` |
+| `super_admin_update` | `/super-admin/admins/{user_id}` | PUT | `sp_super_admin_update` |
+| `super_admin_delete` | `/super-admin/admins/{user_id}` | DELETE | `sp_super_admin_delete` |
+| `super_admin_status` | `/super-admin/admins/{user_id}/status` | PATCH | `sp_super_admin_status` |
+
+Verified 2026-11-25: built, activated and tested end to end in Postman with OIC Basic auth + `X-QSPARK-Actor-Id: 1`. Add `X-QSPARK-Actor-Id` as a Custom Request Header on all four operations; OIC drops it from operations that do not declare it, and the wrapper then returns 401. Request maps need `P_DUMMY=0`, `P_ACTOR_ID` from the header, `P_PATH` as JSON with lowercase `user_id`, `P_PAYLOAD` from the body (empty for DELETE), and `P_TOKEN` blank. `P_PAYLOAD` must use `local-name()` matches with capitalised alternatives for the generated request elements. Response maps must map `OutputParameters/P_JSON → data`. Editing the trigger after the maps were built reset `Map to sp_super_admin_create`, so re-check all input maps after any trigger change.
 
 ## Per-operation checklist (repeat for each row)
 

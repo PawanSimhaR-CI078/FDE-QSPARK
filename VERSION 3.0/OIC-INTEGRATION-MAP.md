@@ -1,7 +1,7 @@
 # QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: project + all 3 connections created; 0 active integrations (first `QSPARK_AUTH_V1` attempt failed with `ICS-18122` and was discarded)
-Updated: 2026-11-20
+Status: project + all 3 connections created; INT06 `QSPARK_AUTH_V1`, INT07 `QSPARK_ADMIN_USERS_V1`, INT02 `QSPARK_SLOTS_READ_V1` and INT03 `QSPARK_BOOKING_WRITES_V1` activated and verified end to end; 4 integrations remaining (first `QSPARK_AUTH_V1` attempt failed with `ICS-18122` and was discarded)
+Updated: 2026-11-23
 Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
 ## Confirmed decisions
@@ -40,7 +40,7 @@ Each child has its own fault handler. An error in either child (`get` or `book`)
 | DB connection | `Qspark Database` | Oracle ATP — **Trigger and Invoke** (wallet + password) | **Created inside project, connection tested** |
 | REST trigger connection | `QSPARK WRITE TRIGGER` | REST Trigger | **Created inside project** |
 | REST invoke connection | `QSPARK ORDS` | REST Invoke | **Created inside project, test passed** |
-| Integrations | — | — | **0 active** |
+| Integrations | — | — | **4 activated + verified (INT06, INT07, INT02, INT03); 4 pending** |
 
 The DB connection's "Trigger" role is unused; drag it into the Invoke lane only. Standalone `QSPARK GET TRIGGER` stays untouched.
 
@@ -53,6 +53,19 @@ The DB connection's "Trigger" role is unused; drag it into the Invoke lane only.
 | `QSPARK ORDS` | Invoke | REST | Slot-availability child calls ORDS GET |
 
 No fourth connection is in scope. No email/SMTP or notification connection exists. `QSPARK ORDS` Base URI: `https://ga97be9115f23e9-moviestreamworkshop.adb.ap-mumbai-1.oraclecloudapps.com/ords/nov_2026_batch/qsparking/api/v3/` (REST Invoke, Basic Authentication, username `NOV_2026_BATCH`; `moviestreamworkshop_high` is the wallet service name). The resource path is configured per operation, not on the connection.
+
+## Common Error Handler (CEH) — external dependency (23 Nov 2026)
+
+A shared CEH integration now exists outside `QSPARK Management System`, in project `INTEGRATION_CEH`: `COMMON_ERROR_HANDLER` (published V1.0.1; V1.0.0 had no `instance_id`). QSPARK fault handlers must call it — this supersedes the earlier "wire the external error handler later" note.
+
+- Endpoint: `POST https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/INTEGRATION_CEH/COMMON_ERROR_HANDLER/1.0/ceh/{app-name}`
+- `{app-name}` is short and case-sensitive. QSPARK value: `QSPARK` — confirmed 24 Nov 2026 by direct probe (row 87) and INT01 fault (row 88). Map it as a literal; mapping it from the fault errorCode logs under `406` instead.
+- Request V1.0.1: `{"errorCode":"ERR-1001","errorMessage":"...","user":"...","instance_id":"XYZ12345"}`. `instance_id` is mandatory from V1.0.1.
+- Response: `{"status":"SUCCESS","message":"Error logged"}`.
+- Logs: `select * from common_error_log;` (each row has an `Error_ID`).
+- QSPARK still replies `{code,step,error}` to its own caller. The CEH call lives in fault handlers only and never changes a success response. No email/notify step is added inside QSPARK — CEH owns the downstream email.
+
+Wiring status: INT01 `get`, `book` and global handlers have a Map + Invoke with literal App Name `QSPARK`, validated on a real fault. Global handlers on INT02–INT08, including INT08, are still unwired. `user` and `instance_id` both map from `$tracking_var_3`; the real `instance_id` source is still open (Q9). INT01 uses the existing `QSPARK ORDS`/`Qspark Database` invokes; no extra CEH connection was added.
 
 ## Integrations — final count: 8
 
@@ -69,13 +82,113 @@ No fourth connection is in scope. No email/SMTP or notification connection exist
 
 Operation → wrapper detail: `VERSION 3.0/OIC details/06-integration-map-revised.md`.
 
+### INT07 — activated and verified (2026-11-23)
+
+Integration `QSPARK_ADMIN_USERS_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. Activated endpoint base:
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_ADMIN_USERS_V1/1.0
+```
+Operations: `POST /admin/users`, `PUT /admin/users/{user_id}`, `DELETE /admin/users/{user_id}`, `POST /admin/users/{user_id}/wallet-adjustments`. OIC trigger uses Basic auth (`basicAuthentication`); every operation also requires header `X-QSPARK-Actor-Id` with a real active `QSPARK_USERS.user_id` (actor `1`, `pawan.simha`/`SUPER_ADMIN`, used in tests). Responses are always `{"data":"<JSON string>"}`.
+
+Verified through Postman against Oracle `NOV_2026_BATCH`:
+- create → `{"data":"{\"user_id\":54,\"username\":\"testuser1\",\"message\":\"Customer created\"}"}`; row 54 created with `CUSTOMER`/`PENDING`/wallet 1000.
+- update → user 54 status/name changed; `UPDATE_USER` audit rows present.
+- wallet adjust → `ADMIN_ADJUSTMENT`/`CREDIT` 2000, balance 1000 → 3000; unique ledger reference `TXN-20261123-043911404888-60EB2CDA`.
+- delete → `{"data":"{\"message\":\"User deleted\"}"}`; soft delete, row retained with `account_status='DELETED'`, `updated_by=1`; `DELETE_USER` audit row `CUSTOMER → DELETED`.
+
+Build lessons: each REST response must have a configured response payload (`{"data":"sample"}`) or the mapper target has no `data` field; a hand-pasted XSLT can leave a stale extra target element that fails validation with "Mapping is not associated with a valid target schema." Generate the mapping in Designer, then delete any stale manual node before Validate.
+
+### INT06 — activated and verified (2026-11-23)
+
+Integration `QSPARK_AUTH_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. Activated endpoint base:
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_AUTH_V1/1.0
+```
+Operations: `POST /auth/login` (`login` → `sp_login`) and `PATCH /auth/me` (`profile_update` → `sp_profile_update`). Both require headers `X-QSPARK-Actor-Id` (real active `user_id`) and `X-QSPARK-Internal-Token`; `login` needs the token but no actor, `profile_update` needs both. OIC trigger auth: `basicAuthentication`. Responses are `{"data":"<JSON string>"}`; `password_hash` is never returned.
+
+Verified in the OIC Test console with actor `1`:
+- login → `{"data":"{\"user_id\":1,\"admin_id\":\"QSSA01\",...,\"role\":\"SUPER_ADMIN\",\"wallet_balance\":20205,\"account_status\":\"ACTIVE\"}"}` — full user, no `password_hash`.
+- profile update → full user object with unchanged values (no-op body). A missing/bad token produced the wrapper's business error `{"data":"{\"code\":403,\"error\":\"Forbidden\"}"}`.
+
+Build lessons: (1) `Map login` was empty (`<nstrgmpr:executeResponse/>`) — the Invoke's `P_JSON` OUT parameter was not exposed, so the trigger response had no source to map; fix is to enable `P_JSON` on the Invoke output, then map `P_JSON → Data` in Designer. (2) `PATCH /auth/me` returned 404 `Resource[/auth/me] not found` because the trigger operation's resource path was saved with a trailing space (`/auth/me `) — confirmed from the activated OpenAPI (`"/auth/me " : { "patch" : ... }`). Remove the trailing space, re-activate and re-test. (3) The earlier `Map profile_update` "Mapping is not associated with a valid target schema" was the same stale `nstrgmpr:` block seen in INT07; keep the generated `ns23:response-wrapper/ns23:data` mapping from `P_JSON`.
+
+### INT01 — activated and verified (2026-11-24)
+
+Integration `QSPARK_BOOKING_FLOW_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. Activated endpoint (prefix is the integration name, unlike INT02's `SLOTS_AVAILABLE`):
+
+```
+POST https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_BOOKING_FLOW_V1/1.0/bookings/orchestrate
+```
+
+Flow: trigger `book_slot` → scope `get` (Map + Invoke `QSPARK_SLOTS_READ_V1`, Default Handler with `COMMON_ERROR_HANDLER` invoke + `book_slot` error-reply map) → scope `book` (Map + Invoke `booking_hold`, Map + Invoke `booking_confirm`, reply Map `book_slot`, Default Handler with `COMMON_ERROR_HANDLER` invoke + `book_slot` error-reply map) → global fault handler (Map + Invoke `COMMON_ERROR_HANDLER` → Re-throw fault). All three CEH maps use literal App Name `QSPARK`; fault params are `getFaultObject`, `bookFaultObject`, `GlobalFaultObject`. `user`/`instance_id` map from `$tracking_var_3`. OIC trigger auth: `basicAuthentication`; header `X-QSPARK-Actor-Id: 1`. Request body: `slot_id`, `user_id`, `actor_id`, `vehicle_number`, `vehicle_format`, `booked_from`, `booked_until`.
+
+Verified in Postman on 2026-11-24: HTTP 200 with `{"message":"{\"booking_reference\":\"QSP-20261124-053810433007-61001DA3\",\"booking_status\":\"CONFIRMED\",\"amount_debited\":10,\"new_wallet_balance\":20195,\"qr_generated\":true,\"message\":\"Booking confirmed. QR generated.\"}"}`. The confirm `ref` is extracted from the hold response's `{"data":"..."}` string with `substring-before(substring-after(...,'&quot;booking_reference&quot;:&quot;'),'&quot;,')` — the mapper rejects `tokenize()[4]`. The reply Map sits **inside** the `book` scope so it can see the confirm response; an outer map only sees the trigger request.
+
+Re-verified after adding all fault handlers and reactivating on 2026-11-24: HTTP 200 `{"message":"{\"booking_reference\":\"QSP-20261124-064530329834-61010E6F\",\"booking_status\":\"CONFIRMED\",\"amount_debited\":10,\"new_wallet_balance\":20195,\"qr_generated\":true,\"message\":\"Booking confirmed. QR generated.\"}"}` using a fresh vehicle `MH 12 Y 8888`, slot 16.
+
+Debug finding: reusing a vehicle with an active booking makes hold return `{"data":"{\"code\":409,\"error\":\"Vehicle already has an active booking\"}"}`. The confirm map then extracts an empty `ref`, the confirm Invoke faults before calling the child, the `book` fault handler runs and the reply body is **blank with HTTP 200**. This is business-error-driven, not a broken map — both the hold request map and confirm map XSLT were inspected and are correct. Always use a fresh vehicle number per orchestration test.
+
+Verified 24 Nov 2026: CEH invoke logs on a real fault — `common_error_log` row 88 `QSPARK | 406 | CASDK-0041...` after forcing literal app-name in all three CEH maps. The `book` fault handler also has map `book_slot` returning `{code, step, message}`; reused-vehicle fault now returns `{"code":406,"step":"book","message":"<![CDATA[CASDK-0041...]]>"}` instead of blank 200. Target has no `Error` field, so `message` carries the fault reason. The `get` scope has the same `book_slot` error-reply map (step `get`), activated 24 Nov 2026; no live get-fault trigger was available to test it.
+
+### INT02 — activated and verified (2026-11-23)
+
+Integration `QSPARK_SLOTS_READ_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. The activated resource prefix is **`SLOTS_AVAILABLE`**, not the integration name. Endpoint:
+```
+GET https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/SLOTS_AVAILABLE/1.0/slots/availability?floor_id=1&vehicle_type_id=2
+```
+OIC trigger auth: `basicAuthentication`; header `X-QSPARK-Actor-Id: 1`. Query params `floor_id`, `vehicle_type_id`. Flow: Trigger `slots_available` → Map `get_available_slots` → Invoke `QSPARK ORDS` `GET api/slots/availability` → Map `slots_available` → Reply. Unlike INT06/INT07, this child returns the **flat wrapper** `{"items":[...],"floor_id":..,"vehicle_type_id":..,"total":..}` directly — not `{"data":"..."}`.
+
+Verified in the OIC Test console and Postman: `floor_id=1&vehicle_type_id=2` → `total:24`, 24 items (all `vehicle_type_id:2`, fields `slot_id`, `slot_number`, `floor_id`, `vehicle_type_id`, `control_status`, `status`, `floor_code`, `floor_status`, `vehicle_type`, `hourly_rate`, `overstay_rate`, `color`).
+
+Build lessons: (1) a hand-pasted request mapper referenced undeclared `ns23` and failed with `subLanguageExecutionFault` — recreating the Map in Designer regenerated valid `ns24` and fixed it. (2) The original reply Map sourced `slots_available Request` (trigger query params) and echoed `{"floor_id":1,"vehicle_type_id":2}`; it must source `get_available_slots Response (REST)`. (3) Both the Invoke response sample and the Trigger response sample must contain one full item object — `"items":[]` produces no child fields in the mapper, so `items` maps to an empty array. (4) The response mapping is field-by-field from `Response Wrapper/items` into `Response Wrapper/Items`, plus `floor_id`, `vehicle_type_id`, `total`.
+
+Backend fix deployed with INT02: the ORDS `api/slots/availability` handler now returns the documented wrapper, honours `vehicle_type_id`, and adds `floor_status` and `color`. Source in `oracle/08b_ords_reads.sql` updated to match.
+
+### INT03 — activated and verified (2026-11-23)
+
+Integration `QSPARK_BOOKING_WRITES_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is built, activated and verified. Activated endpoint base:
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_BOOKING_WRITES_V1/1.0
+```
+OIC trigger auth: `basicAuthentication`; every operation requires `X-QSPARK-Actor-Id: <active user_id>` (tests used `1`). Operations: `POST /bookings/hold` → `sp_booking_hold`; `POST /bookings/{ref}/confirm` → `sp_booking_confirm`; `POST /bookings/{ref}/cancel` → `sp_booking_cancel`; `POST /qr/scan` → `sp_booking_qr_scan`; `POST /admin/qr/scan` → `sp_admin_qr_scan`. Each branch is `Pick → Map → Invoke Qspark Database → Map`; request mappers build the procedure arguments as `p_dummy=0`, `p_actor_id` from the header, `p_path` from path params, `p_payload` from the JSON body, `p_token` blank, OUT `P_JSON → data`.
+
+**Request shape matters:** `/bookings/hold`, `/qr/scan` and `/admin/qr/scan` take a JSON body and require `Content-Type: application/json`. `/bookings/{ref}/confirm` and `/bookings/{ref}/cancel` have **no request payload** — send **no body and no `Content-Type`**; sending either yields 415/400. All responses are HTTP 200 with `{"data":"<JSON string>"}`.
+
+Verified in Postman against Oracle `NOV_2026_BATCH` on 2026-11-23:
+- hold → `HELD` with a real `booking_reference`; duplicate slot window/vehicle correctly returned business 409s inside `data`.
+- confirm → `CONFIRMED`, `amount_debited:10`, `new_wallet_balance:20195`, `qr_generated:true`.
+- `qr/scan` twice → `ENTRY` then `EXIT`, with `overstay_hours:0`.
+- `admin/qr/scan` on an already-exited booking → business 409 `Vehicle already exited`; a fresh confirmed booking is required for a successful MANUAL ENTRY.
+- cancel → `CANCELLED`, `refund_amount:0`, `penalty_amount:0`, `new_wallet_balance:20205`.
+
+Build lessons: (1) the template-parameter element is lowercase `ref` — XPath using `local-name()='Ref'` sends `{"ref":""}` and the wrapper returns 404 `Booking not found`; use `local-name()='ref' or local-name()='Ref'`. (2) A response Map can be `Map (Unconfigured)` even after Save/Activate; it must map `OutputParameters/P_JSON → Response Wrapper/Data` or OIC returns HTTP 200 with an empty body. (3) The ATP invoke warning about "4 minutes / fire-and-forget" does not apply — these procedures are synchronous. (4) A nillable response wrapper may need `xsi:nil="false"` rather than an empty `xsi:nil=""`.
+
+### INT08 — activated and verified (2026-11-25)
+
+Integration `QSPARK_SUPER_ADMIN_ADMINS_V1` (project `QSPARK_MANAGEMENT_SYSTEM`, version `1.0`) is activated. Activated endpoint base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_SUPER_ADMIN_ADMINS_V1/1.0
+```
+
+Operations: `POST /super-admin/admins` → `sp_super_admin_create`; `PUT /super-admin/admins/{user_id}` → `sp_super_admin_update`; `PATCH /super-admin/admins/{user_id}/status` → `sp_super_admin_status`; `DELETE /super-admin/admins/{user_id}` → `sp_super_admin_delete`. OIC trigger auth: `basicAuthentication`. Every operation requires header `X-QSPARK-Actor-Id: <active user_id>`; tests used `1`. All responses are HTTP 200 `{"data":"<JSON string>"}`. Request mappers use `p_dummy=0`, actor from the header, `p_path` as JSON with lowercase `user_id`, `p_payload` from the request body, `p_token` blank; response mappers map `OutputParameters/P_JSON → data`.
+
+Verified in Postman with OIC Basic auth and `X-QSPARK-Actor-Id: 1`:
+- create → `{"data":"{\"user_id\":56,\"admin_id\":\"ADM261125035837826\",\"message\":\"Admin created\"}"}`.
+- update on `56` → `{"data":"{\"message\":\"Admin updated\"}"}`.
+- status with `{"account_status":"SUSPENDED"}` was reported working after fixing the map; the exact success response was not pasted into the chat.
+- delete on an `ADMIN` row → `{"data":"{\"message\":\"Admin deleted\"}"}`; soft delete, row retained with `account_status='DELETED'`.
+- `SUPER_ADMIN` rows are rejected by update/status/delete with business 403 messages. `DELETE /super-admin/admins/4` on an `ADMIN` row succeeded; `user_id=7` was a `SUPER_ADMIN` and returned `{"data":"{\"code\":403,\"error\":\"Only ADMIN accounts can be deleted\"}"}`. `account_status` accepts `ACTIVE|PENDING|SUSPENDED|DELETED`; `BLOCKED` is not valid.
+
+Build lessons: (1) `X-QSPARK-Actor-Id` must be declared as a Custom Request Header on **each** operation; an unlisted header is dropped by OIC and the wrapper returns 401 `Authentication required`. (2) Editing the trigger reset `Map to sp_super_admin_create` to `Map (Unconfigured)` and left only `P_ACTOR_ID`, which caused 400 `full_name, phone, username and password_hash are required`; reconfigure the input map with `P_DUMMY`, `P_ACTOR_ID`, `P_PATH`, `P_PAYLOAD`, then Validate/Save/Activate. (3) Request-body fields must be matched with `local-name()` including capitalised alternatives (`Full Name`, `Account Status`) or the target fields arrive empty. (4) A NULL `account_status` passes the wrapper's `NOT IN` check because SQL three-valued logic returns NULL, then fails with `ORA-01407` on update; the map must supply `account_status`. (5) The four response maps must map `OutputParameters/P_JSON → data` or the body is blank.
+
 ## Multiverb capacity
 
 Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 / 6 / 10` = 31 operations; `QSPARK_SUPER_ADMIN_INFRA_V1` has 1 spare slot. The parent has 1 trigger and the slots child has 1, so the 11-cap is not a constraint for them. Business identifiers required: `actor_id`, `booking_ref`, `operation`.
 
 ## Write wrappers — generated and compiled VALID
 
-`oracle/10_oic_write_wrappers.sql` is generated by `tools/gen_oic_wrappers.py` from `oracle/08c_ords_writes.sql` (30 write handlers) plus the login handler in `oracle/08d_ords_auth.sql`. Package `QSPARK_OIC_WRITE` has 31 procedures; PACKAGE and PACKAGE BODY both compiled `VALID` in `NOV_2026_BATCH` on 2026-11-20. Signature: `p_dummy IN`, `p_actor_id IN`, `p_path IN CLOB`, `p_payload IN CLOB`, `p_token IN VARCHAR2`, `p_json OUT CLOB`. Regenerate from the generator; never hand-edit the SQL. Run scripts in SQL Developer only — never silently.
+`oracle/10_oic_write_wrappers.sql` is generated by `tools/gen_oic_wrappers.py` from `oracle/08c_ords_writes.sql` (30 write handlers) plus the login handler in `oracle/08d_ords_auth.sql`. Package `QSPARK_OIC_WRITE` has 31 procedures; PACKAGE and PACKAGE BODY both compiled `VALID` in `NOV_2026_BATCH` on 2026-11-22. Signature: `p_dummy IN`, `p_actor_id IN`, `p_path IN CLOB`, `p_payload IN CLOB`, `p_token IN VARCHAR2`, `p_json OUT CLOB`. `sp_login` requires the internal token and no longer returns `password_hash`; `sp_profile_update` requires the internal token plus an active actor id and treats empty strings as "field not supplied". Regenerate from the generator; never hand-edit the SQL. Run scripts in SQL Developer only — never silently. Caution: the current generated file carries OIC-only fixes (token gate, `password_hash` removal, empty-string handling) that are **not** in `08c_ords_writes.sql` / `08d_ords_auth.sql`; reapply them after regenerating.
 
 ## Totals
 
@@ -83,7 +196,7 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 |---|---:|
 | OIC projects | 1 (created) |
 | OIC connections in project | 3 of 3 created |
-| OIC integrations | 0 of 8 active |
+| OIC integrations | 6 of 8 activated + verified (INT01, INT02, INT03, INT06, INT07, INT08) |
 | Multiverb write operations | 31 |
 | Microservice child GET operations in OIC | 1 |
 | Orchestration triggers | 1 |
@@ -104,11 +217,39 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 | 2026-11-20 | CEO microservice directive: one booking orchestration with child integrations and per-scope error handling. Plan re-cut to 3 connections / 8 integrations / 33 operations. |
 | 2026-11-20 | Booking flow trimmed to two scopes (`get`, `book`); no notify/email scope; child errors return to parent, downstream audit out of scope. |
 | 2026-11-20 | All 3 connections created: `QSPARK WRITE TRIGGER` (REST Trigger), `QSPARK ORDS` (REST Invoke, Basic auth, username `NOV_2026_BATCH`, base `.../api/v3/`, test passed). |
+| 2026-11-22 | `10_oic_write_wrappers.sql` re-run in SQL Developer; package + body `VALID` (32 procedures). Login no longer returns `password_hash`; profile update now checks internal token and active actor. |
+| 2026-11-22 | `QSPARK_AUTH_V1` trigger built with both operations; response contract is `{"data":"<json string>"}` for both. Request mappers use `local-name()` XPaths. `$1 P_DUMMY/P_ACTOR_ID/P_PATH/P_PAYLOAD/P_TOKEN`, OUT `OutputParameters/P_JSON`. |
+| 2026-11-22 | BLOCKER: `Map profile_update` fails Validate with "Mapping is not associated with a valid target schema." after the response sample was committed. Suspect old schema reference (`.../auth_REQUEST/profile_update/types`) vs regenerated (`.../auth/profile_update/types`). Integration not activated. |
+| 2026-11-23 | INT07 `QSPARK_ADMIN_USERS_V1` built with 4 multiverb operations; request mappers use `local-name()` XPaths; response mappers output `data`. Activated. |
+| 2026-11-23 | INT07 verified in Postman: OIC Basic auth + `X-QSPARK-Actor-Id: 1`; create/update/wallet/delete all wrote to Oracle; wallet ledger and audit rows confirmed. |
+| 2026-11-23 | INT06 `QSPARK_AUTH_V1` built with `login` (POST `/auth/login`) and `profile_update` (PATCH `/auth/me`); empty `Map login` filled from `P_JSON`; stale `nstrgmpr:` block removed from `Map profile_update`; trailing space removed from the `/auth/me` resource path. Activated. |
+| 2026-11-23 | INT06 verified in OIC Test console: login returns full user with no `password_hash`; profile update returns full user object; bad token returns business 403 inside `data`. |
+| 2026-11-23 | ORDS `api/slots/availability` handler redeployed: documented wrapper, `vehicle_type_id` filter, `floor_status` and `color`; repo SQL synced. |
+| 2026-11-23 | INT02 `QSPARK_SLOTS_READ_V1` built, activated and verified in OIC Test console and Postman (24 items for floor 1 / vehicle type 2). |
+| 2026-11-23 | INT03 `QSPARK_BOOKING_WRITES_V1` built with 5 multiverb operations, activated and verified in Postman: hold, confirm, QR ENTRY/EXIT, admin QR rejection, cancel. Fixed lowercase `ref` in `p_path` for confirm/cancel and configured the confirm/cancel response maps (`P_JSON → data`). |
+| 2026-11-25 | INT08 `QSPARK_SUPER_ADMIN_ADMINS_V1` activated and verified in Postman: create, update, status, delete. Added `X-QSPARK-Actor-Id` to all four trigger operations; rebuilt the create input map after the trigger edit cleared it; fixed the status `P_PAYLOAD` that caused ORA-01407. |
 
-## Open items
+## Remaining work (2026-11-25 — 6 of 8 integrations verified)
 
-- Decide atomic booking step: combined PL/SQL procedure (recommended) or saga compensation for hold+confirm.
-- Build the 6 pass-through integrations, then `QSPARK_SLOTS_READ_V1`, then `QSPARK_BOOKING_FLOW_V1`.
-- Confirm the 8 project endpoint URLs after activation.
-- Confirm Flask↔OIC auth (internal token + actor id).
-- Decide whether to retire standalone `QSPARK GET TRIGGER`.
+**A. OIC integrations (2 left).** Build order for the MSA first, then the remaining pass-throughs:
+
+| # | Integration | Ops | Work | Depends on |
+|---:|---|---:|---|---|
+| 1 | INT01 `QSPARK_BOOKING_FLOW_V1` | 1 trigger | Done: Active, all fault handlers wired, CEH row verified, book/get error-reply maps activated | INT02, INT03 |
+| 2 | INT08 `QSPARK_SUPER_ADMIN_ADMINS_V1` | 4 | Done: Active, create/update/status/delete verified in Postman | — |
+| 3 | INT05 `QSPARK_ADMIN_CONFIG_V1` | 6 | admin config writes | — |
+| 4 | INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` | 10 | infra writes (1 spare multiverb slot) | — |
+
+Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` separate** (30-minute hold); confirm re-validates and posts money atomically. No combined procedure, no saga.
+
+**B. Flask cutover (not started).**
+- Add `WRITE_BACKEND=ORDS|OIC` (default `ORDS`); route the same write functions to either backend, keep ORDS write handlers live.
+- Unwrap every OIC reply with `json.loads(resp["data"])`; business codes stay inside the string.
+- Send `X-QSPARK-Internal-Token` on all OIC writes; `X-QSPARK-Actor-Id` where required.
+- Add OIC parity tests (extend `tests/test_financial.py` reconciliation for any new money flow).
+
+**C. Security.** Rotate the internal token exposed in chat — update `.env` (`QSPARK_INTERNAL_TOKEN`), `qspark_system_settings`, and all Postman / OIC test headers. Do this before any cutover test.
+
+**D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. Still needed: global handlers on INT02, INT03, INT06, INT07, INT08. `user`/`instance_id` both currently map from `$tracking_var_3`; confirm the real `instance_id` source (open question Q9).
+
+**E. Docs / cleanup.** Endpoint URLs recorded for INT01, INT02, INT03, INT06, INT07, INT08 (6 of 8); INT05/INT04 pending. Decide whether to retire standalone `QSPARK GET TRIGGER`.

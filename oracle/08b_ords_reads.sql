@@ -283,18 +283,38 @@ END;
 -- ---------------------------------------------------------------------------
 BEGIN
   qspark_h('api/slots/availability', 'GET', q'!
-DECLARE v CLOB; v_floor NUMBER := qspark_num(:floor_id);
+DECLARE
+  v_items CLOB; v_out CLOB;
+  v_floor NUMBER := qspark_num(:floor_id);
+  v_veh   NUMBER := qspark_num(:vehicle_type_id);
+  v_total NUMBER;
 BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'slot_id' VALUE slot_id, 'slot_number' VALUE slot_number,
            'floor_id' VALUE floor_id, 'vehicle_type_id' VALUE vehicle_type_id,
            'control_status' VALUE control_status, 'status' VALUE status,
-           'floor_code' VALUE floor_code, 'vehicle_type' VALUE type_name,
-           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate) RETURNING CLOB)
-    INTO v FROM (SELECT * FROM qspark_v_slots_live
-                  WHERE v_floor IS NULL OR floor_id = v_floor
-                  ORDER BY floor_id, slot_number);
-  qspark_json(NVL(v, '[]'));
+           'floor_code' VALUE floor_code, 'floor_status' VALUE floor_status,
+           'vehicle_type' VALUE type_name,
+           'hourly_rate' VALUE hourly_rate, 'overstay_rate' VALUE overstay_rate,
+           'color' VALUE CASE status
+             WHEN 'AVAILABLE' THEN 'green'
+             WHEN 'RESERVED'  THEN 'amber'
+             WHEN 'OCCUPIED'  THEN 'red'
+             ELSE 'grey' END
+         ) ORDER BY slot_number RETURNING CLOB), COUNT(*)
+    INTO v_items, v_total
+    FROM qspark_v_slots_live
+   WHERE (v_floor IS NULL OR floor_id = v_floor)
+     AND (v_veh   IS NULL OR vehicle_type_id = v_veh);
+
+  SELECT JSON_OBJECT(
+           'items' VALUE NVL(v_items, '[]') FORMAT JSON,
+           'floor_id' VALUE v_floor,
+           'vehicle_type_id' VALUE v_veh,
+           'total' VALUE v_total
+           RETURNING CLOB)
+    INTO v_out FROM dual;
+  qspark_json(v_out);
 END;!');
 
   qspark_h('slots', 'GET', q'!

@@ -32,7 +32,8 @@
 
 6. **Add fault handling**
    - Add global fault handling per integration.
-   - Return `{"code":500,"error":"..."}` on unexpected errors; never leak stack traces or passwords.
+   - Call the shared CEH (`COMMON_ERROR_HANDLER` V1.0.1) from every fault handler: `POST .../project/INTEGRATION_CEH/COMMON_ERROR_HANDLER/1.0/ceh/QSPARK` with `{"errorCode":"...","errorMessage":"...","user":"...","instance_id":"..."}`. `instance_id` is mandatory from V1.0.1.
+   - Return `{"code":500,"error":"..."}` on unexpected errors; never leak stack traces or passwords. No email/notify step inside QSPARK — CEH handles that downstream.
 
 7. **Activate**
    - Save, validate, activate.

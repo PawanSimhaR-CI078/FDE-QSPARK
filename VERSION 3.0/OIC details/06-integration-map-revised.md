@@ -37,7 +37,7 @@ GETs are excluded, except the one microservice child in section B.
 | Operation | Verb / resource | Wrapper procedure |
 |---|---|---|
 | `login` | POST `/auth/login` | `sp_login` |
-| `profile_update` | PATCH `/auth/me` | `sp_profile_update` |
+| `profile_update` | PATCH `/auth/me` | `sp_profile_update` (headers: `X-QSPARK-Actor-Id`, `X-QSPARK-Internal-Token`) |
 
 #### 2. `QSPARK_BOOKING_WRITES_V1` — 5 operations
 
@@ -113,7 +113,8 @@ This is the only GET integration in OIC. It is a child of the booking microservi
 
 Scopes and error handling:
 - Two scopes only: `get` and `book`. Each has its own fault handler.
-- An error in either child bubbles to the parent global scope, which stops the flow and returns `{code, step, error}`. Downstream audit handling is not ours.
+- An error in either child bubbles to the parent global scope, which stops the flow and returns `{code, step, error}`.
+- Each scope fault handler calls the shared CEH (`COMMON_ERROR_HANDLER` V1.0.1, `POST .../ceh/QSPARK`) with `errorCode`, `errorMessage`, `user`, `instance_id`; CEH owns the downstream email/log, so no `notify` or email step is added here.
 - No notify scope, no email logic; the frontend shows its own confirmation message.
 - Open decision: hold+confirm in one atomic PL/SQL procedure, or saga compensation.
 

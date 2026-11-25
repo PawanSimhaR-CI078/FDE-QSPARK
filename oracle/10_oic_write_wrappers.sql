@@ -1920,11 +1920,21 @@ DECLARE
   v_actor NUMBER := qspark_num(v_actor_id);
   v_name VARCHAR2(100) := TRIM(JSON_VALUE(v_payload, '$.full_name'));
   v_phone VARCHAR2(20) := TRIM(JSON_VALUE(v_payload, '$.phone'));
-  v_gender VARCHAR2(20) := JSON_VALUE(v_payload, '$.gender');
-  v_company VARCHAR2(200) := JSON_VALUE(v_payload, '$.company_name');
+  -- empty string = field not supplied (OIC sends a fixed-shape JSON)
+  v_gender VARCHAR2(20) := NULLIF(TRIM(JSON_VALUE(v_payload, '$.gender')), '');
+  v_company VARCHAR2(200) := NULLIF(TRIM(JSON_VALUE(v_payload, '$.company_name')), '');
   v_changed NUMBER := 0; v CLOB;
+  v_tok VARCHAR2(200); v_in VARCHAR2(200) := v_token; v_exists NUMBER;
 BEGIN
   IF v_actor IS NULL THEN err(401, 'Authentication required'); GOTO done; END IF;
+  -- The actor id arrives as a header; only the shared token makes it trustworthy.
+  BEGIN
+    SELECT setting_value INTO v_tok FROM qspark_system_settings
+     WHERE setting_key = 'QSPARK_INTERNAL_TOKEN';
+  EXCEPTION WHEN NO_DATA_FOUND THEN v_tok := NULL; END;
+  IF v_tok IS NULL OR v_in IS NULL OR v_in <> v_tok THEN err(403, 'Forbidden'); GOTO done; END IF;
+  SELECT COUNT(*) INTO v_exists FROM qspark_users WHERE user_id = v_actor AND account_status = 'ACTIVE';
+  IF v_exists = 0 THEN err(401, 'Authentication required'); GOTO done; END IF;
   IF v_name IS NOT NULL THEN
     IF LENGTH(v_name) = 0 THEN err(400, 'full_name cannot be empty'); GOTO done; END IF;
     UPDATE qspark_users SET full_name = v_name WHERE user_id = v_actor; v_changed := 1;
@@ -2003,7 +2013,7 @@ BEGIN
              'gender' VALUE gender, 'company_name' VALUE company_name,
              'username' VALUE username, 'role' VALUE role,
              'wallet_balance' VALUE wallet_balance, 'account_status' VALUE account_status,
-             'password_hash' VALUE password_hash, 'created_at' VALUE created_at)
+             'created_at' VALUE created_at)
       INTO v FROM qspark_users
      WHERE (LOWER(username) = v_un OR LOWER(email) = v_un)
        AND account_status = 'ACTIVE';

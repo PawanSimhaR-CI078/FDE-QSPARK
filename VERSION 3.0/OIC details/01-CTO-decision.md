@@ -17,7 +17,7 @@ Browser → Flask
 
 ## CEO microservice directive (20 Nov 2026)
 
-One functional flow — booking — is built as a microservice: parent `QSPARK_BOOKING_FLOW_V1` with two child integrations, `QSPARK_SLOTS_READ_V1` (get slots, calls ORDS) and `QSPARK_BOOKING_WRITES_V1` (book). Each child has its own error scope; unhandled errors bubble to the parent scope, which stops the flow and returns `{code, step, error}`. Downstream audit handling is not our part. No notify/email scope. Every other domain remains an individual pass-through integration. Final inventory: **3 connections (all created), 8 integrations, 33 operations**.
+One functional flow — booking — is built as a microservice: parent `QSPARK_BOOKING_FLOW_V1` with two child integrations, `QSPARK_SLOTS_READ_V1` (get slots, calls ORDS) and `QSPARK_BOOKING_WRITES_V1` (book). Each child has its own error scope; unhandled errors bubble to the parent scope, which stops the flow and returns `{code, step, error}`. Downstream error logging is delegated to the org-provided Common Error Handler (`COMMON_ERROR_HANDLER` V1.0.1 in `INTEGRATION_CEH`), called from each fault handler; no notify/email scope inside QSPARK. Every other domain remains an individual pass-through integration. Final inventory: **3 connections (all created), 8 integrations, 33 operations**.
 
 ## What changed from earlier plan
 

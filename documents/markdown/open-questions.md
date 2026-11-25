@@ -57,6 +57,13 @@ On exit the gate scan debits the overtime from the customer wallet in the same t
 
 **Safe default (in effect):** automatic debit, blocked on insufficient balance, amount shown to staff.
 
+### Q9. CEH app-name and `instance_id` source — app-name CONFIRMED, instance_id OPEN (24 Nov 2026)
+The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0.1, an `instance_id` in the body.
+
+**App name:** `QSPARK`, confirmed by direct probe (`common_error_log` row 87) and INT01 real fault (row 88). All INT01 CEH maps hardcode this literal; mapping it from the fault errorCode logged under `406` instead.
+
+**Still open:** which OIC value should populate `instance_id`. INT01 currently maps both `user` and `instance_id` from `$tracking_var_3`, so `instance_id` is not a real instance identifier. Confirm the runtime function or agreed fixed value before wiring CEH into INT02–INT08.
+
 ## In effect — previously open, now decided by the implementation
 
 | Was | Current behavior | Source |

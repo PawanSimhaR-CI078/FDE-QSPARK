@@ -217,7 +217,30 @@ Verified through the Flask test client (`create_app()`, real ORDS):
 | `/api/slots/availability?floor_id=999` | 200, total 0 |
 | `/api/slots/availability` | 200, total 256, floors [1,2,3,4] |
 
-`vehicle_type_id` is accepted by the Flask route but still not filtered in ORDS; no page sends it.
+`vehicle_type_id` was accepted by the Flask route but not filtered in ORDS until 2026-11-23; the handler was then redeployed with the filter (see the INT02 section below).
+
+## INT02 slot availability — DB, ORDS and OIC verification (23 Nov 2026)
+
+Read-only checks in SQL Developer as `NOV_2026_BATCH`, then live endpoint tests:
+
+| Check | Result |
+| --- | --- |
+| `USER_OBJECTS` for `QSPARK_V_SLOTS_LIVE`, `QSPARK_OIC_WRITE`, helpers and core tables | all `VALID` |
+| `USER_PROCEDURES` for `QSPARK_OIC_WRITE` | 31 procedures present, including `SP_BOOKING_HOLD` and `SP_BOOKING_CONFIRM` |
+| `USER_OBJECTS WHERE STATUS='INVALID'` | three recycle-bin `BIN$...` triggers and `PURE_PLSQL_SHA256` (`HEXTONUM` undeclared); `USER_DEPENDENCIES` returned no dependents — harmless leftovers, left unchanged |
+| View counts for floor 1 | vehicle type 1: 24 AVAILABLE / 12 RESERVED / 2 OCCUPIED / 1 MAINTENANCE / 1 INACTIVE; vehicle type 2: 19 AVAILABLE / 4 RESERVED / 1 OCCUPIED |
+| `ords_metadata` handler source query | `ORA-00942` — views not granted to this schema; verified the deployed handler through the live URL instead |
+
+The deployed handler originally returned a bare 64-element array for `floor_id=1` and ignored `vehicle_type_id`. After redeploying the corrected `api/slots/availability` handler:
+
+| Request | Result |
+| --- | --- |
+| ORDS `GET api/slots/availability?floor_id=1&vehicle_type_id=2` | `{"items":[...24 slots, all vehicle_type_id 2...],"floor_id":1,"vehicle_type_id":2,"total":24}` with `floor_status` and `color` |
+| OIC Test console, same filters | 200 OK, all nodes ran; first attempt returned `items:[]` because both response samples had no item shape |
+| OIC Test console after adding one full item to both samples | 200 OK, 40 items for floor 1 / vehicle type 1, all fields mapped |
+| Postman against activated `SLOTS_AVAILABLE` endpoint, `floor_id=1&vehicle_type_id=2` | 200 OK, `total:24`, 24 items — verified by user after activation |
+
+Build faults found and fixed: undeclared `ns23` prefix in the hand-pasted request mapper (`subLanguageExecutionFault`) — recreated in Designer; reply Map sourced the trigger request instead of `get_available_slots Response` — rebuilt; `"items":[]` samples produced no child fields — replaced with a one-item sample in both trigger and invoke.
 
 ## Super Admin customer spotlight + peak hours (17 Nov 2026)
 
@@ -312,3 +335,100 @@ downloaded status pill uses a drawn check glyph.
 | Jinja parse (base, landing, booking, confirm, my_bookings) | PASS |
 
 Not verified: automatic screen-brightness boost (no browser API); actual gate scanner readability of the enlarged QR; no automated test suite exists in this checkout.
+
+## OIC INT07 multiverb endpoint (23 Nov 2026, manual Postman + SQL Developer)
+
+No pytest suite was run for OIC work; the integration is external to Flask. All calls were made by the user in Postman against the activated `QSPARK_ADMIN_USERS_V1` endpoint with OIC Basic auth and header `X-QSPARK-Actor-Id: 1`. Activated base and operation contracts are recorded in `documents/markdown/api.md`.
+
+| Check | Result |
+|---|---|
+| `POST /admin/users` body `{full_name:"Test User",email:"testuser1@example.com",...,username:"testuser1",password_hash:"samplehash"}` | HTTP 200, `{"data":"{\"user_id\":54,\"username\":\"testuser1\",\"message\":\"Customer created\"}"}`; SQL Developer: user 54 = `CUSTOMER`/`PENDING`/wallet 1000 |
+| `PUT /admin/users/54` (name/phone/status ACTIVE) | HTTP 200 with `{"data":...}`; `UPDATE_USER` audit rows 68–70 present |
+| `POST /admin/users/54/wallet-adjustments` body `{"amount":2000,"description":"Admin adjustment"}` | HTTP 200 with `{"data":...}` after response-mapper fix; ledger row `TXN-20261123-043911404888-60EB2CDA`, `ADMIN_ADJUSTMENT`/`CREDIT` 2000, balance 1000 → 3000; audit row 71 `1000 → 3000`, `created_by = 1` |
+| `DELETE /admin/users/54` (no body) | HTTP 200, `{"data":"{\"message\":\"User deleted\"}"}`; row retained with `account_status='DELETED'`, `updated_by=1`; audit rows 72/73 `CUSTOMER → DELETED` |
+| Second DELETE test on fresh user | HTTP 200, `{"data":"{\"message\":\"User deleted\"}"}`; audit row 75 `CUSTOMER → DELETED`, `created_by = 1` |
+| OIC mapper validation | `Map to admin_user_wallet_adjust successfully validated` after removing the stale hand-pasted `nstrgmpr:data` node; the generated `ns26:response-wrapper/ns26:data` mapping from `P_JSON` is valid |
+
+Earlier blank HTTP 200 on the wallet call was traced to an empty response mapper (`<nstrgmpr:executeResponse/>`). It returned no body even though the wrapper ran. The trigger request mappers and `QSPARK_OIC_WRITE` package were correct; no wrapper SQL was changed for this fix.
+
+## OIC INT06 auth endpoint (23 Nov 2026, manual OIC Test console)
+
+No pytest suite was run; this integration is external to Flask. All calls were made in the OIC Test console with OIC Basic auth and the internal token header. Activated base and operation contracts are recorded in `documents/markdown/api.md`.
+
+| Check | Result |
+|---|---|
+| `POST /auth/login` body `{"username":"pawan.simha","password":"dummy"}`, header `X-QSPARK-Internal-Token` | `{"data":"{\"user_id\":1,\"admin_id\":\"QSSA01\",\"full_name\":\"Pawan Simha R\",...,\"role\":\"SUPER_ADMIN\",\"wallet_balance\":20205,\"account_status\":\"ACTIVE\"}"}` — full user, no `password_hash` |
+| `PATCH /auth/me`, headers actor `1` + token + content-type, no-op body (current user-1 values) | `{"data":"{...full user object...}"}` with unchanged values; no DB change |
+| Bad/missing token in OIC Test console | `{"data":"{\"code\":403,\"error\":\"Forbidden\"}"}` — wrapper gate, HTTP 200 |
+| `Map login` empty (`<nstrgmpr:executeResponse/>`) | Fixed by enabling `P_JSON` on the `sp_login` Invoke output and mapping `P_JSON → Data` in Designer |
+| `PATCH /auth/me` returned 404 `Resource[/auth/me] not found` | Activated OpenAPI showed `"/auth/me " : { "patch" : ... }` — trailing space in the trigger resource path. Removed, re-activated, re-tested successfully |
+
+Not verified: Flask `WRITE_BACKEND=OIC` switch (not implemented); OIC OAuth2 auth path (only Basic auth tested); password verification (the wrapper does not check passwords — Flask does); INT05 and INT04.
+
+## OIC INT03 booking writes endpoint (23 Nov 2026, manual Postman + SQL Developer)
+
+No pytest suite was run; this integration is external to Flask. All calls were made by the user in Postman against the activated `QSPARK_BOOKING_WRITES_V1` endpoint with OIC Basic auth and header `X-QSPARK-Actor-Id: 1`. Activated base and operation contracts are recorded in `documents/markdown/api.md`.
+
+| Check | Result |
+|---|---|
+| OIC Test console, `POST /bookings/hold` body `{slot_id:11,vehicle_number:"MH 12 A 1234",vehicle_format:"std1",booked_from:"2026-11-24T06:00:00",booked_until:"2026-11-24T08:00:00"}` | HTTP 200, `HELD`, ref `QSP-20261123-104415078292-60F0466A`; activity stream showed Trigger Pick → Map → Invoke → Map → Reply |
+| Postman repeat of the same hold | Business 409 inside `data`: `Slot already has an overlapping booking` |
+| Postman hold with reused vehicle, different date | Business 409: `Vehicle already has an active booking` |
+| Postman hold, fresh vehicle/date | `HELD`, ref `QSP-20261123-105119160386-60F05FB1`; SQL Developer confirmed row in `NOV_2026_BATCH.QSPARK_BOOKINGS` with `booking_status='HELD'` |
+| `POST /bookings/{ref}/confirm` with body `{}` + `Content-Type` | 415 `Unsupported Media Type` — endpoint has no request payload; must send no body and no `Content-Type` |
+| Confirm with no body, no `Content-Type`, lowercase `ref` XPath not yet fixed | 404 `Booking not found`; `p_path.ref` was empty because the source element is lowercase `ref` |
+| Confirm after `local-name()='ref' or local-name()='Ref'` fix + response-map fix | `CONFIRMED`, `amount_debited:10`, `new_wallet_balance:20195`, `qr_generated:true` |
+| `POST /qr/scan` twice with `scan_method:"QR"` | First `ENTRY` (`entry_time` present), second `EXIT` (`exit_time`, `overstay_hours:0`, `overstay_amount:0`) |
+| `POST /admin/qr/scan` on already-exited booking | Business 409: `Vehicle already exited` — correct validation |
+| `POST /admin/qr/scan` on fresh confirmed booking `QSP-20261124-064530329834-61010E6F`, `scan_method:"MANUAL"` (24 Nov 2026) | HTTP 200, `data` = `{"action":"ENTRY","booking_reference":"QSP-20261124-064530329834-61010E6F","user_name":"Pawan Simha R","vehicle_number":"MH 12 Y 8888","slot_number":"B1-16","entry_time":"2026-11-24T09:04:41","message":"Entry granted"}` |
+| Fresh hold → `POST /bookings/{ref}/cancel` with no body/no `Content-Type` | First attempt 404 (same `Ref` casing bug); after fix `CANCELLED`, `refund_amount:0`, `penalty_amount:0`, `new_wallet_balance:20205` |
+
+Build fixes recorded during this session: (1) `p_path` for confirm/cancel changed from `local-name()='Ref'` to `local-name()='ref' or local-name()='Ref'`; (2) the confirm and cancel response Maps were unconfigured and were filled with `OutputParameters/P_JSON → Response Wrapper/Data`; (3) request mappers use `local-name()` XPaths so no undeclared namespace prefixes are needed; (4) `xsi:nil="false"` is required when the mapper emits a nillable `response-wrapper` (an empty `xsi:nil=""` fails validation).
+
+Not verified: Flask `WRITE_BACKEND=OIC` switch (not implemented); INT05, INT04.
+
+## OIC INT01 booking orchestration endpoint (24 Nov 2026, manual Postman)
+
+No pytest suite was run; this integration is external to Flask. The call was made by the user in Postman against the activated `QSPARK_BOOKING_FLOW_V1` endpoint with OIC Basic auth and `X-QSPARK-Actor-Id: 1`. The activated endpoint prefix is the integration name, not the trigger name `book_slot`:
+
+```
+POST https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_BOOKING_FLOW_V1/1.0/bookings/orchestrate
+```
+
+| Test | Result |
+|---|---|
+| Postman POST with `{slot_id:12,user_id:1,actor_id:1,vehicle_number:"MH 12 A 5678",vehicle_format:"std1",booked_from:"2026-11-27T06:00:00",booked_until:"2026-11-27T08:00:00"}` | HTTP 200, `message` = `{"booking_reference":"QSP-20261124-053810433007-61001DA3","booking_status":"CONFIRMED","amount_debited":10,"new_wallet_balance":20195,"qr_generated":true,"message":"Booking confirmed. QR generated."}` |
+| Postman POST after adding all fault handlers and reactivating, fresh vehicle `MH 12 Y 8888`, slot 16, 2026-12-04 06:00–08:00 | HTTP 200, `message` = `{"booking_reference":"QSP-20261124-064530329834-61010E6F","booking_status":"CONFIRMED","amount_debited":10,"new_wallet_balance":20195,"qr_generated":true,"message":"Booking confirmed. QR generated."}` |
+| Postman POST with reused vehicle `MH 12 A 5678` (debug) | HTTP 200 with **blank body**; child hold returned `{"data":"{\"code\":409,\"error\":\"Vehicle already has an active booking\"}"}`, confirm map got empty `ref`, confirm Invoke faulted, `book` fault handler ran. Root cause is test data, not the maps (hold request and confirm request XSLT both inspected and correct). |
+
+| Re-run reused-vehicle fault after adding error-reply Map `book_slot` in `book` fault handler | HTTP 200 with body `{"code":406,"step":"book","message":"<![CDATA[CASDK-0041: ...406 Not Acceptable...]]>"}` — no longer blank. `code` comes from `$bookFaultObject/fault/errorCode`, `step` is literal `book`, `message` from `fault/reason`. Target schema has no `Error` field, so `message` carries the reason; the CDATA wrapper is OIC's. |
+
+Not verified: Flask `WRITE_BACKEND=OIC` switch; INT05, INT04. INT01 is Active in OIC; both scope fault handlers have error-reply maps.
+
+## Common Error Handler wiring — verified in INT01 (24 Nov 2026)
+
+The org-provided `COMMON_ERROR_HANDLER` V1.0.1 in project `INTEGRATION_CEH` is documented in `documents/markdown/api.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`. All three INT01 handlers (`get`, `book`, global) contain a Map + Invoke to it. The original maps used `$bookFaultObject/fault/errorCode` (or no `TemplateParameters` in global) for the `{app-name}` path parameter, causing faults to log under app `406` (row 86). Fixed by forcing literal `app-name = 'QSPARK'` in all three maps; global also needed `ns28` namespace + `TemplateParameters`.
+
+Evidence: direct probe `POST .../INTEGRATION_CEH/.../1.0/ceh/QSPARK` → `{"status":"SUCCESS","message":"Error logged"}`, row 87 `QSPARK | ERR-QSPARK-PROBE`. Re-run of the reused-vehicle fault after reactivation → row 88 `QSPARK | 406 | CASDK-0041...`. `QSPARK` is the correct registered app name.
+
+Still open: `user` and `instance_id` both map from `$tracking_var_3` (not a real actor/flow id); CEH handlers on INT02/03/06/07/08 unwired.
+
+## OIC INT08 super-admin admins endpoint (25 Nov 2026, manual Postman)
+
+No pytest suite was run; this integration is external to Flask. The user called the activated `QSPARK_SUPER_ADMIN_ADMINS_V1` endpoint in Postman with OIC Basic auth and `X-QSPARK-Actor-Id: 1`. Base:
+
+```
+https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.com/ic/api/integration/v2/flows/rest/project/QSPARK_MANAGEMENT_SYSTEM/QSPARK_SUPER_ADMIN_ADMINS_V1/1.0
+```
+
+| Test | Result |
+|---|---|
+| `POST /super-admin/admins` with `full_name`, `email`, `phone`, `gender`, `company_name`, `username`, `password_hash` | HTTP 200, `data` = `{"user_id":56,"admin_id":"ADM261125035837826","message":"Admin created"}` |
+| `PUT /super-admin/admins/56` with `full_name`, `phone` | HTTP 200, `data` = `{"message":"Admin updated"}` |
+| `PATCH /super-admin/admins/56/status` with `{"account_status":"SUSPENDED"}` | Reported working after the payload-map fix; exact success body was not pasted into the chat |
+| `DELETE /super-admin/admins/4` | HTTP 200, `data` = `{"message":"Admin deleted"}`; soft delete |
+| `DELETE /super-admin/admins/7` where the row is `SUPER_ADMIN` | HTTP 200, `data` = `{"code":403,"error":"Only ADMIN accounts can be deleted"}` |
+
+Build fixes recorded during this session: (1) `X-QSPARK-Actor-Id` was declared on `super_admin_update` only, so OIC dropped it on the other three operations and wrappers returned 401; added it to all four; (2) editing the trigger reset `Map to sp_super_admin_create` to `Map (Unconfigured)`, leaving only `P_ACTOR_ID`, which produced 400 `full_name, phone, username and password_hash are required`; rebuilt all four input parameters; (3) `P_PAYLOAD` in the create map needed `local-name()` matches with capitalised alternatives for the generated request elements; (4) the status map had no `account_status`, so `NULL` passed the `NOT IN` check and the update raised `ORA-01407`; mapped `account_status`; (5) all four response maps map `OutputParameters/P_JSON → data`.
+
+Not verified: Flask `WRITE_BACKEND=OIC` switch; INT05, INT04. INT08 global CEH handler is not wired.
