@@ -411,7 +411,9 @@ The org-provided `COMMON_ERROR_HANDLER` V1.0.1 in project `INTEGRATION_CEH` is d
 
 Evidence: direct probe `POST .../INTEGRATION_CEH/.../1.0/ceh/QSPARK` → `{"status":"SUCCESS","message":"Error logged"}`, row 87 `QSPARK | ERR-QSPARK-PROBE`. Re-run of the reused-vehicle fault after reactivation → row 88 `QSPARK | 406 | CASDK-0041...`. `QSPARK` is the correct registered app name.
 
-Still open: `user` and `instance_id` both map from `$tracking_var_3` (not a real actor/flow id); CEH handlers on INT02/03/06/07/08 unwired.
+Still open: `user` and `instance_id` both map from `$tracking_var_3` (not a real actor/flow id); CEH handlers on INT02/03/04/05/06/07/08 unwired.
+
+Re-verified 25 Nov 2026 after the CEH owner registered the recipient for App Name `QSPARK`: the same reused-vehicle orchestration fault returned `{"code":406,"step":"book","message":"<![CDATA[CASDK-0041…]]>"}` and delivered an email to `pawan.simha@conneqtiongroup.com` with the same code and message. The log query `select error_id, app_name, error_code, error_message, created_at from common_error_log` failed with `ORA-00904: CREATED_AT invalid identifier`; use `select * from common_error_log order by error_id desc fetch first 5 rows only;` instead.
 
 ## OIC INT08 super-admin admins endpoint (25 Nov 2026, manual Postman)
 
