@@ -123,8 +123,8 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 .nav-ctrl-wallet { background: #dcfce7; color: #047857; border-color: #bbf7d0; }
 .nav-ctrl-signout { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
 .nav-ctrl-label { font-size: 0.7rem; color: var(--muted); }
-.sidebar.is-collapsed ~ .main-column { margin-left: 88px; }
-.sidebar.is-collapsed { width: 64px; }
+.sidebar.is-collapsed ~ .main-column { margin-left: 90px; }
+.sidebar.is-collapsed { width: 66px; }
 .sidebar.is-collapsed .nav-label, .sidebar.is-collapsed .sidebar-section, .sidebar.is-collapsed .sidebar-logo-expanded, .sidebar.is-collapsed .sidebar-expand-arrow { display: none; }
 .sidebar .sidebar-logo-collapsed { display: none; }
 .sidebar .icon-expand { display: none; }
