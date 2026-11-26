@@ -291,7 +291,7 @@ Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` se
 - `src/services/oic.py` maps 31 pass-through operations, unwraps `data`, sends OAuth bearer + actor/internal headers, retries once on 401.
 - Request-scoped selector in `src/services/ords.py`; control-plane writes stay on ORDS; new Super Admin API and page controls require exact word + password.
 - Focused tests: `test_write_backend_switch.py`, `test_oic_client.py`, `test_super_admin_guard.py`, `test_confirmation_gate.py`. Any new money flow must extend reconciliation tests before enabling it in OIC mode.
-- Verified 26 Nov 2026: IAM accepts `client_credentials` with HTTP Basic client auth plus `scope` in the body; a direct OIC `PATCH .../auth/me` returned the expected envelope. No captured full Flask→OIC business write in this checkout.
+- Verified 26 Nov 2026: IAM accepts `client_credentials` with HTTP Basic client auth plus `scope` in the body; a direct OIC `PATCH .../auth/me` returned the expected envelope. A no-op profile write through Flask also returned `200` with `WRITE_BACKEND=OIC` and zero ORDS PATCH calls.
 - The 26 Nov 2026 system-change audit viewer (`oracle/12_audit_log.sql`, `GET /api/system/super-admin/audit-log`) is ORDS-only and needs no OIC integration.
 
 **C. Security.** Keep `QSPARK_INTERNAL_TOKEN` and OIC credentials in `.env` only. If any credential changes, update `.env`, `qspark_system_settings` and all Postman / OIC test headers together.

@@ -605,7 +605,7 @@ Real OIC trigger verified (26 Nov 2026): `PATCH .../QSPARK_AUTH_V1/1.0/auth/me` 
 
 `.env` has no `WRITE_BACKEND` key, so the database selector controls routing and currently defaults to `ORDS`.
 
-Still pending: one live Flask-to-OIC write and browser/a11y suites.
+Still pending at that point: one live Flask-to-OIC write and browser/a11y suites. The write was later completed; see the current-state section.
 
 The implementation was committed and pushed on 26 Nov 2026 as `b06d6a8` (`Add runtime OIC write backend with Super Admin step-up switch`). Full suite before commit: `123 passed in 9.47s`. No `.env` or `.db` file was staged. A follow-up doc-only commit `35e78a9` was also pushed.
 
@@ -637,8 +637,25 @@ This section is the authoritative status for this checkout. Older dated sections
 | Oracle/ORDS datastore, 11 tables, ORDS module v3 | Implemented and deployed; `oracle/01`–`08e` scripts |
 | Runtime `ORDS`/`OIC` write selector with Super Admin step-up | Implemented, deployed and verified; `oracle/11_write_backend_setting.sql` |
 | IAM OAuth (`client_credentials`, Basic auth + scope) and direct OIC trigger | Verified live 26 Nov 2026; `src/services/oic.py` |
-| Full Flask→OIC business write | Code and OAuth verified; no captured end-to-end run in this checkout |
+| Full Flask→OIC business write | Verified live 26 Nov 2026: no-op `PATCH /api/auth/me` through Flask returned `200` via OIC, zero ORDS PATCH calls; see below |
 | System-change audit viewer | Implemented, deployed and verified live (14 rows); `oracle/12_audit_log.sql` |
 | Browser/a11y suites | Not restored in this checkout; previously run in the 12 Nov environment as recorded above |
 
 Latest full run after all code changes: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **126 passed in 12.66s**. Focused audit run: `tests/test_audit_log.py` → **3 passed**. Pushed commits: `b06d6a8`, `35e78a9`, `08f00e5`, `011041d`, `782960f`.
+
+## Live Flask→OIC write (26 Nov 2026)
+
+Closed the last evidence gap with a no-op profile write through the real Flask route, real Oracle selector and real OIC trigger. No password, token or secret value was printed.
+
+| Step | Result |
+|---|---|
+| Resolve selector inside the app context | `OIC` |
+| ORDS read `api/auth/me` for actor 1 | `200`, `full_name = "Pawan Simha R"` |
+| `PATCH /api/auth/me` with `{"full_name":"Pawan Simha R"}` from a Super Admin Flask session | `200`, no error |
+| Instrumented `oic.call` | one call: `PATCH api/auth/me`, actor_id `1`, role `SUPER_ADMIN` |
+| Instrumented `ords.requests.patch` | `0` calls — the write did not go to ORDS |
+| ORDS read-back after the write | `200`, name unchanged |
+
+The first attempt failed with `502 OIC request failed: InvalidHeader`. Root cause: `src/services/oic.py` put the integer actor id straight into `X-QSPARK-Actor-Id`; `requests` rejects non-string header values. Fixed by `str(actor_user_id)`. `tests/test_oic_client.py` now asserts the header is `"7"` and validates every header with `requests.utils.check_header_validity`; the test failed before the fix and passes after it.
+
+Focused suite after the fix: `tests/test_oic_client.py` → **73 passed in 0.97s**. Full suite after the fix: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **126 passed in 10.01s**.

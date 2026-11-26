@@ -130,7 +130,7 @@ def _send(url, verb, payload, token, actor_user_id):
     if internal_token:
         headers["X-QSPARK-Internal-Token"] = internal_token
     if actor_user_id is not None:
-        headers["X-QSPARK-Actor-Id"] = actor_user_id
+        headers["X-QSPARK-Actor-Id"] = str(actor_user_id)
     kwargs = {"headers": headers, "timeout": DEFAULT_TIMEOUT}
     if payload is not None:
         headers["Content-Type"] = "application/json"

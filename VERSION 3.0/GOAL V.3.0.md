@@ -83,6 +83,6 @@ See `VERSION 3.0/OIC-INTEGRATION-MAP.md` for the authoritative object list and `
 
 ## Open items
 
-- ~~Confirm IAM accepts OAuth `client_credentials` for the activated REST triggers under the consumer scope.~~ Resolved 26 Nov 2026: this IAM endpoint requires HTTP Basic client auth with `scope` in the form body; `src/services/oic.py` was updated and the token request was verified live. A direct OIC trigger was also verified; a captured full Flask→OIC business write is still absent from this checkout.
+- ~~Confirm IAM accepts OAuth `client_credentials` for the activated REST triggers under the consumer scope.~~ Resolved 26 Nov 2026: this IAM endpoint requires HTTP Basic client auth with `scope` in the form body; `src/services/oic.py` was updated and the token request was verified live. A direct OIC trigger and a full Flask→OIC business write (no-op profile save, `200`) were both verified on 26 Nov 2026.
 - Atomic booking step in `INT01`: combined procedure vs saga compensation remains out of scope for Flask because hold+confirm together breaks the current frontend contract.
 - Whether to retire standalone `QSPARK GET TRIGGER`.

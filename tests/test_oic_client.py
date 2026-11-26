@@ -1,6 +1,7 @@
 import json
 
 import pytest
+import requests
 
 from src.services import oic
 from tests.conftest import FakeResponse, OIC_BASE, TEST_PASSWORD
@@ -81,8 +82,10 @@ def test_auth_actor_and_internal_headers_are_sent_but_role_is_not(env, fake_tran
 
     call = [c for c in fake_transport.calls if c["path"] != "/oauth2/token"][0]
     assert call["headers"]["Authorization"] == "Bearer tok-1"
-    assert call["headers"]["X-QSPARK-Actor-Id"] == 7
+    assert call["headers"]["X-QSPARK-Actor-Id"] == "7"
     assert call["headers"]["X-QSPARK-Internal-Token"] == "internal-token"
+    for key, value in call["headers"].items():
+        requests.utils.check_header_validity((key, value))
     assert not any("role" in k.lower() for k in call["headers"])
     assert "actor_role" not in (call["params"] or {})
     assert "actor_role" not in (call["data"] or {})

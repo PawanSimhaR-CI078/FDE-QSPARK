@@ -146,6 +146,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Verify the OAuth token request live: HTTP Basic client auth plus `scope` returns `200` with `access_token` and `expires_in`; a direct OIC `PATCH .../auth/me` returns the expected envelope. Recorded in `test-results.md`.
 - [x] Deploy `oracle/12_audit_log.sql` in SQL Developer and wire `GET /api/system/super-admin/audit-log` into the System page. Direct ORDS GET and Flask route both returned `200` with 14 audit rows.
 - [x] Record the backend state in `audit_logs`: a `WRITE_BACKEND_CHANGE` to `OIC` by `pawan.simha`. Reads, login and system controls stay on ORDS.
-- [ ] Evidence gap only: no captured run of a full Flask→OIC business write in this checkout, and the browser/accessibility suites are not restored here. Code, OAuth and a direct OIC trigger are verified.
+- [x] Close the Flask→OIC evidence gap with a live no-op profile write: `PATCH /api/auth/me` from a Super Admin Flask session returned `200` with `WRITE_BACKEND=OIC`, one OIC call recorded and zero ORDS PATCH calls; name unchanged. See `test-results.md`.
+- [ ] Browser/accessibility suites are not restored in this checkout; everything else in this phase is done.
 
 Do not add Phase 3+ work unless explicitly requested.
