@@ -111,7 +111,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [ ] Bundled JS QR decoder for browsers without `BarcodeDetector` (Firefox) — not started; manual reference entry is the current fallback (`test-results.md`).
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
 - [ ] Report business definitions confirmed by owner (`open_questions.md` Q3).
-- [ ] Walk-in activation model approved (`open_questions.md` Q4).
+- [x] Walk-in activation model confirmed 26 Nov 2026: staff-managed, no self-service login or activation flow (`open_questions.md` Q4). No code change.
 
 ## Phase 8c — Public landing page (complete)
 

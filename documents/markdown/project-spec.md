@@ -33,7 +33,7 @@ The account/profile information required by current workflows includes:
 - Role and account status.
 - Current wallet balance.
 
-Do not create sample real-person identities or passwords. The process for giving login credentials to a walk-in user is still open; see `open_questions.md`.
+Do not create sample real-person identities or passwords. Walk-in customers are staff-managed: Admin registers them and books on their behalf; no login credentials or activation flow are issued (confirmed 26 Nov 2026; `open_questions.md` Q4).
 
 ## 3. Customer workflow
 

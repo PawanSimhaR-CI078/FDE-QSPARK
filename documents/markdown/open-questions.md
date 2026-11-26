@@ -39,13 +39,6 @@ Report 2 — **Revenue per floor** (`GET /api/admin/reports/revenue`, `…/reven
 
 **Safe default in effect (agent-observed, not user-confirmed):** the definitions above, streamed from real rows; not changed in this release.
 
-### Q4. Walk-in customer activation
-`POST /api/admin/users` creates a `CUSTOMER` with `account_status = 'PENDING'`, no password hash and a generated username. `PENDING` accounts cannot log in and no activation flow exists.
-
-**Question:** Should Admin set an initial password, issue a one-time activation link, or should walk-in customers stay staff-managed (no self-service login)?
-
-**Safe default in effect (agent-observed, not user-confirmed):** staff-managed; the customer books through Admin. No plaintext/default password is ever set.
-
 ### Q5. OFFLINE scope
 Today OFFLINE blocks new customer holds and confirmations (`HTTP 503`) and shows a paused notice on the booking page. QR entry/exit, wallet adjustments, admin reads and all Super Admin controls still work so nobody is stranded inside.
 
@@ -81,6 +74,10 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 | Q10 Customer spotlight on `/super-admin/analytics` | Aggregated in the browser from `GET /api/admin/bookings` (one request, all rows) instead of a server aggregate. "Regular" = most non-cancelled bookings; "highest paying" = confirmed/completed `estimated_amount`. This bends the "client never computes financial results" rule, so it is a shortcut, not a decision: move to an ORDS read handler if bookings grow or net revenue is needed. | `loadCustomers` in `src/templates/super_admin_analytics.html` |
 
 ## Confirmed decisions
+
+### Q4. Walk-in customer activation — CONFIRMED (26 Nov 2026)
+
+`POST /api/admin/users` creates a `CUSTOMER` with `account_status = 'PENDING'`, no password hash and a generated username. `PENDING` accounts cannot log in and no activation flow exists. User confirmed: **walk-ins stay staff-managed** — Admin books on the customer's behalf; no self-service login is issued. No initial password, activation link or plaintext/default credential is created, so no code change is needed. Reopen only if self-service walk-in login becomes a requirement.
 
 ### OIC-only data access — CONFIRMED (19 Nov 2026)
 

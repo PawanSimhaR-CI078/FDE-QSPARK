@@ -192,6 +192,7 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 ### POST /api/admin/users
 - Registers a walk-in customer. Body: `{full_name, phone, gender?, company_name?, email?, username?}`
 - 201: `{user_id, username, message}`; 400, 409 duplicate
+- Created customers are `PENDING` with no password and cannot log in; walk-ins are staff-managed and Admin books on their behalf (confirmed 26 Nov 2026). No activation endpoint exists.
 
 ### GET /api/admin/users
 - 200: `{"items":[...]}` (no password_hash)
