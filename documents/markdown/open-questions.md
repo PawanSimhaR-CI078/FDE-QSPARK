@@ -23,7 +23,7 @@ The camera preview, the camera lifecycle and manual reference entry work in ever
 
 **Question:** should a JS decoder (for example `jsQR`) be bundled locally so scanning works in every browser, or is manual reference entry an acceptable operating model at the gate?
 
-**Safe default (in effect):** manual reference entry as the fallback; no CDN runtime dependency and no npm/bundler step is introduced.
+**Safe default in effect (agent-observed, not user-confirmed):** manual reference entry as the fallback; no CDN runtime dependency and no npm/bundler step is introduced.
 
 ## Open questions
 
@@ -37,28 +37,28 @@ Report 2 — **Revenue per floor** (`GET /api/admin/reports/revenue`, `…/reven
 
 **Question:** Are these the two required reports as worded, or should report 1 use hourly heat-map rows and report 2 a vehicle-type breakdown?
 
-**Safe default (in effect):** the definitions above, streamed from real rows; not changed in this release.
+**Safe default in effect (agent-observed, not user-confirmed):** the definitions above, streamed from real rows; not changed in this release.
 
 ### Q4. Walk-in customer activation
 `POST /api/admin/users` creates a `CUSTOMER` with `account_status = 'PENDING'`, no password hash and a generated username. `PENDING` accounts cannot log in and no activation flow exists.
 
 **Question:** Should Admin set an initial password, issue a one-time activation link, or should walk-in customers stay staff-managed (no self-service login)?
 
-**Safe default (in effect):** staff-managed; the customer books through Admin. No plaintext/default password is ever set.
+**Safe default in effect (agent-observed, not user-confirmed):** staff-managed; the customer books through Admin. No plaintext/default password is ever set.
 
 ### Q5. OFFLINE scope
 Today OFFLINE blocks new customer holds and confirmations (`HTTP 503`) and shows a paused notice on the booking page. QR entry/exit, wallet adjustments, admin reads and all Super Admin controls still work so nobody is stranded inside.
 
 **Question:** Should OFFLINE also block Admin operational writes (slot control, walk-in registration, wallet adjustments) as §11 of `technical-spec.md` suggests?
 
-**Safe default (in effect):** only customer booking writes are blocked; egress and money settlement stay available.
+**Safe default in effect (agent-observed, not user-confirmed):** only customer booking writes are blocked; egress and money settlement stay available.
 
 ### Q6. Overtime settlement confirmation
 On exit the gate scan debits the overtime from the customer wallet in the same transaction and records EXIT; exit is refused (409 `EXIT_BLOCKED`) with hours, amount and balance when the wallet cannot cover it.
 
 **Question:** Is an automatic debit at scan acceptable, or must the customer approve the amount on screen first?
 
-**Safe default (in effect):** automatic debit, blocked on insufficient balance, amount shown to staff.
+**Safe default in effect (agent-observed, not user-confirmed):** automatic debit, blocked on insufficient balance, amount shown to staff.
 
 ### Q9. CEH app-name and `instance_id` source — both resolved 25 Nov 2026
 The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0.1, an `instance_id` in the body.

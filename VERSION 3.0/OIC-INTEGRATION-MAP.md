@@ -45,7 +45,7 @@ Each child has its own fault handler. An error in either child (`get` or `book`)
 | REST invoke connection | `QSPARK ORDS` | REST Invoke | **Created inside project, test passed** |
 | Integrations | — | — | **8 activated + verified (INT01–INT08); OIC build complete** |
 
-The DB connection's "Trigger" role is unused; drag it into the Invoke lane only. Standalone `QSPARK GET TRIGGER` stays untouched.
+The DB connection's "Trigger" role is unused; drag it into the Invoke lane only. Standalone `QSPARK GET TRIGGER` is unused by Flask and by the eight integrations. Recommendation: retire it in the OIC console after the user confirms no external caller exists; leave it in place until then.
 
 ## Connections — final count: 3
 
@@ -298,4 +298,4 @@ Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` se
 
 **D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. INT02–INT08 are intentionally not wired (user decision 2026-11-25) — do not add CEH handlers there unless explicitly requested. On 2026-11-25 the CEH owner registered the recipient for App Name `QSPARK`; a forced INT01 `book` fault produced log row 128 (`QSPARK | 406`) and an email to `pawan.simha@conneqtiongroup.com`, so CEH email delivery is confirmed. That row also resolved Q9: `user`/`instance_id` both mapped from `$tracking_var_3` and logged `1`, whereas real OIC instance ids look like `A05__ujKEfGnauXizVD_8w`. `instance_id` was switched to the `Integration Metadata → Runtime Details → Instance ID` source in all three INT01 CEH maps; forced faults produced rows 130/131 with real ids (`yUht7OjOEfGnauXizVD_8w`, `2Vyjx-jOEfGSG7t0hlSRHQ`) and email delivery. Both rows have blank `CREATED_BY`, so fix the `user` mapping in all three maps before wiring the seven remaining integrations. Use the same metadata source for `instance_id`.
 
-**E. Docs / cleanup.** Endpoint URLs and verification results recorded for all 8 integrations. Decide whether to retire standalone `QSPARK GET TRIGGER`. Record the original `idle_timeout_minutes` value — INT04 test set it to `15` without recording the prior setting.
+**E. Docs / cleanup.** Endpoint URLs and verification results recorded for all 8 integrations. Recommendation: retire standalone `QSPARK GET TRIGGER` after the user confirms no external caller; no QSPARK code or integration uses it. The original `idle_timeout_minutes` was 20, recovered from the 2026-11-25 `SESSION_TIMEOUT_CHANGE` audit row; the current stored value is 15. Restoring 20 is a product decision, not an agent change.

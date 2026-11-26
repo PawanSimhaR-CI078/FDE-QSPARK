@@ -102,11 +102,11 @@ Skip link, one `<h1>` per page, labelled inputs, `aria-current="page"` on the ac
 
 Colour: body text `#0f172a`, muted text `#475569` (≥7:1 on white), links underlined when inline in a paragraph. Any new colour must keep 4.5:1 contrast on its background.
 
-`tests/test_a11y.py` runs axe-core across all 18 authenticated pages and fails on any violation.
+`tests/test_a11y.py` runs axe-core across the public landing page and all 18 authenticated pages, and fails on any violation. The 26 Nov 2026 run found and fixed low-contrast sidebar headings, wallet pill and sign-out button, plus missing labels on the wallet date filters; the current run reports zero violations.
 
 ## Browser support
 
-Tested engines via Playwright: Chromium 158 (Chrome/Edge equivalent), Firefox, WebKit 27.2. **WebKit is not Safari** — no Safari/OSX or physical Android/iOS run was performed. The code targets ES2017 and the APIs used by the pages (`fetch`, `URLSearchParams`, `dialog`, `getUserMedia`) are available in the tested engines.
+Tested engines via Playwright 1.65.1: Chromium 158 (Chrome/Edge equivalent), Firefox, WebKit. **WebKit is not Safari** — no Safari/OSX or physical Android/iOS run was performed. The code targets ES2017 and the APIs used by the pages (`fetch`, `URLSearchParams`, `dialog`, `getUserMedia`) are available in the tested engines. A 320 px overflow in the topbar was fixed by hiding the live clock and tightening padding below 600 px.
 
 ## QR scanning behaviour
 
@@ -141,12 +141,12 @@ Manual entry is convenience, not proof of a physical QR.
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_frontend.py -q          # render + endpoint contracts
 .\.venv\Scripts\python.exe -m pytest tests/test_frontend_wiring.py -q   # inline-script DOM wiring guard
-.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q                # Playwright, temp DB on 127.0.0.1:5099
-.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q               # axe-core, temp DB on 127.0.0.1:5096
+.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q                # Playwright, fake-ORDS live server on 127.0.0.1:5099
+.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q               # axe-core, fake-ORDS live server on 127.0.0.1:5096
 .\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q           # Chromium/Firefox/WebKit, port 5095
 ```
 
-Playwright is the Python package (`pip install playwright`, `python -m playwright install chromium firefox webkit`). Node is not required.
+The three suites share `tests/browser_support.py`: it runs the real Flask app with `requests` redirected to a fake ORDS transport, so no real database, credentials or network service are used. Playwright is the Python package (`pip install playwright`, `python -m playwright install chromium firefox webkit`); `axe-playwright-python` supplies the bundled axe-core script. Node is not required.
 
 ---
 

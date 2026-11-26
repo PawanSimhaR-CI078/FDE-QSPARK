@@ -659,3 +659,26 @@ Closed the last evidence gap with a no-op profile write through the real Flask r
 The first attempt failed with `502 OIC request failed: InvalidHeader`. Root cause: `src/services/oic.py` put the integer actor id straight into `X-QSPARK-Actor-Id`; `requests` rejects non-string header values. Fixed by `str(actor_user_id)`. `tests/test_oic_client.py` now asserts the header is `"7"` and validates every header with `requests.utils.check_header_validity`; the test failed before the fix and passes after it.
 
 Focused suite after the fix: `tests/test_oic_client.py` → **73 passed in 0.97s**. Full suite after the fix: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **126 passed in 10.01s**.
+
+## Browser and accessibility suites restored (26 Nov 2026)
+
+The old Playwright suites in git history depended on a SQLite seed and `tests/live_server.py`, neither of which exists in the ORDS-backed app. Replaced with `tests/browser_support.py`, which runs the real Flask app on a loopback port with `requests` redirected to a fake ORDS transport. No real database, credentials or network call is involved.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q -p no:cacheprovider` | **6 passed in 9.16s** |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q -p no:cacheprovider` | **2 passed in 52.29s** (landing + 18 authenticated pages, zero axe violations) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider` | **3 passed in 115.58s** (Chromium, Firefox, WebKit) |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | **137 passed in 159.61s** |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py tests/test_a11y.py tests/test_browsers.py -q -p no:cacheprovider` | **11 passed in 137.55s** (final browser rerun after fixture cleanup) |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | **137 passed in 120.10s** (final full rerun after fixture cleanup) |
+
+Real defects found by the restored suites and fixed in the same change:
+
+- axe `color-contrast`: `.sidebar-section` lost contrast through `opacity: 0.7`; removed the opacity. `#navWallet` and `.nav-ctrl-signout` used too-light foregrounds on tinted pills; changed to `#047857` and `#b91c1c`.
+- axe `label`: the two wallet date filters had no accessible name; added `sr-only` labels tied with `for`/`id`, matching `typeFilter`.
+- 320 px overflow: the topbar (title + wallet + clock + sign out) forced `scrollWidth=393` against a 320 px viewport in all three engines; below 600 px the live clock is hidden and topbar padding/gaps are reduced. Re-probe: `scrollWidth=320`, `clientWidth=320`.
+
+The first e2e run also showed that the booking wizard's slot buttons live on step 3, not step 2; the test now completes the registration step before asserting on slots.
+
+Reference value recovered from the live audit log: `SESSION_TIMEOUT_CHANGE 20 → 15` at `2026-11-25T11:13:21` by `pawan.simha`. The original idle timeout was **20 minutes**; the current stored value is **15 minutes**. The two later rows are no-op saves (`15 → 15`).

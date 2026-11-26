@@ -113,14 +113,14 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [ ] Report business definitions confirmed by owner (`open_questions.md` Q3).
 - [ ] Walk-in activation model approved (`open_questions.md` Q4).
 
-## Phase 8c — Public landing page (in progress)
+## Phase 8c — Public landing page (complete)
 
 - [x] `GET /landing` route + `src/templates/landing.html`; `GET /` redirects there for signed-out visitors.
 - [x] Sign-in links resolve to the real `login_page` endpoint (the page 500s otherwise).
 - [x] Landing stylesheet added to `src/static/css/app.css` (hero, floating nav, features, value proposition, timeline, architecture, roles, tech stack, FAQ, final CTA, mobile menu dialog).
 - [x] Every class used by `landing.html` resolves to a rule — enforced by `tests/test_frontend_wiring.py`.
-- [ ] Hero image asset `src/static/images/parking-hero.webp` is referenced by `landing.html` but not present in the repository.
-- [ ] Landing page included in the axe-core audit (`tests/test_a11y.py`) and the responsive overflow check.
+- [x] Hero image note resolved: it was stale. `landing.html` uses `videos/Landing.webm` plus the existing `logo-dark.webp`, `logo-light.webp` and `QR-LandingPage.webp`; all referenced assets are present. No `parking-hero.webp` reference exists.
+- [x] Landing page included in the axe-core audit and responsive overflow check; both pass (`tests/test_a11y.py`, `tests/test_browsers.py`).
 
 ## Phase 9 — Phase 2 (Oracle APEX/ORDS) — complete
 
@@ -147,6 +147,8 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Deploy `oracle/12_audit_log.sql` in SQL Developer and wire `GET /api/system/super-admin/audit-log` into the System page. Direct ORDS GET and Flask route both returned `200` with 14 audit rows.
 - [x] Record the backend state in `audit_logs`: a `WRITE_BACKEND_CHANGE` to `OIC` by `pawan.simha`. Reads, login and system controls stay on ORDS.
 - [x] Close the Flask→OIC evidence gap with a live no-op profile write: `PATCH /api/auth/me` from a Super Admin Flask session returned `200` with `WRITE_BACKEND=OIC`, one OIC call recorded and zero ORDS PATCH calls; name unchanged. See `test-results.md`.
-- [ ] Browser/accessibility suites are not restored in this checkout; everything else in this phase is done.
+- [x] Browser/accessibility suites restored against the ORDS-backed app using a fake-ORDS live server (`tests/browser_support.py`): 6 e2e, 2 axe (landing + 18 pages), 3 cross-engine checks. Final browser rerun `11 passed in 137.55s`; final full suite `137 passed in 120.10s`; see `test-results.md`.
+- [x] Original idle timeout recovered from the audit log: 20 minutes before the INT04 test changed it to 15. The current value stays at 15 because changing it is a product decision. See `test-results.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
+- [ ] Retire unused standalone `QSPARK GET TRIGGER` — recommendation recorded; needs user action in the OIC console after confirming no external caller.
 
 Do not add Phase 3+ work unless explicitly requested.
