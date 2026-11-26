@@ -41,7 +41,7 @@ APP_ENV=production
 SECRET_KEY=<64 hex chars>
 ORDS_BASE_URL=https://<host>/ords/nov_2026_batch
 QSPARK_INTERNAL_TOKEN=<shared internal token for ORDS auth/login>
-SESSION_TIMEOUT=3600
+SESSION_TIMEOUT=1800
 MAX_CONTENT_LENGTH=1048576
 SESSION_COOKIE_SECURE=1
 

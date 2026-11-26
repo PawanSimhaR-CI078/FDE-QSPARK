@@ -1,6 +1,6 @@
 # QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. Flask cutover implemented 2026-11-26: writes follow the stored/env `WRITE_BACKEND`, with ORDS retained for reads and recovery controls. CEH stays on INT01 only by user decision; INT02–INT08 wiring remains deferred. Remaining: INT01 blank `user` CEH mapping and confirmation that IAM accepts OAuth for the REST triggers. Q9 `instance_id` resolved.
+Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. Flask cutover implemented 2026-11-26: writes follow the stored/env `WRITE_BACKEND`, with ORDS retained for reads and recovery controls. CEH stays on INT01 only by user decision; INT02–INT08 wiring remains deferred. Remaining: INT01 blank `user` CEH mapping. IAM OAuth acceptance for the REST triggers was verified 2026-11-26; Q9 `instance_id` resolved.
 Updated: 2026-11-26
 Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
@@ -217,7 +217,7 @@ All 10 trigger operations and all 10 invoke/response Map pairs are built, activa
 - `PUT /super-admin/slots/{slot_id}` — slot 258 `MAINTENANCE` then restored to `ACTIVE`. First Postman call returned 405 because the trigger operation had been saved with the wrong verb; correcting it to `PUT` and re-activating fixed it.
 - `DELETE /super-admin/slots/{slot_id}` — slot 258, `Slot deactivated`.
 - `POST /super-admin/bookings/{ref}/cancel` — ref `QSP-20261124-053810433007-61001DA3` → `CANCELLED`, `refund_amount:10`; retry correctly returned 409 `Only HELD or CONFIRMED bookings can be cancelled`.
-- `PATCH /system/super-admin/session` — `{"idle_timeout_minutes":15}`; the original setting was not recorded before the test.
+- `PATCH /system/super-admin/session` — `{"idle_timeout_minutes":15}`; the original setting was not recorded before the test and was recovered later as 20 from the audit log.
 - `PATCH /system/super-admin/system/status` — `OFFLINE` then restored to `ONLINE`.
 
 Build rule confirmed here: tick *Add and review parameters* only when the resource URI contains `{param}`; no-body operations omit *Configure a request payload*.
@@ -298,4 +298,4 @@ Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` se
 
 **D. CEH wiring (new org dependency).** `COMMON_ERROR_HANDLER` V1.0.1 is wired into all three INT01 handlers with literal App Name `QSPARK`; real-fault logging verified in `common_error_log` row 88. INT02–INT08 are intentionally not wired (user decision 2026-11-25) — do not add CEH handlers there unless explicitly requested. On 2026-11-25 the CEH owner registered the recipient for App Name `QSPARK`; a forced INT01 `book` fault produced log row 128 (`QSPARK | 406`) and an email to `pawan.simha@conneqtiongroup.com`, so CEH email delivery is confirmed. That row also resolved Q9: `user`/`instance_id` both mapped from `$tracking_var_3` and logged `1`, whereas real OIC instance ids look like `A05__ujKEfGnauXizVD_8w`. `instance_id` was switched to the `Integration Metadata → Runtime Details → Instance ID` source in all three INT01 CEH maps; forced faults produced rows 130/131 with real ids (`yUht7OjOEfGnauXizVD_8w`, `2Vyjx-jOEfGSG7t0hlSRHQ`) and email delivery. Both rows have blank `CREATED_BY`, so fix the `user` mapping in all three maps before wiring the seven remaining integrations. Use the same metadata source for `instance_id`.
 
-**E. Docs / cleanup.** Endpoint URLs and verification results recorded for all 8 integrations. Recommendation: retire standalone `QSPARK GET TRIGGER` after the user confirms no external caller; no QSPARK code or integration uses it. The original `idle_timeout_minutes` was 20, recovered from the 2026-11-25 `SESSION_TIMEOUT_CHANGE` audit row; the current stored value is 15. Restoring 20 is a product decision, not an agent change.
+**E. Docs / cleanup.** Endpoint URLs and verification results recorded for all 8 integrations. Recommendation: retire standalone `QSPARK GET TRIGGER` after the user confirms no external caller; no QSPARK code or integration uses it. The original `idle_timeout_minutes` was 20, recovered from the 2026-11-25 `SESSION_TIMEOUT_CHANGE` audit row; the current stored value is 15. Restoring 20 is a product decision, not an agent change. Flask page sessions no longer depend on this row: `SESSION_TIMEOUT=1800` (30 minutes) drives both idle and absolute expiry in `app.py`.

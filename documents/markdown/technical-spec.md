@@ -261,7 +261,7 @@ Run commands are in `test-results.md`. No destructive browser test touches the O
 - **Token delivery**: `base.html` emits `<meta name="csrf-token" content="{{ csrf_token() }}">`; the logout form embeds a hidden `csrf_token` field. `generate_csrf` is exposed to templates via a context processor.
 - **Token transport**: `src/static/js/core/api.js` adds `X-CSRFToken` to every non-GET/HEAD/OPTIONS request. HTML posts send the hidden field.
 - **Validation**: global — every `POST/PUT/PATCH/DELETE` to an application route is checked before the view runs. No endpoint is exempted.
-- **Lifetime**: `WTF_CSRF_TIME_LIMIT = None`; the token is valid for the life of the session, and the session cookie (`PERMANENT_SESSION_LIFETIME`/`SESSION_TIMEOUT`) is what expires. `WTF_CSRF_SSL_STRICT` is enabled only when `APP_ENV=production`.
+- **Lifetime**: `WTF_CSRF_TIME_LIMIT = None`; the token is valid for the life of the session. `SESSION_TIMEOUT` is 1800 seconds in `.env.example`; `_current_user()` clears a page session after that many seconds from login or since the last page request. API routes check for a session cookie only. `WTF_CSRF_SSL_STRICT` is enabled only when `APP_ENV=production`.
 - **Failure handling**: `CSRFError` → HTTP 400 with `{"error": "...", "code": 400, "csrf": true}` for API clients and an `error.html` page for navigations; the attempt is logged (method, path, reason) without secrets.
 - **Client recovery**: API callers surface `payload.error` with a reload hint instead of silently retrying.
 - **Cookies**: `HttpOnly`, `SameSite=Lax`, `Secure` only when `SESSION_COOKIE_SECURE=1` (so local HTTP development still works).

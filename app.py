@@ -84,7 +84,7 @@ def create_app():
         now = time.time()
         created = session.get("session_created_at")
         last = session.get("last_activity_at")
-        absolute_max = 20 * 60
+        absolute_max = app.config["SESSION_TIMEOUT"]
         if created is None or now - float(created) > absolute_max:
             session.clear()
             return None

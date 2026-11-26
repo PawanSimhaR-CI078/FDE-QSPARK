@@ -148,7 +148,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Record the backend state in `audit_logs`: a `WRITE_BACKEND_CHANGE` to `OIC` by `pawan.simha`. Reads, login and system controls stay on ORDS.
 - [x] Close the Flask→OIC evidence gap with a live no-op profile write: `PATCH /api/auth/me` from a Super Admin Flask session returned `200` with `WRITE_BACKEND=OIC`, one OIC call recorded and zero ORDS PATCH calls; name unchanged. See `test-results.md`.
 - [x] Browser/accessibility suites restored against the ORDS-backed app using a fake-ORDS live server (`tests/browser_support.py`): 6 e2e, 2 axe (landing + 18 pages), 3 cross-engine checks. Final browser rerun `11 passed in 137.55s`; final full suite `137 passed in 120.10s`; see `test-results.md`.
-- [x] Original idle timeout recovered from the audit log: 20 minutes before the INT04 test changed it to 15. The current value stays at 15 because changing it is a product decision. See `test-results.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
+- [x] Session lifetime set to 30 minutes: `SESSION_TIMEOUT=1800` and `app.py` uses it for the absolute cap as well as the idle check. `tests/test_session_lifetime.py` proves a 25-minute session stays valid and a 31-minute one is cleared. The stored `SESSION_IDLE_TIMEOUT` row is separate. See `test-results.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
 - [ ] Retire unused standalone `QSPARK GET TRIGGER` — recommendation recorded; needs user action in the OIC console after confirming no external caller.
 
 Do not add Phase 3+ work unless explicitly requested.

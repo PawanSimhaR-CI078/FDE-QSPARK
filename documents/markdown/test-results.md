@@ -682,3 +682,5 @@ Real defects found by the restored suites and fixed in the same change:
 The first e2e run also showed that the booking wizard's slot buttons live on step 3, not step 2; the test now completes the registration step before asserting on slots.
 
 Reference value recovered from the live audit log: `SESSION_TIMEOUT_CHANGE 20 → 15` at `2026-11-25T11:13:21` by `pawan.simha`. The original idle timeout was **20 minutes**; the current stored value is **15 minutes**. The two later rows are no-op saves (`15 → 15`).
+
+Session lifetime change (26 Nov 2026): `.env.example` now uses `SESSION_TIMEOUT=1800` (30 minutes), and `app.py` uses that value for both the idle check and the absolute page-session cap. `tests/test_session_lifetime.py` was written first and failed as expected (`1 failed, 1 passed`) because a 25-minute session was cleared by the old 20-minute cap. After the change it passed (`2 passed`). Full suite after the change: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **139 passed in 117.47s**. The stored `SESSION_IDLE_TIMEOUT` row is still 15 minutes because Flask does not read it; restoring it to 20 remains a user decision.

@@ -12,7 +12,7 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 - Send it as `X-CSRFToken: <token>`, or as a `csrf_token` form field for HTML `<form>` posts.
 - Get it from the `csrf-token` meta tag on any rendered page (`<meta name="csrf-token" content="…">`). `QS` in `src/static/js/core/api.js` reads it automatically.
-- Tokens are bound to the session and do not expire on their own; the session cookie lifetime (`SESSION_TIMEOUT`, default 3600 s) does.
+- Tokens are bound to the session and do not expire on their own. Authenticated pages clear the session after `SESSION_TIMEOUT` seconds (1800 in `.env.example`) from login, or after the same period without a page request. API routes check for a session cookie only, so an expired session is cleared on the next page load.
 - Rejection: HTTP 400, `{"error": "Your form session expired or the security token is missing. Reload the page and try again.", "code": 400, "csrf": true}`. No endpoint is exempt.
 - The exception is the test suite: the shared pytest fixture sets `WTF_CSRF_ENABLED = False`; `tests/test_security.py` exercises tokens with CSRF enabled.
 
@@ -61,7 +61,7 @@ All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-
 - `POST /super-admin/floors` body `{floor_code}`; `PUT /super-admin/floors/{floor_id}` body `{floor_status,floor_code}`; `DELETE /super-admin/floors/{floor_id}` no body, soft delete, 409 when bookings exist.
 - `POST /super-admin/floors/{floor_id}/slots` body `{slot_number,vehicle_type_id}`; `PUT /super-admin/slots/{slot_id}` body `{slot_number,vehicle_type_id,control_status}`; `DELETE /super-admin/slots/{slot_id}` no body, soft delete. Slot `MAINTENANCE`/`INACTIVE` and slot/floor delete return 409 with active bookings.
 - `POST /super-admin/bookings/{ref}/cancel` no body — cancels HELD/CONFIRMED, returns `refund_amount`, posts refund and revenue reversal; a second cancel returns business 409.
-- `PATCH /system/super-admin/session` body `{idle_timeout_minutes}` (5,10,15,20); `PATCH /system/super-admin/system/status` body `{system_status}` (`ONLINE|OFFLINE`).
+- `PATCH /system/super-admin/session` body `{idle_timeout_minutes}` (5,10,15,20); `PATCH /system/super-admin/system/status` body `{system_status}` (`ONLINE|OFFLINE`). The stored idle setting is admin/audit metadata; Flask page sessions use `SESSION_TIMEOUT` from `.env` and do not read this row.
 - `GET /system/super-admin/audit-log` — read-only list of the latest 20 system-control audit rows (see "System control" below); deployed with `oracle/12_audit_log.sql`.
 - Template parameter names are `user_id`, `floor_id`, `slot_id`, `ref` — not `{id}`. No-body operations send no body and no `Content-Type`.
 
