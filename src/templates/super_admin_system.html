@@ -223,10 +223,25 @@
   }
 
   async function loadAudit() {
+    var rows = document.getElementById('auditRows');
     try {
-      document.getElementById('auditRows').innerHTML = U.emptyRow(5, 'Status changes are recorded in audit_logs but are not viewable here yet.');
+      var d = await QS.get('/api/system/super-admin/audit-log');
+      var items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) {
+        rows.innerHTML = U.emptyRow(5, 'No system changes recorded yet.');
+        return;
+      }
+      rows.innerHTML = items.map(function (item) {
+        return '<tr>' +
+          '<td class="px-4 py-3">' + U.esc(item.created_at || '') + '</td>' +
+          '<td class="px-4 py-3">' + U.esc(item.action_type || '') + '</td>' +
+          '<td class="px-4 py-3 break-all">' + U.esc(item.old_values || '—') + '</td>' +
+          '<td class="px-4 py-3 break-all">' + U.esc(item.new_values || '—') + '</td>' +
+          '<td class="px-4 py-3">' + U.esc(item.actor || '—') + '</td>' +
+          '</tr>';
+      }).join('');
     } catch (err) {
-      document.getElementById('auditRows').innerHTML = U.emptyRow(5, U.esc(err.message));
+      rows.innerHTML = U.emptyRow(5, U.esc(err.message));
     }
   }
 

@@ -607,4 +607,17 @@ Real OIC trigger verified (26 Nov 2026): `PATCH .../QSPARK_AUTH_V1/1.0/auth/me` 
 
 Still pending: one live Flask-to-OIC write, browser/a11y suites, and token rotation.
 
-The implementation was committed and pushed on 26 Nov 2026 as `b06d6a8` (`Add runtime OIC write backend with Super Admin step-up switch`). Full suite before commit: `123 passed in 9.47s`. No `.env` or `.db` file was staged.
+The implementation was committed and pushed on 26 Nov 2026 as `b06d6a8` (`Add runtime OIC write backend with Super Admin step-up switch`). Full suite before commit: `123 passed in 9.47s`. No `.env` or `.db` file was staged. A follow-up doc-only commit `35e78a9` was also pushed.
+
+## System-change audit viewer (26 Nov 2026)
+
+The "Recent system changes" table on the Super Admin System page was a placeholder (`loadAudit()` wrote a static message; no API call). Added a read-only GET path; no OIC involvement.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_audit_log.py -q -p no:cacheprovider` | **3 passed** in 0.70s (test first failed 404/403 before implementation) |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | **126 passed** in 12.66s |
+
+Files: `oracle/12_audit_log.sql` (new additive ORDS GET template/handler), `src/api/system.py` (`GET /api/system/super-admin/audit-log`, `SUPER_ADMIN` guard), `src/templates/super_admin_system.html` (`loadAudit()` now calls the API), `tests/test_audit_log.py` (new), `documents/markdown/api.md`. Tailwind rebuilt after the template change.
+
+The ORDS script is a manual SQL Developer deploy by the user; the Flask route returns 503-style errors until it is run. The handler re-checks `SUPER_ADMIN` from `qspark_users.role`, so the `?actor_role=` query value cannot be spoofed.

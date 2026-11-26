@@ -81,6 +81,15 @@ def get_write_backend():
     return ords_response((status_code, body))
 
 
+@system_bp.get("/super-admin/audit-log")
+@require_role("SUPER_ADMIN")
+def get_audit_log():
+    actor_user_id, actor_role = actor_from_session()
+    status_code, body = ords_get("api/system/super-admin/audit-log",
+                                 actor_user_id=actor_user_id, actor_role=actor_role)
+    return ords_response((status_code, body))
+
+
 @system_bp.patch("/super-admin/write-backend")
 @require_role("SUPER_ADMIN")
 def set_write_backend():

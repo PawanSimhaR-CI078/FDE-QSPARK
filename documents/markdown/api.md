@@ -346,6 +346,12 @@ When OFFLINE: customers cannot hold/confirm bookings (503); Super Admin retains 
 - 200: `{write_backend}`; 400 invalid value; 403 `{error: "Confirmation failed", code: 403}` when the word or fresh password check fails
 - Always proxied to ORDS so a broken OIC cannot lock the Super Admin out. A `WRITE_BACKEND_CHANGE` audit row is appended only when the stored value changes.
 
+### GET /api/system/super-admin/audit-log
+- Roles: SUPER_ADMIN only
+- 200: `{items: [{created_at, action_type, old_values, new_values, actor}]}` — latest 20 system-control audit rows (`SYSTEM_ONLINE`, `SYSTEM_OFFLINE`, `WRITE_BACKEND_CHANGE`, `SESSION_TIMEOUT_CHANGE`, `PAGE_ACCESS_CHANGE`), newest first. `actor` is the username joined from `created_by`; null values render as JSON null.
+- 503 when `oracle/12_audit_log.sql` has not been deployed (ORDS 404). 403 for any other role, enforced by Flask and re-checked in Oracle against `users.role` (the `?actor_role=` query value is never trusted).
+- Read only; always proxied to ORDS, never sent to OIC.
+
 ### GET /api/system/page-access
 - Roles: SUPER_ADMIN only
 - 200: `{items: [{page_key, role, enabled: "ON"|"OFF", updated_at, updated_by}]}` — stored rows only; a missing pair means ON.
