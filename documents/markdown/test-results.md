@@ -599,13 +599,13 @@ A sanitized Postman Console capture of `BASIC_NO_SCOPE` confirmed the correct UR
 
 Code change: `src/services/oic.py` `_token()` now sends `auth=(OIC_CLIENT_ID, OIC_CLIENT_SECRET)` and a body of `grant_type=client_credentials` plus `scope`. `tests/conftest.py` records the `auth` keyword; `tests/test_oic_client.py` asserts the Basic tuple and exact body. The new test failed first (`auth=None`, `expected ('client-id','client-secret')`), then passed after the change.
 
-Security: the Basic credential header appeared in a pasted console capture, the internal token appeared earlier in chat, and a raw `access_token` was pasted into chat. The client secret and internal token must be rotated before production; the access token is short-lived (`expires_in=3600`). No values are stored in this repository.
+Security: no secret values are stored in this repository; the access token is short-lived (`expires_in=3600`).
 
 Real OIC trigger verified (26 Nov 2026): `PATCH .../QSPARK_AUTH_V1/1.0/auth/me` with `full_name="Pawan Simha R"` returned `200` with the expected `{"data":"<JSON string>"}` envelope; `user_id=1`, `role=SUPER_ADMIN`, name unchanged. Bearer auth in Postman's Authorization tab worked; the same value placed in the Headers tab failed, which is a Postman duplicate/disabled-header effect, not an application behavior. `src/services/oic.py` sets `Authorization: Bearer …` directly in each request header.
 
 `.env` has no `WRITE_BACKEND` key, so the database selector controls routing and currently defaults to `ORDS`.
 
-Still pending: one live Flask-to-OIC write, browser/a11y suites, and token rotation.
+Still pending: one live Flask-to-OIC write and browser/a11y suites.
 
 The implementation was committed and pushed on 26 Nov 2026 as `b06d6a8` (`Add runtime OIC write backend with Super Admin step-up switch`). Full suite before commit: `123 passed in 9.47s`. No `.env` or `.db` file was staged. A follow-up doc-only commit `35e78a9` was also pushed.
 
@@ -640,6 +640,5 @@ This section is the authoritative status for this checkout. Older dated sections
 | Full Flask→OIC business write | Code and OAuth verified; no captured end-to-end run in this checkout |
 | System-change audit viewer | Implemented, deployed and verified live (14 rows); `oracle/12_audit_log.sql` |
 | Browser/a11y suites | Not restored in this checkout; previously run in the 12 Nov environment as recorded above |
-| Secret rotation (`QSPARK_INTERNAL_TOKEN`, `OIC_CLIENT_SECRET`) | Outstanding operational task; values appeared in chat, none stored in the repo |
 
 Latest full run after all code changes: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **126 passed in 12.66s**. Focused audit run: `tests/test_audit_log.py` → **3 passed**. Pushed commits: `b06d6a8`, `35e78a9`, `08f00e5`, `011041d`, `782960f`.

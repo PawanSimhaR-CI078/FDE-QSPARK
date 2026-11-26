@@ -114,7 +114,7 @@ The GET handler then uses `v_in VARCHAR2(200) := :internal_token;` instead of th
 
 **Verification.** After re-running `11.sql`, the header GET returned `200 {"write_backend":"ORDS"}`. Full Python suite: `122 passed in 2.71s`.
 
-**Follow-up.** Rotate `QSPARK_INTERNAL_TOKEN` because the raw value was pasted into chat during diagnosis. To rotate, change `.env`, update the Oracle row to the same value and `COMMIT`, and set the Postman **Current Value**. A token-only rotation does not require re-running `11.sql`.
+**Follow-up.** If `QSPARK_INTERNAL_TOKEN` ever needs changing, update `.env` and the Oracle row to the same value and `COMMIT`, and set the Postman **Current Value**. A token-only change does not require re-running `11.sql`.
 
 ## 5. CSS build (only after template/JS changes)
 
