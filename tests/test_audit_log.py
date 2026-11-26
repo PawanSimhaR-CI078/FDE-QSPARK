@@ -35,3 +35,4 @@ def test_audit_read_is_wired_in_sql_and_page():
     assert "api/system/super-admin/audit-log" in sql
     assert "'SUPER_ADMIN'" in sql
     assert "QS.get('/api/system/super-admin/audit-log')" in page
+    assert "'actor'       VALUE u.username) RETURNING CLOB" in sql

@@ -40,9 +40,9 @@ BEGIN
   SELECT JSON_ARRAYAGG(JSON_OBJECT(
            'created_at'  VALUE TO_CHAR(a.created_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
            'action_type' VALUE a.action_type,
-           'old_values'  VALUE a.old_values NULL ON NULL,
-           'new_values'  VALUE a.new_values NULL ON NULL,
-           'actor'       VALUE u.username NULL ON NULL) RETURNING CLOB)
+           'old_values'  VALUE a.old_values,
+           'new_values'  VALUE a.new_values,
+           'actor'       VALUE u.username) RETURNING CLOB)
     INTO v_items
     FROM (SELECT created_at, action_type, old_values, new_values, created_by
             FROM qspark_audit_logs
