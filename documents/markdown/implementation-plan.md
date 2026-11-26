@@ -149,6 +149,6 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Close the Flask→OIC evidence gap with a live no-op profile write: `PATCH /api/auth/me` from a Super Admin Flask session returned `200` with `WRITE_BACKEND=OIC`, one OIC call recorded and zero ORDS PATCH calls; name unchanged. See `test-results.md`.
 - [x] Browser/accessibility suites restored against the ORDS-backed app using a fake-ORDS live server (`tests/browser_support.py`): 6 e2e, 2 axe (landing + 18 pages), 3 cross-engine checks. Final browser rerun `11 passed in 137.55s`; final full suite `137 passed in 120.10s`; see `test-results.md`.
 - [x] Session lifetime set to 30 minutes: `SESSION_TIMEOUT=1800` and `app.py` uses it for the absolute cap as well as the idle check. `tests/test_session_lifetime.py` proves a 25-minute session stays valid and a 31-minute one is cleared. The stored `SESSION_IDLE_TIMEOUT` row is separate. See `test-results.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
-- [ ] Retire unused standalone `QSPARK GET TRIGGER` — recommendation recorded; needs user action in the OIC console after confirming no external caller.
+- [x] Retire unused standalone `QSPARK GET TRIGGER` — user confirmed completion on 26 Nov 2026; live UI recheck found no connection under that name. No QSPARK code or integration uses it.
 
 Do not add Phase 3+ work unless explicitly requested.
