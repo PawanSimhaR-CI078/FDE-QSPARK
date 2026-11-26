@@ -625,3 +625,21 @@ The ORDS script is a manual SQL Developer deploy by the user; the Flask route re
 Live verification after deploy: first handler version returned `HTTP 555 / ORDS-25001` (PL/SQL compile failure from inner `JSON_OBJECT(... RETURNING CLOB)` inside `JSON_ARRAYAGG`). Fixed by keeping `RETURNING CLOB` only on the outer aggregate, matching `08b`/`08e`; re-deployed and re-checked:
 - Direct ORDS GET `?actor_user_id=1&actor_role=SUPER_ADMIN` → `200`, `items=14`, newest `WRITE_BACKEND_CHANGE` `ORDS→OIC` by `pawan.simha`.
 - Flask test client with an injected SUPER_ADMIN session hitting `GET /api/system/super-admin/audit-log` → `200`, `items=14`. No password or token values were printed.
+
+## Current state (26 Nov 2026) — supersedes older "pending" notes
+
+This section is the authoritative status for this checkout. Older dated sections above are historical evidence; where they say "not implemented", "not verified" or "pending", the status below wins.
+
+| Area | Status |
+|---|---|
+| Role/auth, CSRF, headers, production secret guard | Implemented; `tests/test_security.py` |
+| Booking, wallet, QR, financial reconciliation | Implemented and tested; `tests/test_financial.py`, `tests/test_booking_safety.py`, `tests/test_qr_flow.py` |
+| Oracle/ORDS datastore, 11 tables, ORDS module v3 | Implemented and deployed; `oracle/01`–`08e` scripts |
+| Runtime `ORDS`/`OIC` write selector with Super Admin step-up | Implemented, deployed and verified; `oracle/11_write_backend_setting.sql` |
+| IAM OAuth (`client_credentials`, Basic auth + scope) and direct OIC trigger | Verified live 26 Nov 2026; `src/services/oic.py` |
+| Full Flask→OIC business write | Code and OAuth verified; no captured end-to-end run in this checkout |
+| System-change audit viewer | Implemented, deployed and verified live (14 rows); `oracle/12_audit_log.sql` |
+| Browser/a11y suites | Not restored in this checkout; previously run in the 12 Nov environment as recorded above |
+| Secret rotation (`QSPARK_INTERNAL_TOKEN`, `OIC_CLIENT_SECRET`) | Outstanding operational task; values appeared in chat, none stored in the repo |
+
+Latest full run after all code changes: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **126 passed in 12.66s**. Focused audit run: `tests/test_audit_log.py` → **3 passed**. Pushed commits: `b06d6a8`, `35e78a9`, `08f00e5`, `011041d`, `782960f`.

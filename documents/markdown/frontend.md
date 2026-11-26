@@ -36,7 +36,7 @@ The ticket card (`.ticket*` classes in `app.css`) is the same layout as the land
 
 Ticket content rules: the header is always "Parking Ticket" (never the reference); the reference appears once at the bottom with a copy button; the booking date and "Booked slot 07:00 – 15:00" are shown instead of ambiguous Entry/Exit labels; live gate activity is labelled "Actual Check-in"; CONFIRMED tickets add "Valid until <time>". Values are sans-serif with tabular numerals and `white-space: nowrap`. Tapping the QR opens a full-screen enlargement dialog (brightness is browser-controlled, not settable from JS). The Close action is secondary and Download is primary.
 
-Page-to-API mapping is documented per route in `markdown/api.md`.
+Page-to-API mapping is documented per route in `markdown/api.md`. The Super Admin System page (`super_admin_system.html`) loads three read-only endpoints: `/api/system/status`, `/api/system/super-admin/write-backend` and `/api/system/super-admin/audit-log`; the last one fills the "Recent system changes" table with real rows (action, before/after values, actor). Both sensitive toggles share one page-level step-up dialog and strip the password/confirmation word before forwarding the business field.
 
 ## CSS build
 

@@ -6,6 +6,8 @@
 >
 > **Last refreshed:** 2026-11-15 (after analytics heat-map, charts, slot hover tooltip, and revenue-report fixes).
 
+> **Historical reference.** For the current contract use `markdown/api.md`, `markdown/db.md`, `markdown/technical-spec.md` and `markdown/test-results.md`; this file is not updated for the 26 Nov 2026 write-backend switch or audit viewer.
+
 ---
 
 ## Table of Contents

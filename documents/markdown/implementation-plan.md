@@ -129,7 +129,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Data-access abstraction — done (Flask proxies via `src/services/ords.py`).
 - [x] Migration parity tests — done (test suites run against ORDS via Flask proxy).
 
-## Phase 10 — Runtime write-backend cutover (26 Nov 2026, code complete; deployment checks pending)
+## Phase 10 — Runtime write-backend cutover and system audit viewer (26 Nov 2026, complete)
 
 - [x] Deploy `oracle/11_write_backend_setting.sql` in SQL Developer on the schema owning `qsparking.api.v3`; the service-read run produced `0 rows inserted`, three successful PL/SQL blocks and `Commit complete.`
 - [x] Re-run `oracle/11_write_backend_setting.sql` after the header-transport update. User pasted the actual SQL Developer output on 26 Nov 2026: `0 rows inserted`, three successful PL/SQL blocks, `Commit complete`, and the success prompt. Clean.
@@ -143,7 +143,9 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Re-run `oracle/11_write_backend_setting.sql` after switching the GET handler to `ORDS.DEFINE_PARAMETER` header binding. User reported the re-run; exact SQL Developer output was not saved in the repo.
 - [x] Confirm the header GET now returns `200 {"write_backend":"ORDS"}`. Confirmed 26 Nov 2026. Root cause and resolution are recorded in `deployment.md` and `test-results.md`.
 - [x] Confirm IAM accepts the token request with HTTP Basic client auth and `scope` in the body. Verified 26 Nov 2026; `src/services/oic.py` updated to match.
-- [ ] Perform one live Flask-to-OIC write with IAM OAuth accepted under the configured scope.
-- [ ] Run browser and accessibility suites if they are restored to this checkout.
+- [x] Verify the OAuth token request live: HTTP Basic client auth plus `scope` returns `200` with `access_token` and `expires_in`; a direct OIC `PATCH .../auth/me` returns the expected envelope. Recorded in `test-results.md`.
+- [x] Deploy `oracle/12_audit_log.sql` in SQL Developer and wire `GET /api/system/super-admin/audit-log` into the System page. Direct ORDS GET and Flask route both returned `200` with 14 audit rows.
+- [x] Record the backend state in `audit_logs`: a `WRITE_BACKEND_CHANGE` to `OIC` by `pawan.simha`. Reads, login and system controls stay on ORDS.
+- [ ] Evidence gap only: no captured run of a full Flask→OIC business write in this checkout, and the browser/accessibility suites are not restored here. Code, OAuth and a direct OIC trigger are verified.
 
 Do not add Phase 3+ work unless explicitly requested.

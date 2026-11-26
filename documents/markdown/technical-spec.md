@@ -19,6 +19,13 @@
 - OIC authentication uses OAuth `client_credentials` (`OIC_TOKEN_URL`, `OIC_CLIENT_ID`, `OIC_CLIENT_SECRET`, `OIC_SCOPE`), a monotonic token cache with a 60-second safety margin and one retry on HTTP 401. Requests send `Authorization: Bearer …`, `X-QSPARK-Actor-Id` when an actor exists, and `X-QSPARK-Internal-Token` where required; `actor_role` is never forwarded. IAM accepts this endpoint only with HTTP Basic client auth and `scope` in the form body; client id and secret in the body return `401`, and omitting `scope` returns `400 invalid_request`. Verified live on 26 Nov 2026.
 - Super Admin changes to system status or write backend require a fresh exact-word confirmation and password check through `authenticate_user()` inside the same request. The outgoing business body contains only `system_status` or `write_backend`; `confirm_word` and `password` are stripped before any backend call. No password, hash or step-up flag is stored in the session or logs.
 
+### 1.2 System-change audit viewer (implemented and deployed 26 Nov 2026)
+
+- `GET /api/system/super-admin/audit-log` is a read-only ORDS proxy for the latest 20 rows in `QSPARK_AUDIT_LOGS` whose `action_type` is `SYSTEM_ONLINE`, `SYSTEM_OFFLINE`, `WRITE_BACKEND_CHANGE`, `SESSION_TIMEOUT_CHANGE` or `PAGE_ACCESS_CHANGE`, newest first, with the actor joined from `QSPARK_USERS.created_by`.
+- `oracle/12_audit_log.sql` adds one template and one GET handler; it never changes an existing handler. Oracle re-reads `users.role` for `SUPER_ADMIN` instead of trusting the forwarded `?actor_role=` value. Flask enforces the same role before proxying. No OIC operation is involved.
+- The System page `loadAudit()` calls this endpoint and renders action, old/new values and actor; an empty table means no matching rows, not a placeholder.
+- Deployed and verified live on 26 Nov 2026: direct ORDS GET and the Flask route both returned `200` with 14 rows.
+
 ## 2. Logical architecture
 
 ```mermaid

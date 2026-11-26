@@ -6,6 +6,8 @@ There are **11 tables**. There is no `payments` table (the wallet *is* the payme
 record), no `error_logs` table (errors are logged to the application log), and no
 `vehicles`, `qr_codes`, `admins`, `customers` or `super_admins` tables.
 
+> **Historical reference.** The 26 Nov 2026 runtime write-backend selector and audit-read endpoint are documented in `markdown/technical-spec.md` and `markdown/api.md`; the table set is unchanged.
+
 Every table ends with the six mandatory columns, in this exact order:
 `created_by`, `created_at`, `updated_by`, `updated_at`, `reserved1`, `reserved2`.
 There are only **two** reserved columns.

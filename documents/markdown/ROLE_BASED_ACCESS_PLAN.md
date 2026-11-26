@@ -5,6 +5,8 @@ audited, with an effective-access preview.
 
 Status legend: `[ ]` planned · `[x]` done · `[!]` blocked on a manual step.
 
+> **Plan snapshot.** The page-access matrix was completed and deployed; the current contract is in `markdown/api.md` and verification in `markdown/test-results.md`.
+
 ---
 
 ## 1. Scope

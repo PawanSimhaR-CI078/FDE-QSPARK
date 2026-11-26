@@ -62,6 +62,7 @@ All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-
 - `POST /super-admin/floors/{floor_id}/slots` body `{slot_number,vehicle_type_id}`; `PUT /super-admin/slots/{slot_id}` body `{slot_number,vehicle_type_id,control_status}`; `DELETE /super-admin/slots/{slot_id}` no body, soft delete. Slot `MAINTENANCE`/`INACTIVE` and slot/floor delete return 409 with active bookings.
 - `POST /super-admin/bookings/{ref}/cancel` no body — cancels HELD/CONFIRMED, returns `refund_amount`, posts refund and revenue reversal; a second cancel returns business 409.
 - `PATCH /system/super-admin/session` body `{idle_timeout_minutes}` (5,10,15,20); `PATCH /system/super-admin/system/status` body `{system_status}` (`ONLINE|OFFLINE`).
+- `GET /system/super-admin/audit-log` — read-only list of the latest 20 system-control audit rows (see "System control" below); deployed with `oracle/12_audit_log.sql`.
 - Template parameter names are `user_id`, `floor_id`, `slot_id`, `ref` — not `{id}`. No-body operations send no body and no `Content-Type`.
 
 The Flask runtime switch now maps these INT04 operations, except the system-control writes listed under "System control", which stay on ORDS.

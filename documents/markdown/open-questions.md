@@ -12,6 +12,9 @@ The CDN script was removed. Tailwind v3.4.17 is compiled by the standalone `tool
 `.\tools\tailwindcss.exe -c tailwind.config.js -i src\static\css\tailwind.input.css -o src\static\css\tailwind.css --minify`
 No Node/npm, no bundler, no framework.
 
+### Q10. System-change audit viewer — RESOLVED (26 Nov 2026)
+`oracle/12_audit_log.sql` adds a read-only ORDS GET handler returning the latest 20 system-control audit rows. `GET /api/system/super-admin/audit-log` is Super Admin only; the System page table now renders real rows instead of the placeholder, including action, before/after values and actor. Oracle re-checks `users.role`, so the query actor value is not trusted. No OIC change is involved. Verified live: ORDS GET and Flask route both returned `200` with 14 rows.
+
 ### Q7. Physical QR scanning — BLOCKED, not a business question
 The camera path uses `getUserMedia` and the same `/api/qr/scan` backend as manual entry. No camera device is available in this environment, so real-device scanning is untested. Manual reference entry works and is validated server-side, but it is not cryptographic QR proof. Recorded in `test-results.md`.
 
@@ -87,6 +90,6 @@ CEO directive relayed by the user: **every procedure, table, view and database o
 
 **Implementation decision (26 Nov 2026, user-confirmed scope):** the selector lives in `qspark_system_settings.WRITE_BACKEND` with an environment hard override, not in env alone, so a Super Admin can switch without a redeploy. Login/re-auth, page access, system status and the selector itself remain on ORDS for recovery; other writes follow the selector. Flask calls only the 31 pass-through operations on `INT03`–`INT08`; `INT01` is not called from Flask because it holds and confirms together and breaks the existing frontend contract. IAM accepts the `client_credentials` grant only with HTTP Basic client auth and `scope` in the body; `src/services/oic.py` was updated to match on 26 Nov 2026.
 
-**Transport decision (26 Nov 2026):** the step-up password and confirmation word are stripped after the server gate and never forwarded to ORDS or OIC. Flask reads the stored selector with `X-QSPARK-Internal-Token` in the request header, not in the URL query string. ORDS binds that header with `ORDS.DEFINE_PARAMETER` after live testing showed the OWA CGI variable was not reaching the handler. The user re-ran `oracle/11_write_backend_setting.sql` after the binding change, and the header GET then returned `200 {"write_backend":"ORDS"}`. The IAM token endpoint was verified live with Basic client auth and scope; one live Flask-to-OIC write is still unverified.
+**Transport decision (26 Nov 2026):** the step-up password and confirmation word are stripped after the server gate and never forwarded to ORDS or OIC. Flask reads the stored selector with `X-QSPARK-Internal-Token` in the request header, not in the URL query string. ORDS binds that header with `ORDS.DEFINE_PARAMETER` after live testing showed the OWA CGI variable was not reaching the handler. The user re-ran `oracle/11_write_backend_setting.sql` after the binding change, and the header GET then returned `200 {"write_backend":"ORDS"}`. The IAM token endpoint and a direct OIC trigger were verified live; a full Flask-to-OIC business write was not captured in this checkout. The system-change audit viewer was deployed and verified on 26 Nov 2026.
 
 No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project-spec.md`, `technical-spec.md` and the code in the same change.

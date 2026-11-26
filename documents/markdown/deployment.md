@@ -79,6 +79,7 @@ Run the ORDS schema scripts in SQL Developer as the `NOV_2026_BATCH` schema owne
 8. `oracle/08d_ords_auth.sql` — auth handler
 9. `oracle/08e_ords_page_access.sql` — page-access matrix handler
 10. `oracle/11_write_backend_setting.sql` — `WRITE_BACKEND` seed plus GET/PATCH handlers and the `X-QSPARK-Internal-Token` header parameter for the Super Admin selector. Re-run this script if it was deployed before the 2026-11-26 header-binding update. The GET handler now binds the header with `ORDS.DEFINE_PARAMETER`; older deployed versions read `?internal_token=` or OWA CGI variables and must be replaced before relying on DB-backed `OIC` mode.
+11. `oracle/12_audit_log.sql` — additive GET handler `api/system/super-admin/audit-log` for the System page "Recent system changes" table. Deployed 26 Nov 2026; re-running is safe (template/handler replace in place).
 
 Handlers live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`.
 
@@ -190,4 +191,6 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 | Writes fail with 502 `OIC operation not mapped` | The Flask path is outside the 31-operation pass-through registry; use ORDS or add a mapped operation after approval |
 | Switch controls show "Managed by environment" | `WRITE_BACKEND` is set in `.env`; clear it and restart to let the Super Admin manage the stored value |
 | Unstyled page | `src/static/css/tailwind.css` missing/empty — rebuild it (step 5) |
+| "Recent system changes" shows a network error | `oracle/12_audit_log.sql` not deployed (ORDS 404) — run step 11 |
+| Audit GET returns ORDS 555 | Handler compile error; check that `RETURNING CLOB` is only on the outer `JSON_ARRAYAGG`, then re-run step 11 |
 | `qrcode`/Pillow import error | `pip install -r requirements.txt` in the active venv |

@@ -1,7 +1,7 @@
 # QSPARK Smart Parking System - Database Design Documentation
 
 > Cross-reference: see `database-and-api-reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-18.
-> Schema authority: `oracle/02_schema.sql` (Oracle `NOV_2026_BATCH` schema, ORDS module `qsparking.api.v3`).
+> Schema authority: `oracle/02_schema.sql` (Oracle `NOV_2026_BATCH` schema, ORDS module `qsparking.api.v3`). Where a table below still shows legacy type labels (`TEXT`, `INTEGER`, `AUTOINCREMENT`), the Oracle script is authoritative.
 
 ## Overview
 
@@ -303,6 +303,8 @@ Normal user deletion is soft deletion (`account_status = 'DELETED'`), not physic
 | updated_at | TEXT | NO | NO | | YES | datetime('now') ON UPDATE datetime('now') | |
 | reserved1 | TEXT | NO | NO | | | | nullable |
 | reserved2 | TEXT | NO | NO | | | | nullable |
+
+System-control rows are exposed read-only by `GET /api/system/super-admin/audit-log` (ORDS handler `oracle/12_audit_log.sql`, Super Admin only), which joins `created_by` to `users.username` for the actor.
 
 **Action Types:**
 - CREATE_USER, UPDATE_USER, DELETE_USER
