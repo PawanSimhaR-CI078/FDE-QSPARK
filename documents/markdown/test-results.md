@@ -605,4 +605,6 @@ Real OIC trigger verified (26 Nov 2026): `PATCH .../QSPARK_AUTH_V1/1.0/auth/me` 
 
 `.env` has no `WRITE_BACKEND` key, so the database selector controls routing and currently defaults to `ORDS`.
 
-Still pending: one live Flask-to-OIC write, browser/a11y suites, token rotation, and commit.
+Still pending: one live Flask-to-OIC write, browser/a11y suites, and token rotation.
+
+The implementation was committed and pushed on 26 Nov 2026 as `b06d6a8` (`Add runtime OIC write backend with Super Admin step-up switch`). Full suite before commit: `123 passed in 9.47s`. No `.env` or `.db` file was staged.
