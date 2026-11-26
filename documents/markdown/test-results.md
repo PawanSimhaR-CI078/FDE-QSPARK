@@ -621,3 +621,7 @@ The "Recent system changes" table on the Super Admin System page was a placehold
 Files: `oracle/12_audit_log.sql` (new additive ORDS GET template/handler), `src/api/system.py` (`GET /api/system/super-admin/audit-log`, `SUPER_ADMIN` guard), `src/templates/super_admin_system.html` (`loadAudit()` now calls the API), `tests/test_audit_log.py` (new), `documents/markdown/api.md`. Tailwind rebuilt after the template change.
 
 The ORDS script is a manual SQL Developer deploy by the user; the Flask route returns 503-style errors until it is run. The handler re-checks `SUPER_ADMIN` from `qspark_users.role`, so the `?actor_role=` query value cannot be spoofed.
+
+Live verification after deploy: first handler version returned `HTTP 555 / ORDS-25001` (PL/SQL compile failure from inner `JSON_OBJECT(... RETURNING CLOB)` inside `JSON_ARRAYAGG`). Fixed by keeping `RETURNING CLOB` only on the outer aggregate, matching `08b`/`08e`; re-deployed and re-checked:
+- Direct ORDS GET `?actor_user_id=1&actor_role=SUPER_ADMIN` → `200`, `items=14`, newest `WRITE_BACKEND_CHANGE` `ORDS→OIC` by `pawan.simha`.
+- Flask test client with an injected SUPER_ADMIN session hitting `GET /api/system/super-admin/audit-log` → `200`, `items=14`. No password or token values were printed.
