@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-header">
   <h1 class="page-title">System control</h1>
-  <p class="page-subtitle">Taking the system offline pauses new customer bookings. Staff can still scan QR codes and settle exits so nobody is stranded inside.</p>
+  <p class="page-subtitle">Control booking availability and choose where writes are sent. Reads, login and these controls stay on ORDS so the system can always be recovered.</p>
 </div>
 
 <div class="grid grid-2">
@@ -38,6 +38,24 @@
 </div>
 
 <section class="card mt-4">
+  <div class="card-header">
+    <h2 class="card-title">Write backend</h2>
+    <span class="badge badge-slate" id="backendBadge"><span class="skeleton inline-block h-4 w-16"></span></span>
+  </div>
+  <div class="card-body">
+    <p class="text-sm text-muted mb-3" id="backendHelp">Reading the stored write backend.</p>
+    <dl class="text-sm" style="display:grid;gap:0.4rem">
+      <div class="flex justify-between"><dt class="text-muted">Reads</dt><dd class="text-right">Always ORDS.</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Recovery controls</dt><dd class="text-right">Always ORDS.</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Other writes</dt><dd class="text-right">Follow the selected backend.</dd></div>
+    </dl>
+    <div class="divider"></div>
+    <button class="btn btn-secondary min-h-[44px]" type="button" id="backendBtn" disabled>Loading…</button>
+    <p class="field-error is-visible hidden mt-2" id="backendError" role="alert"></p>
+  </div>
+</section>
+
+<section class="card mt-4">
   <div class="card-header"><h2 class="card-title">Recent system changes</h2></div>
   <div class="table-wrap">
     <table class="table">
@@ -46,6 +64,31 @@
     </table>
   </div>
 </section>
+
+<dialog class="card" id="stepUpDialog" aria-labelledby="stepUpTitle" aria-describedby="stepUpMessage">
+  <div class="card-header">
+    <h2 class="card-title" id="stepUpTitle">Confirm change</h2>
+  </div>
+  <form method="dialog" class="card-body" id="stepUpForm" style="display:grid;gap:0.9rem" novalidate>
+    <p class="text-sm" id="stepUpMessage"></p>
+    <p class="field-error is-visible hidden" id="stepUpError" role="alert"></p>
+    <div>
+      <label class="label" for="stepUpWord">Type <span class="mono" id="stepUpWordHint"></span> to confirm</label>
+      <input class="input min-h-[44px]" id="stepUpWord" name="confirm_word" type="text"
+             autocomplete="off" spellcheck="false" aria-describedby="stepUpWordHint" required>
+    </div>
+    <div>
+      <label class="label" for="stepUpPassword">Your password</label>
+      <input class="input min-h-[44px]" id="stepUpPassword" name="password" type="password"
+             autocomplete="current-password" aria-describedby="stepUpPasswordHint" required>
+      <p class="hint" id="stepUpPasswordHint">Enter your account password each time. It is never stored in your session.</p>
+    </div>
+    <div class="flex justify-end" style="gap:0.6rem">
+      <button class="btn btn-secondary min-h-[44px]" type="button" id="stepUpCancel">Cancel</button>
+      <button class="btn btn-primary min-h-[44px]" type="submit" id="stepUpConfirm">Confirm</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
@@ -53,6 +96,79 @@
 (function () {
   var U = QSUI;
   var current = null;
+  var backend = null;
+  var pendingResolve = null;
+  var opener = null;
+  var dialog = document.getElementById('stepUpDialog');
+  var word = document.getElementById('stepUpWord');
+  var password = document.getElementById('stepUpPassword');
+  var error = document.getElementById('stepUpError');
+
+  function showError(el, message) {
+    el.textContent = message || 'Something went wrong.';
+    el.classList.remove('hidden');
+  }
+
+  function clearError(el) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+
+  function askConfirmation(options) {
+    return new Promise(function (resolve) {
+      pendingResolve = resolve;
+      opener = document.activeElement;
+      document.getElementById('stepUpTitle').textContent = options.title;
+      document.getElementById('stepUpMessage').textContent = options.message;
+      document.getElementById('stepUpWordHint').textContent = options.target;
+      document.getElementById('stepUpConfirm').textContent = options.confirmLabel || 'Confirm';
+      document.getElementById('stepUpConfirm').className = 'btn ' +
+        (options.danger ? 'btn-danger' : 'btn-primary') + ' min-h-[44px]';
+      dialog.dataset.target = options.target;
+      word.value = '';
+      password.value = '';
+      clearError(error);
+      dialog.showModal();
+      word.focus();
+    });
+  }
+
+  function finishConfirmation(value) {
+    var resolve = pendingResolve;
+    pendingResolve = null;
+    if (resolve) resolve(value);
+    dialog.close();
+  }
+
+  document.getElementById('stepUpForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (word.value !== dialog.dataset.target) {
+      showError(error, 'Type ' + dialog.dataset.target + ' exactly to continue.');
+      word.focus();
+      return;
+    }
+    if (!password.value) {
+      showError(error, 'Enter your password to continue.');
+      password.focus();
+      return;
+    }
+    finishConfirmation({ confirm_word: word.value, password: password.value });
+  });
+
+  document.getElementById('stepUpCancel').addEventListener('click', function () {
+    finishConfirmation(null);
+  });
+
+  dialog.addEventListener('close', function () {
+    if (pendingResolve) {
+      pendingResolve(null);
+      pendingResolve = null;
+    }
+    word.value = '';
+    password.value = '';
+    if (opener && typeof opener.focus === 'function') opener.focus();
+    opener = null;
+  });
 
   function render() {
     var badge = document.getElementById('statusBadge');
@@ -68,14 +184,41 @@
     btn.className = 'btn ' + (online ? 'btn-danger' : 'btn-primary');
   }
 
+  function renderBackend() {
+    var badge = document.getElementById('backendBadge');
+    var oic = backend === 'OIC';
+    badge.textContent = backend || 'unknown';
+    badge.className = 'badge ' + (oic ? 'badge-blue' : 'badge-green');
+    var btn = document.getElementById('backendBtn');
+    document.getElementById('backendHelp').textContent = backendLocked
+      ? 'WRITE_BACKEND is set in the environment. It cannot be changed here.'
+      : (oic ? 'Writes go through OIC. Reads and recovery stay on ORDS.'
+             : 'Writes go through ORDS. Switch to OIC only when its integrations are ready.');
+    btn.disabled = backendLocked;
+    btn.textContent = backendLocked ? 'Managed by environment'
+      : (oic ? 'Use ORDS for writes' : 'Use OIC for writes');
+  }
+
+  var backendLocked = false;
+
   async function loadStatus() {
     try {
       var d = await QS.get('/api/system/status');
       current = d.system_status;
       render();
     } catch (err) {
-      document.getElementById('statusError').textContent = err.message;
-      document.getElementById('statusError').classList.remove('hidden');
+      showError(document.getElementById('statusError'), err.message);
+    }
+  }
+
+  async function loadBackend() {
+    try {
+      var d = await QS.get('/api/system/super-admin/write-backend');
+      backend = d.write_backend;
+      backendLocked = !!d.env_override;
+      renderBackend();
+    } catch (err) {
+      showError(document.getElementById('backendError'), err.message);
     }
   }
 
@@ -83,41 +226,77 @@
     try {
       document.getElementById('auditRows').innerHTML = U.emptyRow(5, 'Status changes are recorded in audit_logs but are not viewable here yet.');
     } catch (err) {
-      document.getElementById('auditRows').innerHTML = U.emptyRow(5, err.message);
+      document.getElementById('auditRows').innerHTML = U.emptyRow(5, U.esc(err.message));
     }
   }
 
   document.getElementById('toggleBtn').addEventListener('click', async function () {
     var goingOffline = current === 'ONLINE';
     var target = goingOffline ? 'OFFLINE' : 'ONLINE';
-    var ok = await U.confirmDialog({
+    var gate = await askConfirmation({
       title: goingOffline ? 'Take the system offline' : 'Bring the system online',
       danger: goingOffline,
       confirmLabel: goingOffline ? 'Go offline' : 'Go online',
+      target: target,
       message: goingOffline
-        ? 'New customer bookings will be rejected immediately. Existing bookings, QR entry and exit keep working. Continue?'
-        : 'Customers will be able to create and confirm bookings again immediately. Continue?'
+        ? 'New customer bookings will be rejected immediately. Existing bookings, QR entry and exit keep working.'
+        : 'Customers will be able to create and confirm bookings again immediately.'
     });
-    if (!ok) return;
+    if (!gate) return;
     var btn = document.getElementById('toggleBtn');
     U.setBusy(btn, true, 'Applying…');
     var errBox = document.getElementById('statusError');
-    errBox.classList.add('hidden');
+    clearError(errBox);
     try {
-      var res = await QS.patch('/api/system/super-admin/system/status', { system_status: target });
+      var res = await QS.patch('/api/system/super-admin/system/status', {
+        system_status: target,
+        confirm_word: gate.confirm_word,
+        password: gate.password
+      });
       current = res.system_status;
+      U.setBusy(btn, false);
       render();
       U.toast('System is now ' + current + '.', 'success');
       loadAudit();
     } catch (err) {
-      errBox.textContent = err.message;
-      errBox.classList.remove('hidden');
+      showError(errBox, err.message);
       U.setBusy(btn, false);
       render();
     }
   });
 
-  loadStatus(); loadAudit();
+  document.getElementById('backendBtn').addEventListener('click', async function () {
+    var target = backend === 'OIC' ? 'ORDS' : 'OIC';
+    var gate = await askConfirmation({
+      title: 'Route writes to ' + target,
+      danger: target === 'OIC',
+      confirmLabel: 'Switch to ' + target,
+      target: target,
+      message: 'Reads, login, system status and this switch always stay on ORDS. Other writes will use ' + target + '.'
+    });
+    if (!gate) return;
+    var btn = document.getElementById('backendBtn');
+    U.setBusy(btn, true, 'Switching…');
+    var errBox = document.getElementById('backendError');
+    clearError(errBox);
+    try {
+      var res = await QS.patch('/api/system/super-admin/write-backend', {
+        write_backend: target,
+        confirm_word: gate.confirm_word,
+        password: gate.password
+      });
+      backend = res.write_backend || target;
+      U.setBusy(btn, false);
+      renderBackend();
+      U.toast('Write backend is now ' + backend + '.', 'success');
+    } catch (err) {
+      showError(errBox, err.message);
+      U.setBusy(btn, false);
+      renderBackend();
+    }
+  });
+
+  loadStatus(); loadBackend(); loadAudit();
 })();
 </script>
 {% endblock %}

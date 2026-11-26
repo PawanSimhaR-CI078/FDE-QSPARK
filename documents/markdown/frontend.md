@@ -82,6 +82,7 @@ project:
 - All HTTP goes through `QS.get/post/put/patch/del/del/download`. It sends `credentials: 'same-origin'` and `X-CSRFToken` (read from `<meta name="csrf-token">`) on every non-GET request, JSON by default, redirects to `/login?error=session_expired` on 401, and throws `Error` with `.status`, `.payload`, `.network`. Never call `fetch` directly in a page.
 - Render dynamic HTML through `U.esc()` for every interpolated value. Never inject unescaped user data.
 - Guard DOM lookups, use `U.setBusy(btn, …)` to prevent double submits, `U.confirmDialog()` for irreversible actions, `U.toast()` for outcomes.
+- On the Super Admin System control page, the step-up dialog must confirm on both Enter and the Confirm button. Its form uses `method="dialog"`, a `submit` listener calls `preventDefault()`, and the Confirm button is `type="submit"`. The static check in `tests/test_step_up_dialog.py` guards this; it is not a browser keyboard test.
 - Dates: `U.dateTime` / `U.dateOnly` parse `YYYY-MM-DD HH:MM:SS` safely. Money is formatted for display only; the server is authoritative.
 - Every data page must implement loading (skeleton), empty, business-error and network-error paths.
 

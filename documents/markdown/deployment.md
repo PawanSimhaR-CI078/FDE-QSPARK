@@ -44,12 +44,26 @@ QSPARK_INTERNAL_TOKEN=<shared internal token for ORDS auth/login>
 SESSION_TIMEOUT=3600
 MAX_CONTENT_LENGTH=1048576
 SESSION_COOKIE_SECURE=1
+
+# Optional: hard override for the runtime write backend. Leave blank to use
+# the qspark_system_settings.WRITE_BACKEND row managed by the Super Admin.
+WRITE_BACKEND=
+
+# Required only when WRITE_BACKEND=OIC. Fill these in .env from the IAM
+# consumer; never commit real values.
+OIC_BASE_URL=
+OIC_TOKEN_URL=
+OIC_CLIENT_ID=
+OIC_CLIENT_SECRET=
+OIC_SCOPE=
 ```
 
 - Generate `SECRET_KEY`: `python -c "import secrets; print(secrets.token_hex(32))"`. `APP_ENV=production` without it raises `RuntimeError` at startup by design.
 - `ORDS_BASE_URL` is the ORDS base for the `nov_2026_batch` schema, e.g. `https://ga97be9115f23e9-moviestreamworkshop.adb.ap-mumbai-1.oraclecloudapps.com/ords/nov_2026_batch`.
-- `QSPARK_INTERNAL_TOKEN` is shared with ORDS so `POST /api/auth/login` can return the password hash for verification; the hash is never exposed in API responses.
+- `QSPARK_INTERNAL_TOKEN` is shared with ORDS so `POST /api/auth/login` can return the password hash for verification; the hash is never exposed in API responses. Flask also sends it in the `X-QSPARK-Internal-Token` header when reading `WRITE_BACKEND`; ORDS binds that header with `ORDS.DEFINE_PARAMETER`. It is never placed in a URL query string. If this value changes in `.env`, update the `QSPARK_INTERNAL_TOKEN` row in `qspark_system_settings` with the same value and `COMMIT`; no `11.sql` re-run is needed for that row.
 - `SESSION_COOKIE_SECURE=1` only when the browser reaches the site over HTTPS. With plain HTTP local development, leave it at `0` or the session cookie will be dropped.
+- `WRITE_BACKEND` is an optional hard override. With it blank, `GET/PATCH /api/system/super-admin/write-backend` manages the stored value; a missing or invalid stored value fails closed to `ORDS`. Login, page access, system status and that selector always stay on ORDS.
+- OIC uses the OAuth `client_credentials` grant, but this IAM domain requires HTTP Basic client auth: client id and secret go in the `Authorization: Basic` header, and `scope` stays in the form body together with `grant_type`. Client credentials in the body return `401`; omitting `scope` returns `400 invalid_request`. The IAM consumer must allow the configured scope for the activated REST triggers, and `QSPARK_INTERNAL_TOKEN` must still match the database setting used by the write wrappers.
 
 ## 4. Oracle schema deployment
 
@@ -64,8 +78,42 @@ Run the ORDS schema scripts in SQL Developer as the `NOV_2026_BATCH` schema owne
 7. `oracle/08a_ords_helpers.sql` → `oracle/08b_ords_reads.sql` → `oracle/08c_ords_writes.sql` — ORDS handlers (run as a set; `08a` alone cascades away all handlers)
 8. `oracle/08d_ords_auth.sql` — auth handler
 9. `oracle/08e_ords_page_access.sql` — page-access matrix handler
+10. `oracle/11_write_backend_setting.sql` — `WRITE_BACKEND` seed plus GET/PATCH handlers and the `X-QSPARK-Internal-Token` header parameter for the Super Admin selector. Re-run this script if it was deployed before the 2026-11-26 header-binding update. The GET handler now binds the header with `ORDS.DEFINE_PARAMETER`; older deployed versions read `?internal_token=` or OWA CGI variables and must be replaced before relying on DB-backed `OIC` mode.
 
 Handlers live under module `qsparking.api.v3`, base path `ords/nov_2026_batch/qsparking/api/v3/`.
+
+### 26 Nov 2026 incident — selector GET returned `401 Authentication required`
+
+**Symptom.** `GET .../api/system/super-admin/write-backend` with `X-QSPARK-Internal-Token` returned `401`, while the same URL with `?actor_user_id=1` returned `200 {"write_backend":"ORDS"}`.
+
+**What was ruled out.**
+- Wrong Postman variable names and Authorization tab settings — corrected; header name and value were then confirmed exact in Postman Console.
+- Stale/mismatched token — `.env` and the Oracle `QSPARK_INTERNAL_TOKEN` row were compared by length and SHA-256 prefix; after correcting the row both were `LEN=43 SHA=46FC2972B1E37BCC`.
+- Old query-param handler — `?internal_token=...` also returned `401` after the token fix.
+- Postman variable resolution — pasting the raw token directly into the header gave the same `401`.
+- Wrong handler — `USER_ORDS_HANDLERS.SOURCE` showed `GET HEADER_OK` with `owa_util.get_cgi_env('HTTP_X_QSPARK_INTERNAL_TOKEN')`.
+
+**Real root cause.** The deployed GET handler read the custom header through OWA CGI variable `HTTP_X_QSPARK_INTERNAL_TOKEN`. In this ORDS environment that CGI value did not reach the PL/SQL block, so `v_in` was null. The handler then fell through to the actor fallback; with no `actor_user_id` it returned `401`. The token value itself was correct.
+
+**Solution.** `oracle/11_write_backend_setting.sql` now declares the header through ORDS directly:
+
+```sql
+ORDS.DEFINE_PARAMETER(
+  p_module_name        => 'qsparking.api.v3',
+  p_pattern            => 'api/system/super-admin/write-backend',
+  p_method             => 'GET',
+  p_name               => 'X-QSPARK-Internal-Token',
+  p_bind_variable_name => 'internal_token',
+  p_source_type        => 'HEADER',
+  p_param_type         => 'STRING',
+  p_access_method      => 'IN');
+```
+
+The GET handler then uses `v_in VARCHAR2(200) := :internal_token;` instead of the OWA CGI lookup. The token is still sent only in the request header, never in the URL.
+
+**Verification.** After re-running `11.sql`, the header GET returned `200 {"write_backend":"ORDS"}`. Full Python suite: `122 passed in 2.71s`.
+
+**Follow-up.** Rotate `QSPARK_INTERNAL_TOKEN` because the raw value was pasted into chat during diagnosis. To rotate, change `.env`, update the Oracle row to the same value and `COMMIT`, and set the Postman **Current Value**. A token-only rotation does not require re-running `11.sql`.
 
 ## 5. CSS build (only after template/JS changes)
 
@@ -138,5 +186,8 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 | Every POST returns 400 `csrf: true` | Page loaded before the session existed, or the browser dropped the session cookie; reload. If it persists, check cookie domain/`SameSite` and that no proxy strips cookies |
 | ORDS 502 / `ORDS_BASE_URL` unreachable | Verify the Flask host can reach `ORDS_BASE_URL`; check the ORDS service status |
 | ORDS 555 on a handler | A handler has a SQL/compile error; re-run `oracle/08b_ords_reads.sql` → `oracle/08c_ords_writes.sql` as a set |
+| Writes fail with 502 `OIC request failed` / `OIC token unavailable` | Check `OIC_BASE_URL`, `OIC_TOKEN_URL`, Basic client credentials and scope; confirm IAM allows the scope for the REST triggers |
+| Writes fail with 502 `OIC operation not mapped` | The Flask path is outside the 31-operation pass-through registry; use ORDS or add a mapped operation after approval |
+| Switch controls show "Managed by environment" | `WRITE_BACKEND` is set in `.env`; clear it and restart to let the Super Admin manage the stored value |
 | Unstyled page | `src/static/css/tailwind.css` missing/empty — rebuild it (step 5) |
 | `qrcode`/Pillow import error | `pip install -r requirements.txt` in the active venv |

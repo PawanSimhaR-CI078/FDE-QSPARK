@@ -129,4 +129,21 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Data-access abstraction — done (Flask proxies via `src/services/ords.py`).
 - [x] Migration parity tests — done (test suites run against ORDS via Flask proxy).
 
+## Phase 10 — Runtime write-backend cutover (26 Nov 2026, code complete; deployment checks pending)
+
+- [x] Deploy `oracle/11_write_backend_setting.sql` in SQL Developer on the schema owning `qsparking.api.v3`; the service-read run produced `0 rows inserted`, three successful PL/SQL blocks and `Commit complete.`
+- [x] Re-run `oracle/11_write_backend_setting.sql` after the header-transport update. User pasted the actual SQL Developer output on 26 Nov 2026: `0 rows inserted`, three successful PL/SQL blocks, `Commit complete`, and the success prompt. Clean.
+- [x] Mirror the `WRITE_BACKEND='ORDS'` seed in `oracle/02_schema.sql` and `documents/markdown/db.md`.
+- [x] Add `src/services/oic.py`: 31-operation pass-through registry, OAuth token cache, headers, data-envelope unwrap, one 401 retry.
+- [x] Add request-scoped selector in `src/services/ords.py`; GETs and control-plane writes stay on ORDS; invalid values fail closed. The selector read uses the `X-QSPARK-Internal-Token` header.
+- [x] Add `GET/PATCH /api/system/super-admin/write-backend` and exact-word + password confirmation on both sensitive toggles. Only the business field is forwarded to ORDS.
+- [x] Add focused tests for routing, OIC map/client, Super Admin guard, confirmation gate and the step-up dialog source.
+- [x] Update the Super Admin system page with a backend card and one page-level step-up dialog; Enter and the Confirm button both submit the form; rebuild Tailwind.
+- [x] Update API, deployment and V3 documents with the implemented contract and remaining IAM assumption.
+- [x] Re-run `oracle/11_write_backend_setting.sql` after switching the GET handler to `ORDS.DEFINE_PARAMETER` header binding. User reported the re-run; exact SQL Developer output was not saved in the repo.
+- [x] Confirm the header GET now returns `200 {"write_backend":"ORDS"}`. Confirmed 26 Nov 2026. Root cause and resolution are recorded in `deployment.md` and `test-results.md`.
+- [x] Confirm IAM accepts the token request with HTTP Basic client auth and `scope` in the body. Verified 26 Nov 2026; `src/services/oic.py` updated to match.
+- [ ] Perform one live Flask-to-OIC write with IAM OAuth accepted under the configured scope.
+- [ ] Run browser and accessibility suites if they are restored to this checkout.
+
 Do not add Phase 3+ work unless explicitly requested.

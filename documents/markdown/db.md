@@ -385,6 +385,7 @@ Normal user deletion is soft deletion (`account_status = 'DELETED'`), not physic
 
 **Seed Data:**
 - SYSTEM_STATUS = ONLINE
+- WRITE_BACKEND = ORDS — runtime selector for Flask writes (`ORDS` or `OIC`); a missing or invalid value fails closed to `ORDS`. `WRITE_BACKEND` in the environment hard-overrides this row. Deployed with `oracle/11_write_backend_setting.sql`; GET and PATCH are served by ORDS `api/system/super-admin/write-backend`.
 
 **Super Admin Controls:**
 - Can switch system between ONLINE and OFFLINE

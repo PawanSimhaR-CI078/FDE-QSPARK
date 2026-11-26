@@ -1,6 +1,6 @@
 # QSPARK — Test results
 
-Only commands actually executed (Windows, `.\.venv\Scripts\python.exe`) are recorded here. Base results are from 12 Nov 2026; the 19 Nov 2026 session is recorded at the end of this file.
+Only commands actually executed (Windows, `.\.venv\Scripts\python.exe`) are recorded here. Base results are from 12 Nov 2026; the 19 Nov 2026 session is recorded at the end of this file. Sections are dated history. The newest dated section at the end of the file is the current result; older lines are not re-run claims.
 
 ## Release-readiness run (current implementation)
 
@@ -483,3 +483,126 @@ https://conneqtion-dev2-bmwxqal1yvum-bo.integration.ap-mumbai-1.ocp.oraclecloud.
 Build rule confirmed: tick *Add and review parameters* only when the URI contains `{param}`; no-body operations omit *Configure a request payload*. The repeatable pattern is documented in `VERSION 3.0/OIC details/11-verified-build-pattern.md`.
 
 Not verified: Flask `WRITE_BACKEND=OIC` switch. CEH on INT02–INT08 is intentionally out of scope (user decision 2026-11-25). OIC build phase is complete: 8 integrations, 33 operations, all activated and verified.
+
+## Runtime write-backend cutover — Flask tests (26 Nov 2026)
+
+All commands were run from the repository root in the active `.venv`. HTTP was replaced by the recording fake in `tests/conftest.py`; no live OIC call was made.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_write_backend_switch.py -q` | `8 passed in 0.52s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_oic_client.py -q` | `72 passed in 0.27s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_super_admin_guard.py -q` | `21 passed in 0.54s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_confirmation_gate.py -q` | `17 passed in 1.60s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `118 passed in 2.75s` |
+
+Not verified in this run: live OAuth against IAM, live Flask→OIC writes, Playwright/a11y/browser suites (they were not run).
+
+### `oracle/11_write_backend_setting.sql` re-run (26 Nov 2026)
+
+Run by the user in SQL Developer as the schema owning `qsparking.api.v3`. Actual output:
+
+```text
+0 rows inserted.
+
+
+PL/SQL procedure successfully completed.
+
+
+PL/SQL procedure successfully completed.
+
+
+PL/SQL procedure successfully completed.
+
+
+Commit complete.
+
+WRITE_BACKEND seed, template and handlers created.
+```
+
+Result: clean. `0 rows inserted` is expected because the `WRITE_BACKEND` seed row already existed from the first run; the template and both handlers were replaced in place with the service-read version. This run happened before the header-transport update, so it does not prove the current SQL file is deployed.
+
+## Step-up transport fixes verification (26 Nov 2026, review rerun)
+
+Fresh commands run after the three fixes and the document edits. Bytecode and pytest cache writes were disabled.
+
+| Command | Result |
+|---|---|
+| `$env:PYTHONDONTWRITEBYTECODE='1'; .\.venv\Scripts\python.exe -m pytest tests/test_confirmation_gate.py tests/test_write_backend_switch.py tests/test_oic_client.py tests/test_super_admin_guard.py tests/test_step_up_dialog.py -q -p no:cacheprovider` | `121 passed in 3.19s` |
+| `$env:PYTHONDONTWRITEBYTECODE='1'; .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `121 passed in 3.10s` |
+| `$env:PYTHONDONTWRITEBYTECODE='1'; .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `121 passed in 2.91s` (final run after all document edits) |
+
+Code state at this run:
+
+- `PATCH /api/system/super-admin/system/status` forwards only `system_status`; `confirm_word` and `password` are stripped before the ORDS call.
+- The backend selector read sends `X-QSPARK-Internal-Token` in the header; the token is absent from the query string.
+- The step-up dialog Confirm button is `type="submit"` and the form `submit` listener calls `preventDefault()` before validation. `tests/test_step_up_dialog.py` is a static source check, not a browser keyboard test.
+
+The user re-ran `oracle/11_write_backend_setting.sql` after the header-transport update. Actual SQL Developer output:
+
+```text
+0 rows inserted.
+PL/SQL procedure successfully completed.
+PL/SQL procedure successfully completed.
+PL/SQL procedure successfully completed.
+Commit complete.
+WRITE_BACKEND seed, template and handlers created.
+```
+
+Result: clean. The template and both handlers were replaced in place with the header-reading GET handler.
+
+Post-deploy check: the header GET first returned `401 Authentication required`. The actor fallback (`?actor_user_id=1`) returned `200 {"write_backend":"ORDS"}`. A local SQL comparison returned `DIFFERENT`, so the `.env` token did not match the `QSPARK_INTERNAL_TOKEN` row in Oracle. The user updated that row and committed. The final header retry still returned `401`. A repeat of the local SQL comparison returned `DIFFERENT` again, so the Oracle row still does not equal the raw `.env` token. The Postman `Tests` JavaScript was accidentally pasted into SQL Developer and produced harmless `Unknown Command` errors; it belongs in the Postman Tests tab. Fingerprint comparison (length + SHA-256 prefix) confirmed the mismatch without exposing the token: `.env` = `LEN=43 SHA=46fc2972b1e37bcc`, Oracle row = `LEN=44 SHA=BEAEB6227D46CA85`. Earlier PowerShell attempt failed only because the lines were pasted into Command Prompt/SQL Developer; the Python one-liner ran correctly. Root cause found and fixed: the Oracle row held a token one character longer than `.env`. After the row update, its fingerprint matched `.env` exactly (`LEN=43 SHA=46FC2972B1E37BCC`). The header GET still returned `401`. Postman Console then confirmed the outgoing header name is exact, the value is 43 characters, and it has no `{{`, no `Bearer`, and no quotes or spaces. So the header is being sent correctly and the database row is correct. The next hypothesis is that the deployed ORDS GET handler is still the older query-parameter version despite the clean script output. `ORDS_METADATA.ORDS_HANDLERS` returned `ORA-00942` for the user's schema. The query-param fallback then returned `401` even with the corrected token, which rules out the old query-param handler and confirms the header version is the one being called. `USER_ORDS_HANDLERS` exists but has no `PATTERN` or `MODULE_NAME` column. `DESC` showed `ID`, `TEMPLATE_ID`, `METHOD`, `SOURCE` (CLOB) and related columns. A `DBMS_LOB.INSTR` query on `SOURCE` is being used to identify the deployed handler kind without printing the source. The raw token was pasted into chat during debugging; it should be rotated after this session. A temporary debug handler was deployed to inspect the ORDS-side value; its Postman call returned `403`, which is inconclusive. External review correctly noted that `qspark_json`/`qspark_err` must not be executed directly in SQL Developer because they need an OWA request context; it incorrectly assumed the debug block was run that way instead of through `ORDS.DEFINE_HANDLER`. The handler must be restored with `11.sql`, then Test A (`?actor_user_id=1`) and Test B (header) re-run.
+
+Still pending: successful header GET, one live Flask-to-OIC write with IAM OAuth accepted, browser and accessibility suites if restored, and a commit.
+
+## Header binding change (26 Nov 2026)
+
+After restoring `11.sql`, actor fallback still returned `200 {"write_backend":"ORDS"}` and the header GET still returned `401`. All simpler causes were ruled out: correct URL, correct template, correct Super Admin, correct DB token fingerprint, correct Postman header, and the header-version handler deployed. The remaining suspect is OWA CGI variable naming in this ORDS environment.
+
+Changed `oracle/11_write_backend_setting.sql` to bind the header with `ORDS.DEFINE_PARAMETER` and use `:internal_token` in the GET handler instead of `owa_util.get_cgi_env('HTTP_X_QSPARK_INTERNAL_TOKEN')`.
+
+| Command | Result |
+|---|---|
+| `$env:PYTHONDONTWRITEBYTECODE='1'; .\.venv\Scripts\python.exe -m pytest tests/test_write_backend_switch.py -q -p no:cacheprovider` | `9 passed in 0.66s` |
+| `$env:PYTHONDONTWRITEBYTECODE='1'; .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `122 passed in 2.71s` |
+
+The user re-ran `oracle/11_write_backend_setting.sql` and then the header GET returned `200 {"write_backend":"ORDS"}`. The ORDS-side header binding fix is confirmed. Live IAM/OIC checks, browser/a11y suites and commit remain pending. IAM token request with OAuth client credentials in the form body returned `401 Unauthorized`. Basic client auth with `scope` returned `400 {"error":"invalid_request","error_description":"The request contains invalid parameters or values."}`. Basic without `scope` also returned `400 invalid_request`, so Basic auth is not accepted by this IAM token endpoint. The body-credential flow with `scope` removed also returned `400 invalid_request`. Postman Authorization tab state, variable resolution and the resolved token URL shape were checked next. A local key-only scan of `.env` showed it currently contains only `APP_ENV`, `SECRET_KEY`, `DATABASE_PATH`, `DB_BACKEND`, `SESSION_TIMEOUT`, `ORDS_BASE_URL` and `QSPARK_INTERNAL_TOKEN` — no `OIC_*` variables. The OIC values were entered only as Postman collection variables, so they must be checked there and then copied into `.env` before Flask can use OIC mode. All token-request variants still return `400 invalid_request`. Because `invalid_request` points at a bad parameter rather than bad credentials, the exact token URL and scope value were inspected. The user then added all `OIC_*` keys to `.env`. A key-only verification showed `OIC_TOKEN_URL` host `idcs-93fd80a1c03b4f2fab20827c96a67091.identity.oraclecloud.com` with path `/oauth2/v1/token`, `OIC_BASE_URL` as the OIC instance host, and credential lengths `id_len=32 secret_len=36 scope_len=118`. No secret values were recorded. The `OIC_SCOPE` is an IDCS-style scope: the OIC audience URL with `:443` followed by `urn:opc:resource:consumer::all`. Postman collection variables were updated, but the body-credential token request still returned `400 invalid_request`; the Basic-auth variant with the corrected values also returned `400 invalid_request`. `BODY_NO_SCOPE` with corrected values returned `400 invalid_request`. `BASIC_NO_SCOPE` also returned `400 invalid_request`. All four token-request variants now fail at IAM with `invalid_request`. A sanitized Postman Console capture of `BASIC_NO_SCOPE` confirmed the correct URL, `Content-Type: application/x-www-form-urlencoded`, an `Authorization: Basic ...` header, and body `grant_type=client_credentials` only. IAM still returned `400 {"error":"invalid_request","error_description":"The request contains invalid parameters or values."}`, so scope is required but the supplied scope has not been accepted. The capture also contained the reversible Basic credential header; the client secret must be rotated after this session.
+
+### Root cause and resolution — short version
+
+- **Symptom:** header GET `401`; actor fallback `?actor_user_id=1` `200`.
+- **Secondary issue found and fixed:** `.env` token (43 chars) differed from the Oracle row (44 chars). After correction both fingerprints were `LEN=43 SHA=46FC2972B1E37BCC`. This alone did not fix the `401`.
+- **Root cause:** the GET handler read the custom header with `owa_util.get_cgi_env('HTTP_X_QSPARK_INTERNAL_TOKEN')`; that CGI value was null in this ORDS environment, so the handler fell through to the actor check and rejected the request.
+- **Fix:** `oracle/11_write_backend_setting.sql` now binds `X-QSPARK-Internal-Token` with `ORDS.DEFINE_PARAMETER` and the handler uses `:internal_token`.
+- **Verified:** after re-run, header GET `200 {"write_backend":"ORDS"}`; focused suite `9 passed`, full suite `122 passed`.
+- **Not caused by:** Postman variable, `Bearer` prefix, query token, old handler schema, or actor role. Full evidence is in `deployment.md`.
+
+## IAM token endpoint diagnosis (26 Nov 2026)
+
+All values below are statuses; no token or secret is recorded.
+
+| Request | Result |
+|---|---|
+| Body credentials, with `scope` | `401 Unauthorized` |
+| Basic auth, with `scope` (wrong Postman values at the time) | `400 invalid_request` |
+| Basic auth, no `scope` | `400 invalid_request` |
+| Body credentials, no `scope` | `400 invalid_request` |
+| Basic auth, no `scope` (corrected `.env`/Postman values) | `400 invalid_request` |
+| Body credentials, no `scope` (corrected values) | `400 invalid_request` |
+| **Basic auth, with `scope` (corrected values)** | **`200`, `access_token` and `expires_in` present** |
+
+Correction to the earlier note: the `400 invalid_request` on Basic without `scope` did not rule out Basic auth. `scope` is mandatory at this endpoint. The earlier no-scope tests were invalid probes, not evidence against Basic auth.
+
+A sanitized Postman Console capture of `BASIC_NO_SCOPE` confirmed the correct URL `https://idcs-93fd80a1c03b4f2fab20827c96a67091.identity.oraclecloud.com/oauth2/v1/token`, `Content-Type: application/x-www-form-urlencoded`, an `Authorization: Basic …` header and body `grant_type=client_credentials` only. Adding `scope` to that same request returned `200`.
+
+`.env` was checked by key only: `OIC_TOKEN_URL` host `idcs-93fd80a1c03b4f2fab20827c96a67091.identity.oraclecloud.com`, path `/oauth2/v1/token`; `OIC_BASE_URL` is the OIC instance host with no `/ic` suffix; `id_len=32 secret_len=36 scope_len=118`.
+
+Code change: `src/services/oic.py` `_token()` now sends `auth=(OIC_CLIENT_ID, OIC_CLIENT_SECRET)` and a body of `grant_type=client_credentials` plus `scope`. `tests/conftest.py` records the `auth` keyword; `tests/test_oic_client.py` asserts the Basic tuple and exact body. The new test failed first (`auth=None`, `expected ('client-id','client-secret')`), then passed after the change.
+
+Security: the Basic credential header appeared in a pasted console capture, the internal token appeared earlier in chat, and a raw `access_token` was pasted into chat. The client secret and internal token must be rotated before production; the access token is short-lived (`expires_in=3600`). No values are stored in this repository.
+
+Real OIC trigger verified (26 Nov 2026): `PATCH .../QSPARK_AUTH_V1/1.0/auth/me` with `full_name="Pawan Simha R"` returned `200` with the expected `{"data":"<JSON string>"}` envelope; `user_id=1`, `role=SUPER_ADMIN`, name unchanged. Bearer auth in Postman's Authorization tab worked; the same value placed in the Headers tab failed, which is a Postman duplicate/disabled-header effect, not an application behavior. `src/services/oic.py` sets `Authorization: Bearer …` directly in each request header.
+
+`.env` has no `WRITE_BACKEND` key, so the database selector controls routing and currently defaults to `ORDS`.
+
+Still pending: one live Flask-to-OIC write, browser/a11y suites, token rotation, and commit.

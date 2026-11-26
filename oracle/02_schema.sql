@@ -267,6 +267,12 @@ CREATE TABLE QSPARK_SYSTEM_SETTINGS (
     CONSTRAINT fk_qspark_ss_updated_by FOREIGN KEY (updated_by) REFERENCES QSPARK_USERS(user_id) ON DELETE SET NULL
 );
 
+-- Runtime write backend. Missing or invalid values fail closed to ORDS.
+INSERT INTO QSPARK_SYSTEM_SETTINGS (setting_key, setting_value, description)
+SELECT 'WRITE_BACKEND', 'ORDS', 'Write backend selector (ORDS|OIC)'
+  FROM dual
+ WHERE NOT EXISTS (SELECT 1 FROM QSPARK_SYSTEM_SETTINGS WHERE setting_key = 'WRITE_BACKEND');
+
 -- ============================ INDEXES ============================
 CREATE INDEX idx_qspark_users_role          ON QSPARK_USERS(role);
 CREATE INDEX idx_qspark_users_status        ON QSPARK_USERS(account_status);

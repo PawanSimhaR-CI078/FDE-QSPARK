@@ -1,16 +1,16 @@
 # QSPARK OIC integration map — CTO split + booking microservice (authoritative)
 
-Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. CEH stays on INT01 only by user decision (2026-11-25); INT02–INT08 wiring is deferred until explicitly requested. Remaining: INT01 blank `user` CEH mapping, Flask cutover. Q9 `instance_id` resolved.
-Updated: 2026-11-25
+Status: project + all 3 connections created; all 8 integrations activated and verified (INT01–INT08), 33 operations total. OIC build is complete. Flask cutover implemented 2026-11-26: writes follow the stored/env `WRITE_BACKEND`, with ORDS retained for reads and recovery controls. CEH stays on INT01 only by user decision; INT02–INT08 wiring remains deferred. Remaining: INT01 blank `user` CEH mapping and confirmation that IAM accepts OAuth for the REST triggers. Q9 `instance_id` resolved.
+Updated: 2026-11-26
 Research: `VERSION 3.0/OIC details/` (index: `00-README.md`)
 
 ## Confirmed decisions
 
 - **GET operations: ORDS only**, with **one** exception — `QSPARK_SLOTS_READ_V1`, a child integration of the booking microservice that calls ORDS through a REST Invoke connection. All 34 handlers in `oracle/08b_ords_reads.sql` stay live.
-- **POST / PUT / PATCH / DELETE: OIC only**, including login and QR scan.
+- **POST / PUT / PATCH / DELETE:** follows the runtime `WRITE_BACKEND` selector. Login/re-auth, page access, system status and the selector itself stay on ORDS for recovery; Flask uses OIC pass-through writes `INT03`–`INT08` for other writes.
 - **One OIC project** holds every connection and integration, including the database connection.
 - **CEO microservice directive (20 Nov 2026):** one functional flow — booking — is built as a true microservice: a parent orchestration with connected child integrations, each with its own error scope. Every other domain stays an individual pass-through integration.
-- **Runtime switch is mandatory (user requirement, 20 Nov 2026):** `WRITE_BACKEND=ORDS|OIC`, default `ORDS`. Flip writes without code edits or redeploy; both paths keep the same JSON/status contract.
+- **Runtime switch (user requirement 20 Nov, implemented 26 Nov 2026):** `WRITE_BACKEND=ORDS|OIC`, default `ORDS`, stored in `qspark_system_settings` and managed by `oracle/11_write_backend_setting.sql`. An environment variable of the same name hard-overrides it and locks the UI. Flip without code edits or redeploy; both paths keep the same JSON/status contract.
 
 Cancelled: the 7-integration / GET-dispatcher / 63-wrapper design and the Phase A/B OIC-fronts-ORDS design.
 
@@ -24,13 +24,16 @@ INT01 QSPARK_BOOKING_FLOW_V1  (parent, 1 REST trigger)
 
 Each child has its own fault handler. An error in either child (`get` or `book`) bubbles to the parent's global scope, which stops the flow and returns `{code, step, error}` (`step` = `get` | `book`). Downstream audit/table handling is not ours. No notify scope, no email logic.
 
-## Backend switch design
+## Backend switch design (implemented)
 
 - GET always uses ORDS directly, except the one slot-availability child above.
-- Flask routes call 4 write functions in `src/services/ords.py`: `ords_post`, `ords_put`, `ords_patch`, `ords_delete`. One env flag `WRITE_BACKEND=ORDS|OIC` (default `ORDS`) routes those 4 to `src/services/oic.py` when `OIC`.
-- `.env.example` documents the flag; `.env` is never overwritten. About 40 call sites keep their current function names.
-- **Never delete `oracle/08c_ords_writes.sql` handlers.** The ORDS write path stays runnable so rollback is one env change.
-- Cutover = flip `WRITE_BACKEND`; rollback = flip it back. Parity tests compare both paths first.
+- Flask routes still call 4 write functions in `src/services/ords.py`: `ords_post`, `ords_put`, `ords_patch`, `ords_delete`. A request-scoped resolver reads `WRITE_BACKEND` from a DB row (validated, fails closed to `ORDS`) unless the environment variable overrides it.
+- Only mapped writes go to `src/services/oic.py`: 31 pass-through operations on `INT03`–`INT08`. `INT01` is not called from Flask because it holds and confirms in one flow; `INT02` stays the internal read child.
+- Login/re-auth, page access, system status and the write-backend toggle stay on ORDS even in `OIC` mode. Sensitive status/backend PATCHes require exact-word + fresh password confirmation.
+- OIC uses OAuth `client_credentials` with a cached token and one 401 retry; headers carry `Authorization`, `X-QSPARK-Actor-Id` and `X-QSPARK-Internal-Token` as required, never `actor_role`. IAM acceptance of OAuth under the consumer scope is the remaining external check.
+- `.env.example` documents only empty variable names; `.env` is never overwritten. About 40 call sites keep their current function names.
+- **Never delete `oracle/08c_ords_writes.sql` handlers.** The ORDS write path stays runnable so rollback is a Super Admin action or one env change.
+- Parity is covered by `tests/test_write_backend_switch.py` and `tests/test_oic_client.py` against a fake transport; no live OIC call was made by Flask in these tests.
 
 ## Live OIC inventory (reported by user, 2026-11-20)
 
@@ -270,7 +273,7 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 | 2026-11-25 | INT05 `QSPARK_ADMIN_CONFIG_V1` built, activated and verified: rule create/update/delete, slot status, slot control, floor update. Per-operation header prefixes and `[1]` on the actor header were required to avoid NULL actor and XPath faults. |
 | 2026-11-25 | INT04 `QSPARK_SUPER_ADMIN_INFRA_V1` built, activated and verified in OIC Test and Postman: wallet adjust/reversal, floor create/update/delete, slot create/update/delete, super booking cancel, session timeout, system status. Documented the repeatable build pattern in `11-verified-build-pattern.md`. OIC phase complete (8 integrations, 33 operations). |
 
-## Remaining work (2026-11-25 — OIC build complete, 8 of 8 verified)
+## Remaining work (2026-11-26 — OIC build complete, Flask cutover implemented)
 
 **A. OIC integrations — all built, activated and verified.** CEH is scoped to INT01 only; no further wiring planned unless requested (item D below).
 
@@ -283,11 +286,12 @@ Max 11 operations per multiverb REST trigger. Pass-through load: `2 / 4 / 4 / 5 
 
 Booking atomicity decision: **keep `sp_booking_hold` and `sp_booking_confirm` separate** (30-minute hold); confirm re-validates and posts money atomically. No combined procedure, no saga.
 
-**B. Flask cutover (not started).**
-- Add `WRITE_BACKEND=ORDS|OIC` (default `ORDS`); route the same write functions to either backend, keep ORDS write handlers live.
-- Unwrap every OIC reply with `json.loads(resp["data"])`; business codes stay inside the string.
-- Send `X-QSPARK-Internal-Token` on all OIC writes; `X-QSPARK-Actor-Id` where required.
-- Add OIC parity tests (extend `tests/test_financial.py` reconciliation for any new money flow).
+**B. Flask cutover — implemented 2026-11-26.**
+- `oracle/11_write_backend_setting.sql` deployed by the user; stored selector plus ORDS GET/PATCH handlers are live.
+- `src/services/oic.py` maps 31 pass-through operations, unwraps `data`, sends OAuth bearer + actor/internal headers, retries once on 401.
+- Request-scoped selector in `src/services/ords.py`; control-plane writes stay on ORDS; new Super Admin API and page controls require exact word + password.
+- Focused tests: `test_write_backend_switch.py`, `test_oic_client.py`, `test_super_admin_guard.py`, `test_confirmation_gate.py`. Any new money flow must extend reconciliation tests before enabling it in OIC mode.
+- Outstanding: confirm OAuth works for the activated triggers; no live Flask→OIC write has been made in these tests.
 
 **C. Security.** Rotate the internal token exposed in chat — update `.env` (`QSPARK_INTERNAL_TOKEN`), `qspark_system_settings`, and all Postman / OIC test headers. Do this before any cutover test.
 

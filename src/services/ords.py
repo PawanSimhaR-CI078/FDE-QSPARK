@@ -14,9 +14,47 @@ import os
 from typing import Any, Optional, Tuple
 
 import requests
-from flask import jsonify, session
+from flask import g, has_app_context, jsonify, session
+
+from src.services import oic
 
 DEFAULT_TIMEOUT = 30
+_BACKEND_ATTR = "_qspark_write_backend"
+# Control plane stays on ORDS so a broken OIC cannot lock the Super Admin out.
+_ORDS_ONLY = frozenset({
+    "api/auth/login",
+    "api/system/page-access",
+    "api/system/super-admin/system/status",
+    "api/system/super-admin/write-backend",
+})
+
+
+def _write_backend() -> str:
+    """Resolve the write backend once per request; bad values fail closed."""
+    if has_app_context():
+        cached = getattr(g, _BACKEND_ATTR, None)
+        if cached:
+            return cached
+    override = (os.getenv("WRITE_BACKEND") or "").strip().upper()
+    if override in ("ORDS", "OIC"):
+        resolved = override
+    else:
+        status, body = ords_get(
+            "api/system/super-admin/write-backend",
+            headers={"X-QSPARK-Internal-Token": os.getenv("QSPARK_INTERNAL_TOKEN", "")},
+        )
+        value = body.get("write_backend") if status == 200 and isinstance(body, dict) else None
+        resolved = value if value in ("ORDS", "OIC") else "ORDS"
+    if has_app_context():
+        setattr(g, _BACKEND_ATTR, resolved)
+    return resolved
+
+
+def _oic_result(verb, path, json, actor_user_id, actor_role):
+    if path.lstrip("/") in _ORDS_ONLY or _write_backend() != "OIC":
+        return None
+    return oic.call(verb, path, json=json,
+                    actor_user_id=actor_user_id, actor_role=actor_role)
 
 
 def _base_url() -> str:
@@ -76,6 +114,9 @@ def ords_post(path: str, json: Optional[dict] = None,
               actor_role: Optional[str] = None,
               headers: Optional[dict] = None) -> Tuple[int, Any]:
     """POST an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    routed = _oic_result("POST", path, json, actor_user_id, actor_role)
+    if routed is not None:
+        return routed
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.post(_url(path), json=json, params=params,
@@ -89,6 +130,9 @@ def ords_put(path: str, json: Optional[dict] = None,
              actor_user_id: Optional[int] = None,
              actor_role: Optional[str] = None) -> Tuple[int, Any]:
     """PUT an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    routed = _oic_result("PUT", path, json, actor_user_id, actor_role)
+    if routed is not None:
+        return routed
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.put(_url(path), json=json, params=params,
@@ -103,6 +147,9 @@ def ords_patch(path: str, json: Optional[dict] = None,
                actor_role: Optional[str] = None,
                headers: Optional[dict] = None) -> Tuple[int, Any]:
     """PATCH an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    routed = _oic_result("PATCH", path, json, actor_user_id, actor_role)
+    if routed is not None:
+        return routed
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.patch(_url(path), json=json, params=params,
@@ -116,6 +163,9 @@ def ords_delete(path: str, params: Optional[dict] = None,
                 actor_role: Optional[str] = None,
               headers: Optional[dict] = None) -> Tuple[int, Any]:
     """DELETE an ORDS path. Returns (status_code, json_or_text). Never raises."""
+    routed = _oic_result("DELETE", path, None, actor_user_id, actor_role)
+    if routed is not None:
+        return routed
     try:
         params = _inject_actor(params, actor_user_id, actor_role)
         return _split(requests.delete(_url(path), params=params,

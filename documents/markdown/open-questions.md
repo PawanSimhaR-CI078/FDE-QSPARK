@@ -79,10 +79,14 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 
 ## Confirmed decisions
 
-### Q9. OIC-only data access — CONFIRMED (19 Nov 2026)
+### OIC-only data access — CONFIRMED (19 Nov 2026)
 
 CEO directive relayed by the user: **every procedure, table, view and database object must be called from OIC only**. Recorded as the V3 goal in `VERSION 3.0/GOAL V.3.0.md`.
 
 **CTO revision (19 Nov 2026), scope re-confirmed and extended 20 Nov 2026:** every GET stays on ORDS only except `QSPARK_SLOTS_READ_V1`, the one OIC child that reads slot availability through `QSPARK ORDS` for the booking microservice; POST/PUT/PATCH/DELETE go through OIC only (including login and QR scan); all OIC objects live in one project `QSPARK Management System`. The old Phase A/B OIC-fronts-ORDS design is superseded. **CEO directive (20 Nov 2026):** one functional flow — booking — is a microservice: parent `QSPARK_BOOKING_FLOW_V1` with child integrations and per-scope error handling; errors bubble to the parent handler. Other domains stay individual pass-through integrations. No notify/email scope; the parent returns a structured error and downstream audit handling is not ours. Final inventory: 3 connections (all created), 8 integrations, 33 operations. **User requirement (20 Nov 2026): writes must switch between ORDS and OIC at any time via `WRITE_BACKEND=ORDS|OIC` (default `ORDS`), with no code change.** ORDS write handlers must stay live for rollback; never delete them. See `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
+
+**Implementation decision (26 Nov 2026, user-confirmed scope):** the selector lives in `qspark_system_settings.WRITE_BACKEND` with an environment hard override, not in env alone, so a Super Admin can switch without a redeploy. Login/re-auth, page access, system status and the selector itself remain on ORDS for recovery; other writes follow the selector. Flask calls only the 31 pass-through operations on `INT03`–`INT08`; `INT01` is not called from Flask because it holds and confirms together and breaks the existing frontend contract. IAM accepts the `client_credentials` grant only with HTTP Basic client auth and `scope` in the body; `src/services/oic.py` was updated to match on 26 Nov 2026.
+
+**Transport decision (26 Nov 2026):** the step-up password and confirmation word are stripped after the server gate and never forwarded to ORDS or OIC. Flask reads the stored selector with `X-QSPARK-Internal-Token` in the request header, not in the URL query string. ORDS binds that header with `ORDS.DEFINE_PARAMETER` after live testing showed the OWA CGI variable was not reaching the handler. The user re-ran `oracle/11_write_backend_setting.sql` after the binding change, and the header GET then returned `200 {"write_backend":"ORDS"}`. The IAM token endpoint was verified live with Basic client auth and scope; one live Flask-to-OIC write is still unverified.
 
 No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project-spec.md`, `technical-spec.md` and the code in the same change.
