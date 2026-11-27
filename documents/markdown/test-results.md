@@ -707,3 +707,5 @@ The user changed only `qspark_audit(..., :body, ...)` to `qspark_audit(..., v_st
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `142 passed in 75.09s` |
 
 The corrected SQL has not been re-run in ATP by the assistant; the user's hand-edited floor handler is live and working. The OIC wrappers pass a CLOB local variable and were already working, so they were not changed.
+
+Live confirmation by the user on 27 Nov 2026: after replacing only the audit argument with `v_st` in the deployed `api/super-admin/floors/:floor_id` PUT handler, the Postman request succeeded and a floor status update made through the application's infrastructure page also succeeded. The deployed handler still uses `v_st`; the repo script uses the equivalent generic `DBMS_LOB.SUBSTR(:body, 4000, 1)` form and has not been re-run in ATP. The Flask alias fallback in `/api/super-admin/floors/{id}` is still active, so that application test exercised the alias, not the repaired super-admin handler.

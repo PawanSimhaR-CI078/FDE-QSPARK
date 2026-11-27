@@ -186,7 +186,7 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 | Login succeeds but immediately redirects to `/login` | `SESSION_COOKIE_SECURE=1` while serving plain HTTP; set it to `0` or enable HTTPS |
 | Every POST returns 400 `csrf: true` | Page loaded before the session existed, or the browser dropped the session cookie; reload. If it persists, check cookie domain/`SameSite` and that no proxy strips cookies |
 | ORDS 502 / `ORDS_BASE_URL` unreachable | Verify the Flask host can reach `ORDS_BASE_URL`; check the ORDS service status |
-| ORDS 555 on a handler | A handler has a SQL/compile error; re-run `oracle/08b_ords_reads.sql` → `oracle/08c_ords_writes.sql` as a set |
+| ORDS 555 on a write handler | Check for `:body` (CLOB) passed directly to a `VARCHAR2` parameter such as `qspark_audit(..., p_new, ...)`; wrap it in `DBMS_LOB.SUBSTR(:body, 4000, 1)`. Re-run `oracle/08b_ords_reads.sql` → `oracle/08c_ords_writes.sql` as a set |
 | Writes fail with 502 `OIC request failed` / `OIC token unavailable` | Check `OIC_BASE_URL`, `OIC_TOKEN_URL`, Basic client credentials and scope; confirm IAM allows the scope for the REST triggers |
 | Writes fail with 502 `OIC operation not mapped` | The Flask path is outside the 31-operation pass-through registry; use ORDS or add a mapped operation after approval |
 | Switch controls show "Managed by environment" | `WRITE_BACKEND` is set in `.env`; clear it and restart to let the Super Admin manage the stored value |
