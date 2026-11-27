@@ -491,7 +491,7 @@
 - Whitelisted read-only table view (paginated). Never exposes passwords/hashes/secrets or arbitrary SQL. Allowed tables: users (sanitized), floors, vehicle_types, parking_slots, bookings, cancellation_rules, wallet_transactions, booking_events, audit_logs, revenue_collections, system_settings.
 
 ### PATCH /api/system/super-admin/system/status
-- Body: `{"system_status": "ONLINE"|"OFFLINE"}`. OFFLINE blocks customer bookings and admin writes; Super Admin retains control access.
+- Body: `{"system_status": "ONLINE"|"OFFLINE"}`. OFFLINE blocks customer bookings only; Admin/Super Admin writes and gate/settlement flows stay available.
 
 ---
 

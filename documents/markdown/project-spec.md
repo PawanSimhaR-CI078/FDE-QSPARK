@@ -124,7 +124,7 @@ The Super Admin is the highest-privilege account and has a separate management d
 ### System control
 
 - Switch the system ONLINE/OFFLINE.
-- While OFFLINE, block normal Customer bookings and normal Admin operational writes.
+- While OFFLINE, block normal Customer bookings; Admin operational writes stay available so vehicles can exit and settlement can complete (confirmed 27 Nov 2026; `open_questions.md` Q5).
 - Retain Super Admin access to the control interface so the Super Admin can restore ONLINE status.
 
 ## 6. Revenue and wallet collection requirement

@@ -391,7 +391,7 @@ System-control rows are exposed read-only by `GET /api/system/super-admin/audit-
 
 **Super Admin Controls:**
 - Can switch system between ONLINE and OFFLINE
-- When OFFLINE: customers cannot create/confirm bookings, admins cannot perform write actions
+- When OFFLINE: customers cannot create/confirm bookings; Admin/gate/settlement writes remain available (confirmed 27 Nov 2026)
 - Super Admin retains access to system control interface
 
 **Reserved key namespace — page access (`PAGE_ACCESS.*`):**

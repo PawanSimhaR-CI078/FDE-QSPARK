@@ -39,13 +39,6 @@ Report 2 — **Revenue per floor** (`GET /api/admin/reports/revenue`, `…/reven
 
 **Safe default in effect (agent-observed, not user-confirmed):** the definitions above, streamed from real rows; not changed in this release.
 
-### Q5. OFFLINE scope
-Today OFFLINE blocks new customer holds and confirmations (`HTTP 503`) and shows a paused notice on the booking page. QR entry/exit, wallet adjustments, admin reads and all Super Admin controls still work so nobody is stranded inside.
-
-**Question:** Should OFFLINE also block Admin operational writes (slot control, walk-in registration, wallet adjustments) as §11 of `technical-spec.md` suggests?
-
-**Safe default in effect (agent-observed, not user-confirmed):** only customer booking writes are blocked; egress and money settlement stay available.
-
 ### Q6. Overtime settlement confirmation
 On exit the gate scan debits the overtime from the customer wallet in the same transaction and records EXIT; exit is refused (409 `EXIT_BLOCKED`) with hours, amount and balance when the wallet cannot cover it.
 
@@ -74,6 +67,10 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 | Q10 Customer spotlight on `/super-admin/analytics` | Aggregated in the browser from `GET /api/admin/bookings` (one request, all rows) instead of a server aggregate. "Regular" = most non-cancelled bookings; "highest paying" = confirmed/completed `estimated_amount`. This bends the "client never computes financial results" rule, so it is a shortcut, not a decision: move to an ORDS read handler if bookings grow or net revenue is needed. | `loadCustomers` in `src/templates/super_admin_analytics.html` |
 
 ## Confirmed decisions
+
+### Q5. OFFLINE scope — CONFIRMED (27 Nov 2026)
+
+OFFLINE blocks new customer holds and confirmations (`HTTP 503`) and shows a paused notice on the booking page. User confirmed: **only customer booking writes are blocked**. QR entry/exit, wallet adjustments, walk-in registration, floor/slot control, admin reads and all Super Admin controls stay live so nobody is stranded inside and money can still be settled. The earlier wording in `project-spec.md` §5 and `technical-spec.md` §11 that called for blocking Admin operational writes is superseded by this decision; no code change is needed.
 
 ### Q4. Walk-in customer activation — CONFIRMED (26 Nov 2026)
 

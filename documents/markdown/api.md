@@ -334,7 +334,7 @@ Backed by VALID PL/SQL procedures (wired 2026-11-19): `qspark_r_overview`, `qspa
 - 200: `{system_status}`; 400 invalid; 403 `{error: "Confirmation failed", code: 403}` when the word or fresh password check fails
 - Always proxied to ORDS, including when `WRITE_BACKEND=OIC`.
 
-When OFFLINE: customers cannot hold/confirm bookings (503); Super Admin retains access to restore ONLINE.
+When OFFLINE: customers cannot hold/confirm bookings (503); QR entry/exit, wallet adjustments, walk-in registration, floor/slot control and all Super Admin controls remain available (confirmed 27 Nov 2026).
 
 ### GET /api/system/super-admin/write-backend
 - Roles: SUPER_ADMIN only

@@ -82,6 +82,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Overtime, floor heatmap, revenue charts from real data.
 - [x] Two CSV report downloads (occupancy, revenue) streaming real rows.
 - [x] ONLINE/OFFLINE control with Super Admin recovery access retained; state enforced by the API.
+- [x] Q5 OFFLINE scope confirmed 27 Nov 2026: customer booking writes blocked only; gate, settlement and staff writes stay live. Docs updated, no code change.
 - [x] Every privileged change audited.
 
 ## Phase 8 — UI integration and quality verification

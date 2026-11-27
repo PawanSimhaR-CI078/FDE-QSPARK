@@ -206,7 +206,7 @@ A system setting controls whether normal operation is ONLINE or OFFLINE.
 When OFFLINE:
 
 - Block new customer booking holds and confirmations.
-- Block normal Admin operational write actions.
+- Keep normal Admin operational writes available (walk-in registration, floor/slot control, wallet adjustments, QR gate); user-confirmed 27 Nov 2026.
 - Display a clear maintenance/offline page to Customers.
 - Preserve access for the Super Admin to restore ONLINE state.
 - Define explicitly which read-only health/control endpoints remain available.
@@ -253,7 +253,7 @@ Run commands are in `test-results.md`. No destructive browser test touches the O
 | §9 CSRF | Implemented with Flask-WTF `CSRFProtect`; tokens are issued per session, exposed via `<meta name="csrf-token">`, and accepted as `X-CSRFToken` or `csrf_token` form field | See §16 |
 | §10 charts | CSS bars, not a charting library | No npm build; avoids shipping a vendored dependency |
 | §10 report definitions | Occupancy per floor and revenue per floor, as implemented | Pending confirmation (`open_questions.md` Q3) |
-| §11 OFFLINE | Only customer booking writes are blocked; QR entry/exit, settlement and Super Admin controls stay live | Prevents stranding vehicles inside (`open_questions.md` Q5) |
+| §11 OFFLINE | Only customer booking writes are blocked; QR entry/exit, settlement, Admin operational writes and Super Admin controls stay live | User-confirmed 27 Nov 2026 to prevent stranding vehicles inside (`open_questions.md` Q5) |
 
 ## 16. CSRF and session security (implemented)
 
