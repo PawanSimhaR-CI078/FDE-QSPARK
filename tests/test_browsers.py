@@ -47,3 +47,55 @@ def test_login_booking_and_responsive_layout(base_url, engine):
                 context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_navigation_and_fluid_widths(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            sign_in(page, base_url, "cust1")
+
+            toggle = page.locator("#navToggle")
+            sidebar = page.locator("#sidebar")
+            backdrop = page.locator("#sidebarBackdrop")
+            assert toggle.is_visible(), f"{engine}: mobile menu button missing"
+            assert sidebar.evaluate("el => el.getBoundingClientRect().left < 0")
+
+            toggle.click()
+            assert "is-open" in (sidebar.get_attribute("class") or "")
+            assert backdrop.is_visible()
+            assert toggle.get_attribute("aria-expanded") == "true"
+            page.wait_for_function(
+                "() => document.getElementById('sidebar').getBoundingClientRect().left >= 0")
+
+            page.keyboard.press("Escape")
+            assert "is-open" not in (sidebar.get_attribute("class") or "")
+            assert not backdrop.is_visible()
+
+            toggle.click()
+            page.locator('#sidebar a[href="/wallet"]').click()
+            page.wait_for_load_state("networkidle")
+            assert page.url.endswith("/wallet")
+            assert "is-open" not in (sidebar.get_attribute("class") or "")
+
+            toggle.click()
+            backdrop.click(position={"x": 300, "y": 300})
+            assert not backdrop.is_visible()
+
+            for width in (320, 360, 390, 414, 600, 768, 820, 1024, 1280, 1440, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(base_url + "/dashboard")
+                page.wait_for_load_state("networkidle")
+                overflow = page.evaluate(
+                    "() => document.documentElement.scrollWidth > "
+                    "document.documentElement.clientWidth + 1")
+                assert not overflow, f"{engine} cust1 overflows at {width}px"
+            assert not errors, errors
+            context.close()
+        finally:
+            browser.close()

@@ -722,3 +722,16 @@ Live confirmation by the user on 27 Nov 2026: after replacing only the audit arg
 ### Live booking + QR entry (27 Nov 2026)
 
 User-reported result after the handler fix: booking `QSP-20261127-072104932009-613DE730` created for Pawan Simha R, vehicle `KA 90 A 5555`, slot `B1-12`; QR scan returned `Entry granted`, entry time `27 Nov 2026, 07:46 am`, slot status `OCCUPIED`. The input method (camera decoder vs manual reference) was not stated, so camera decoding is still unverified. The EXIT scan and overtime settlement have not been run in this check.
+
+## Mobile navigation fix (27 Nov 2026)
+
+User report: opening the forwarded 5000 port on a phone showed a desktop-looking page with no sidebar and no way to reach another page. Root cause: `app.css` hides `.sidebar` below 1024px and only `.sidebar.is-open` reveals it, but no element with `id="navToggle"` existed in any template; the script in `base.html` referenced a button that was never rendered. The viewport meta tag was already correct, so this was a missing navigation control, not a viewport-scale problem. `tests/test_browsers.py` previously checked only horizontal overflow, so a page with unreachable navigation passed CI.
+
+Changes: `#navToggle` added to the topbar and `#sidebarClose` inside the drawer, with `#sidebarBackdrop`; open/close handlers wire button, backdrop, Escape and nav-link clicks, restore focus and set `.main-column.inert` while open. CSS adds safe-area insets, 44px touch targets, an ellipsis on the breadcrumb title, `.grid-pair` collapsing below 600px and wrapping of fixed-width card-header filters. Static guard `tests/test_mobile_nav.py`; browser test extended to 11 widths and drawer interactions.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_mobile_nav.py tests/test_browsers.py -q -p no:cacheprovider` | first `3 failed` (drawer transition not settled before position assertion), then `8 passed in 100.42s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `148 passed in 176.92s` (includes `test_a11y.py`, `test_e2e.py`, `test_browsers.py`) |
+
+Browser checks ran in Chromium, Firefox and WebKit at 320/360/390/414/600/768/820/1024/1280/1440/1920px with no page-level horizontal overflow and working drawer open/close. **WebKit is not Safari**; a physical iPhone Safari / Android Chrome run is still outstanding and cannot be done from this machine.

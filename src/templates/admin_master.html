@@ -38,11 +38,11 @@
     <div class="grid" style="gap:0.75rem">
       <div class="field"><label class="label" for="ruleCode">Rule code</label><input class="input" id="ruleCode" required maxlength="30" placeholder="EARLY"><p class="hint">Short unique identifier, upper case.</p></div>
       <div class="field"><label class="label" for="ruleName">Rule name</label><input class="input" id="ruleName" required maxlength="80"></div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.75rem">
+      <div class="grid grid-pair" style="gap:0.75rem">
         <div class="field"><label class="label" for="minHours">Min hours before</label><input class="input" id="minHours" type="number" min="0" step="0.5" required></div>
         <div class="field"><label class="label" for="maxHours">Max hours before</label><input class="input" id="maxHours" type="number" min="0" step="0.5" required></div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.75rem">
+      <div class="grid grid-pair" style="gap:0.75rem">
         <div class="field"><label class="label" for="refundPct">Refund %</label><input class="input" id="refundPct" type="number" min="0" max="100" step="1" required></div>
         <div class="field"><label class="label" for="penaltyPct">Penalty %</label><input class="input" id="penaltyPct" type="number" min="0" max="100" step="1" required></div>
       </div>

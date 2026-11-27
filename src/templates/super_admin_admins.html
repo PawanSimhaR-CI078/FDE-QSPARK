@@ -41,15 +41,15 @@
     <h2 class="text-base font-semibold mb-3" id="adminDialogTitle">New admin</h2>
     <div class="grid" style="gap:0.75rem">
       <div class="field"><label class="label" for="aName">Full name</label><input class="input" id="aName" required maxlength="80"></div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.75rem">
+      <div class="grid grid-pair" style="gap:0.75rem">
         <div class="field"><label class="label" for="aPhone">Mobile</label><input class="input" id="aPhone" type="tel" pattern="[0-9]{10}" required></div>
         <div class="field"><label class="label" for="aEmail">Email (optional)</label><input class="input" id="aEmail" type="email"></div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.75rem">
+      <div class="grid grid-pair" style="gap:0.75rem">
         <div class="field"><label class="label" for="aUsername">Username</label><input class="input" id="aUsername" required maxlength="40" autocomplete="off"></div>
         <div class="field" id="passwordField"><label class="label" for="aPassword">Temporary password</label><input class="input" id="aPassword" type="password" minlength="8" autocomplete="new-password"><p class="hint">At least 8 characters. Share it once, not in writing.</p></div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.75rem">
+      <div class="grid grid-pair" style="gap:0.75rem">
         <div class="field"><label class="label" for="aGender">Gender</label>
           <select class="select" id="aGender"><option value="">Not specified</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select>
         </div>

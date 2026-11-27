@@ -94,11 +94,11 @@ On top of that role guard, the `nav()` macro hides links whose page is disabled 
 
 ## Responsive behaviour
 
-Sidebar is fixed at ≥1024px and off-canvas below it (`#navToggle`). Tables scroll inside `.table-wrap`. Slot grids use `auto-fill, minmax(56px, 1fr)`. Stat and two-column grids use `minmax(min(170px|320px, 100%), 1fr)` so a 320px viewport cannot be widened by the track minimum. Verified at 320/768/1440px with ≤1px horizontal overflow in Chromium, Firefox and WebKit (`tests/test_browsers.py`).
+Sidebar is fixed at ≥1024px and off-canvas below it. `#navToggle` in the topbar opens the drawer below 1024px; `#sidebarClose`, the backdrop, Escape and any nav link close it, with focus returned to the toggle and the main column made inert while open. The drawer uses `env(safe-area-inset-*)` padding on notched devices; touch targets are at least 44px. Tables scroll inside `.table-wrap`. Slot grids use `auto-fill, minmax(56px, 1fr)`. Stat and two-column grids use `minmax(min(170px|320px, 100%), 1fr)` so a 320px viewport cannot be widened by the track minimum; inline 1fr/1fr grids collapse below 600px via `.grid-pair`, and fixed-width card-header filters wrap. Verified at 320/360/390/414/600/768/820/1024/1280/1440/1920px with ≤1px horizontal overflow and working drawer open/close in Chromium, Firefox and WebKit (`tests/test_browsers.py`). `tests/test_mobile_nav.py` guards the toggle/backdrop markup and CSS.
 
 ## Accessibility
 
-Skip link, one `<h1>` per page, labelled inputs, `aria-current="page"` on the active nav item, `aria-pressed` on slot/vehicle pickers, `aria-describedby` help and errors, `role="alert"` on error boxes and toasts, `dt`/`dd` groups in definition lists, focus rings from `--ring`, native `<dialog>` focus handling, `prefers-reduced-motion` support, and a focusable `role="region"` wrapper around scrollable data tables.
+Skip link, one `<h1>` per page, labelled inputs, `aria-controls`/`aria-expanded` on the mobile menu toggle, `aria-current="page"` on the active nav item, `aria-pressed` on slot/vehicle pickers, `aria-describedby` help and errors, `role="alert"` on error boxes and toasts, `dt`/`dd` groups in definition lists, focus rings from `--ring`, native `<dialog>` focus handling, `prefers-reduced-motion` support, and a focusable `role="region"` wrapper around scrollable data tables.
 
 Colour: body text `#0f172a`, muted text `#475569` (≥7:1 on white), links underlined when inline in a paragraph. Any new colour must keep 4.5:1 contrast on its background.
 

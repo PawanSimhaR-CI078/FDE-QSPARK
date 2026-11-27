@@ -32,6 +32,7 @@
       <img src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK" style="height:28px;vertical-align:middle;" class="sidebar-logo-expanded">
       <img src="{{ url_for('static', filename='images/sidebar_collapsed.webp') }}" alt="QSPARK" class="sidebar-logo-collapsed" style="width:36px;height:36px;object-fit:contain;">
       <button class="btn btn-ghost btn-icon sidebar-expand-arrow" id="sidebarCollapse" aria-label="Toggle sidebar" style="margin-left:auto;"><span class="material-symbols-outlined icon-expand">chevron_right</span><span class="material-symbols-outlined icon-collapse">chevron_left</span></button>
+      <button class="btn btn-ghost btn-icon sidebar-mobile-close" id="sidebarClose" type="button" aria-label="Close menu"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
     <nav class="sidebar-nav">
       {{ section('Parking') }}
@@ -73,10 +74,12 @@
       </div>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 
   <div class="main-column">
     <header class="topbar">
       <div class="flex items-center gap-2">
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
         <span class="navbar-title">{% block breadcrumb %}QSPARK{% endblock %}</span>
       </div>
       <div class="flex items-center gap-3">
@@ -119,25 +122,49 @@
   (function () {
     var toggle = document.getElementById('navToggle');
     var sidebar = document.getElementById('sidebar');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    var closeBtn = document.getElementById('sidebarClose');
+    var main = document.querySelector('.main-column');
     var uid = '{{ current_user.id if current_user else "" }}';
     var key = 'qspark_sidebar_' + uid;
     if (sidebar && localStorage.getItem(key) === 'collapsed') sidebar.classList.add('is-collapsed');
-    // desktop collapse toggle via double-click brand? use a button instead: add collapse button
     var collapseBtn = document.getElementById('sidebarCollapse');
     if (collapseBtn && sidebar) collapseBtn.addEventListener('click', function () {
       var c = sidebar.classList.toggle('is-collapsed');
       localStorage.setItem(key, c ? 'collapsed' : 'expanded');
       if (window.lucide) lucide.createIcons();
     });
+    function openNav() {
+      if (!sidebar) return;
+      sidebar.classList.add('is-open');
+      if (backdrop) backdrop.hidden = false;
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      if (main) main.inert = true;
+      if (closeBtn) closeBtn.focus();
+    }
+    function closeNav(restoreFocus) {
+      if (!sidebar) return;
+      sidebar.classList.remove('is-open');
+      if (backdrop) backdrop.hidden = true;
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      if (main) main.inert = false;
+      if (restoreFocus && toggle) toggle.focus();
+    }
+    if (toggle) toggle.addEventListener('click', openNav);
+    if (closeBtn) closeBtn.addEventListener('click', function () { closeNav(true); });
+    if (backdrop) backdrop.addEventListener('click', function () { closeNav(true); });
+    if (sidebar) sidebar.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('a')) closeNav(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sidebar && sidebar.classList.contains('is-open')) closeNav(true);
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth >= 1024 && sidebar && sidebar.classList.contains('is-open')) closeNav(false);
+    });
     function ord(n){var s=['th','st','nd','rd'];var v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
     function tick(){var d=new Date();var h=d.getHours();var m=d.getMinutes();var s=d.getSeconds();var ampm=h>=12?'PM':'AM';h=h%12||12;var t=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' '+ampm;document.getElementById('clockTime').textContent=t;var mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];document.getElementById('clockDate').textContent=ord(d.getDate())+' '+mon[d.getMonth()]+' '+d.getFullYear();}
     if (document.getElementById('clockTime')) { tick(); setInterval(tick,1000); }
-    document.addEventListener('click', function (e) {
-      if (!sidebar || window.innerWidth >= 1024 || !sidebar.classList.contains('is-open')) return;
-      if (sidebar.contains(e.target) || (toggle && toggle.contains(e.target))) return;
-      sidebar.classList.remove('is-open');
-      if (toggle) toggle.setAttribute('aria-expanded', 'false');
-    });
   })();
 </script>
 {% block scripts %}{% endblock %}
