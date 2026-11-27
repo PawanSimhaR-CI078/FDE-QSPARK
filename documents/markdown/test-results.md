@@ -709,3 +709,16 @@ The user changed only `qspark_audit(..., :body, ...)` to `qspark_audit(..., v_st
 The corrected SQL has not been re-run in ATP by the assistant; the user's hand-edited floor handler is live and working. The OIC wrappers pass a CLOB local variable and were already working, so they were not changed.
 
 Live confirmation by the user on 27 Nov 2026: after replacing only the audit argument with `v_st` in the deployed `api/super-admin/floors/:floor_id` PUT handler, the Postman request succeeded and a floor status update made through the application's infrastructure page also succeeded. The deployed handler still uses `v_st`; the repo script uses the equivalent generic `DBMS_LOB.SUBSTR(:body, 4000, 1)` form and has not been re-run in ATP. The Flask alias fallback in `/api/super-admin/floors/{id}` is still active, so that application test exercised the alias, not the repaired super-admin handler.
+
+### Booking hold ORDS body bind (27 Nov 2026)
+
+`/api/bookings/hold` returned 400 `slot_id, vehicle_number, booked_from, booked_until required` for every payload. Direct ORDS probes showed `api/super-admin/floors` POST and PUT read `JSON_VALUE(:body, ...)` correctly with the same body shape and length, and `api/auth/login` reads its body through `:body_text`. The OIC wrapper `sp_booking_hold` reads the identical payload from a local CLOB and returned 400 `invalid vehicle number format` for a bad plate, proving the validation logic is sound. Root cause: repeated `:body` binds in one ORDS PL/SQL block yield NULL for `JSON_VALUE`. Assigning `:body` directly to a CLOB variable produced ORDS-555; `v_body VARCHAR2(4000) := :body_text;` with every `JSON_VALUE` reading `v_body` fixed it. The user pasted that handler into ATP and the booking succeeded.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ords_hold_body_bind.py -q -p no:cacheprovider` | first `1 failed`, then `1 passed` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `143 passed in 75.03s` |
+
+### Live booking + QR entry (27 Nov 2026)
+
+User-reported result after the handler fix: booking `QSP-20261127-072104932009-613DE730` created for Pawan Simha R, vehicle `KA 90 A 5555`, slot `B1-12`; QR scan returned `Entry granted`, entry time `27 Nov 2026, 07:46 am`, slot status `OCCUPIED`. The input method (camera decoder vs manual reference) was not stated, so camera decoding is still unverified. The EXIT scan and overtime settlement have not been run in this check.

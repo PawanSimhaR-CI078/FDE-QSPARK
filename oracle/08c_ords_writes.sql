@@ -59,11 +59,12 @@ END;
 BEGIN
   qspark_h('api/bookings/hold', 'POST', q'!
 DECLARE
+  v_body VARCHAR2(4000) := :body_text;
   v_uid NUMBER := qspark_num(:actor_user_id);
   v_role VARCHAR2(20);
-  v_slot NUMBER := qspark_num(JSON_VALUE(:body, '$.slot_id'));
-  v_vnum VARCHAR2(20) := UPPER(TRIM(JSON_VALUE(:body, '$.vehicle_number')));
-  v_fmt VARCHAR2(10) := NVL(JSON_VALUE(:body, '$.vehicle_format'), 'std1');
+  v_slot NUMBER := qspark_num(JSON_VALUE(v_body, '$.slot_id'));
+  v_vnum VARCHAR2(20) := UPPER(TRIM(JSON_VALUE(v_body, '$.vehicle_number')));
+  v_fmt VARCHAR2(10) := NVL(JSON_VALUE(v_body, '$.vehicle_format'), 'std1');
   v_booker NUMBER; v_from TIMESTAMP(0); v_until TIMESTAMP(0); v_dur NUMBER;
   v_hr NUMBER; v_or NUMBER; v_est NUMBER; v_slotno VARCHAR2(20); v_vtype VARCHAR2(50);
   v_floor_st VARCHAR2(20); v_ctl VARCHAR2(20); v_status VARCHAR2(20); v_cnt NUMBER;
@@ -72,8 +73,8 @@ BEGIN
   IF v_uid IS NULL THEN qspark_err(401, 'Authentication required'); RETURN; END IF;
   SELECT role INTO v_role FROM qspark_users WHERE user_id = v_uid;
   IF v_slot IS NULL OR v_vnum IS NULL
-     OR JSON_VALUE(:body, '$.booked_from') IS NULL
-     OR JSON_VALUE(:body, '$.booked_until') IS NULL THEN
+     OR JSON_VALUE(v_body, '$.booked_from') IS NULL
+     OR JSON_VALUE(v_body, '$.booked_until') IS NULL THEN
     qspark_err(400, 'slot_id, vehicle_number, booked_from, booked_until required'); RETURN;
   END IF;
   IF NOT REGEXP_LIKE(v_vnum, '^([A-Z]{2} [0-9]{2} [A-Z] [0-9]{4}|[A-Z]{2} [0-9]{2} [A-Z]{2} [0-9]{4}|[A-Z]{2} [0-9]{2} [A-Z]{3} [0-9]{4}|[0-9]{2} BH [0-9]{4} [A-Z]{2})$') THEN
@@ -83,8 +84,8 @@ BEGIN
     qspark_err(400, 'Invalid vehicle_format'); RETURN;
   END IF;
   BEGIN
-    v_from  := TO_TIMESTAMP(REPLACE(SUBSTR(JSON_VALUE(:body, '$.booked_from'), 1, 19), 'T', ' '), 'YYYY-MM-DD HH24:MI:SS');
-    v_until := TO_TIMESTAMP(REPLACE(SUBSTR(JSON_VALUE(:body, '$.booked_until'), 1, 19), 'T', ' '), 'YYYY-MM-DD HH24:MI:SS');
+    v_from  := TO_TIMESTAMP(REPLACE(SUBSTR(JSON_VALUE(v_body, '$.booked_from'), 1, 19), 'T', ' '), 'YYYY-MM-DD HH24:MI:SS');
+    v_until := TO_TIMESTAMP(REPLACE(SUBSTR(JSON_VALUE(v_body, '$.booked_until'), 1, 19), 'T', ' '), 'YYYY-MM-DD HH24:MI:SS');
   EXCEPTION WHEN OTHERS THEN qspark_err(400, 'Invalid datetime format'); RETURN;
   END;
   IF EXTRACT(HOUR FROM v_from) < 5 OR EXTRACT(HOUR FROM v_until) > 23 THEN
@@ -99,8 +100,8 @@ BEGIN
   END IF;
 
   v_booker := v_uid;
-  IF v_role IN ('ADMIN', 'SUPER_ADMIN') AND JSON_VALUE(:body, '$.user_id') IS NOT NULL THEN
-    v_booker := qspark_num(JSON_VALUE(:body, '$.user_id'));
+  IF v_role IN ('ADMIN', 'SUPER_ADMIN') AND JSON_VALUE(v_body, '$.user_id') IS NOT NULL THEN
+    v_booker := qspark_num(JSON_VALUE(v_body, '$.user_id'));
     IF v_booker IS NULL THEN qspark_err(400, 'Invalid user_id'); RETURN; END IF;
   END IF;
 

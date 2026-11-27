@@ -109,7 +109,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] **Password rotation for exposed privileged accounts** (`admin1` ADMIN and `superadmin` SUPER_ADMIN): old credentials rejected, new credentials verified; customer accounts unaffected; audit events recorded; schema unchanged.
 - [x] QR scanner camera lifecycle: preview independent of QR-decoder availability, `BarcodeDetector` feature-detected, per-error camera messages, tracks stopped on exit (`src/templates/qr_scan.html`).
 - [x] Frontend DOM wiring guard: `tests/test_frontend_wiring.py` fails if an inline script references an element the page never renders (26 tests).
-- [ ] Physical QR scanning on a real camera device — blocked, no hardware available.
+- [ ] Physical QR scanning on a real camera device — input method not confirmed by the user. Live scan on 27 Nov 2026 produced `ENTRY granted` and `OCCUPIED` for `QSP-20261127-072104932009-613DE730` (slot B1-12); whether the camera decoder or manual reference was used is unrecorded, and the EXIT scan is not yet verified.
 - [x] Q8 QR decoder scope confirmed 27 Nov 2026 (user-delegated): keep native `BarcodeDetector` → local `jsQR` → manual reference chain already in the code. Docs corrected, no code change.
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
 - [x] Report business definitions confirmed 27 Nov 2026 (user-delegated): occupancy per floor and revenue per floor (`open_questions.md` Q3). No code change.
