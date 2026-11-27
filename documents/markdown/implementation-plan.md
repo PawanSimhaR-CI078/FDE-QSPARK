@@ -84,6 +84,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] ONLINE/OFFLINE control with Super Admin recovery access retained; state enforced by the API.
 - [x] Q5 OFFLINE scope confirmed 27 Nov 2026: customer booking writes blocked only; gate, settlement and staff writes stay live. Docs updated, no code change.
 - [x] Every privileged change audited.
+- [x] Q6 overtime settlement confirmed 27 Nov 2026 (user-delegated): automatic debit at exit with insufficient-balance block; no approval UI. Docs only, no code change.
 
 ## Phase 8 — UI integration and quality verification
 
@@ -109,9 +110,9 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] QR scanner camera lifecycle: preview independent of QR-decoder availability, `BarcodeDetector` feature-detected, per-error camera messages, tracks stopped on exit (`src/templates/qr_scan.html`).
 - [x] Frontend DOM wiring guard: `tests/test_frontend_wiring.py` fails if an inline script references an element the page never renders (26 tests).
 - [ ] Physical QR scanning on a real camera device — blocked, no hardware available.
-- [ ] Bundled JS QR decoder for browsers without `BarcodeDetector` (Firefox) — not started; manual reference entry is the current fallback (`test-results.md`).
+- [x] Q8 QR decoder scope confirmed 27 Nov 2026 (user-delegated): native `BarcodeDetector` with manual reference fallback; no bundled decoder. Docs only, no code change.
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
-- [ ] Report business definitions confirmed by owner (`open_questions.md` Q3).
+- [x] Report business definitions confirmed 27 Nov 2026 (user-delegated): occupancy per floor and revenue per floor (`open_questions.md` Q3). No code change.
 - [x] Walk-in activation model confirmed 26 Nov 2026: staff-managed, no self-service login or activation flow (`open_questions.md` Q4). No code change.
 
 ## Phase 8c — Public landing page (complete)

@@ -119,7 +119,7 @@ Decoding uses the native `BarcodeDetector` API and is feature-detected with
 `typeof window.BarcodeDetector === 'function'` before the constructor is called. If it is
 absent the camera keeps running and the operator uses the manual reference form — both
 paths call the same `POST /api/qr/scan`, so the server validates the reference, the
-scanner's authority, booking state and duplicate entry/exit identically.
+scanner's authority, booking state and duplicate entry/exit identically. This fallback is the confirmed operating model (Q8, 27 Nov 2026); no bundled decoder is planned.
 
 Error handling is per cause: `NotAllowedError` (permission denied), `NotFoundError` /
 `OverconstrainedError` (no device), `NotReadableError` (device already in use), an

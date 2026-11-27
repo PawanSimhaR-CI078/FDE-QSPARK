@@ -197,7 +197,7 @@ Required Super Admin visualizations include:
 
 Date/time filters should be applied consistently. Analytics must distinguish gross charges, refunds/reversals and net collection. Avoid counting wallet adjustments as parking revenue unless the business policy explicitly says otherwise.
 
-The exact two downloadable report definitions are pending confirmation.
+The two downloadable report definitions are confirmed: occupancy per floor and revenue per floor (`open_questions.md` Q3, 27 Nov 2026).
 
 ## 11. System OFFLINE behavior
 
@@ -252,7 +252,7 @@ Run commands are in `test-results.md`. No destructive browser test touches the O
 | §9 pagination | Paginated: `/api/bookings/my` is not, Super Admin `db-tables` is. List endpoints return complete sets | Data volumes in Phase 1 are small; documented in `markdown/api.md` |
 | §9 CSRF | Implemented with Flask-WTF `CSRFProtect`; tokens are issued per session, exposed via `<meta name="csrf-token">`, and accepted as `X-CSRFToken` or `csrf_token` form field | See §16 |
 | §10 charts | CSS bars, not a charting library | No npm build; avoids shipping a vendored dependency |
-| §10 report definitions | Occupancy per floor and revenue per floor, as implemented | Pending confirmation (`open_questions.md` Q3) |
+| §10 report definitions | Occupancy per floor and revenue per floor, as implemented | Confirmed 27 Nov 2026 (`open_questions.md` Q3) |
 | §11 OFFLINE | Only customer booking writes are blocked; QR entry/exit, settlement, Admin operational writes and Super Admin controls stay live | User-confirmed 27 Nov 2026 to prevent stranding vehicles inside (`open_questions.md` Q5) |
 
 ## 16. CSRF and session security (implemented)

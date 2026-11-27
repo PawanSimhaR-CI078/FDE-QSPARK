@@ -18,33 +18,7 @@ No Node/npm, no bundler, no framework.
 ### Q7. Physical QR scanning — BLOCKED, not a business question
 The camera path uses `getUserMedia` and the same `/api/qr/scan` backend as manual entry. No camera device is available in this environment, so real-device scanning is untested. Manual reference entry works and is validated server-side, but it is not cryptographic QR proof. Recorded in `test-results.md`.
 
-### Q8. Automatic QR decoding needs the native `BarcodeDetector` API — OPEN
-The camera preview, the camera lifecycle and manual reference entry work in every browser, but decoding a QR from the video stream uses the native `BarcodeDetector` API. It is feature-detected (`typeof window.BarcodeDetector === 'function'`); when it is missing the camera keeps running and the operator types the reference into the manual form, which hits the identical server-side endpoint. Firefox does not implement the API, and Chrome/Edge expose it only on some platforms and origins.
-
-**Question:** should a JS decoder (for example `jsQR`) be bundled locally so scanning works in every browser, or is manual reference entry an acceptable operating model at the gate?
-
-**Safe default in effect (agent-observed, not user-confirmed):** manual reference entry as the fallback; no CDN runtime dependency and no npm/bundler step is introduced.
-
-## Open questions
-
-### Q3. Exact report definitions
-Report 1 — **Occupancy per floor** (`GET /api/admin/reports/occupancy`, `…/occupancy-csv`, SUPER_ADMIN for CSV):
-per floor, `total_slots` = all rows in `parking_slots`, `occupied_slots` = slots whose live status is `RESERVED` or `OCCUPIED` (held/confirmed booking or entry event), `occupancy_percent` = `round(100 × occupied / total, 2)` (0 when no slots). Optional `date_from`/`date_to` (`YYYY-MM-DD`) keep only floors that have at least one booking whose `booked_from` date falls in range; no default range means all floors. `booking_count` is not part of this report despite the endpoint docstring saying "heat-map": there are no hourly rows.
-
-Report 2 — **Revenue per floor** (`GET /api/admin/reports/revenue`, `…/revenue-csv`): driven by `revenue_collections` (all collection types), grouped by floor. `booking_count` = distinct bookings with collections, `total_revenue` = sum of `revenue_collections.amount`, `net_revenue` = sum with `REFUND_REVERSAL` subtracted, `grand_total` = sum of per-floor `total_revenue`. Date filter compares `DATE(revenue_collections.created_at)`. The CSV variant groups by floor **and** `collection_type`. `GET /api/admin/reports/revenue-summary` (SUPER_ADMIN) groups `revenue_collections` by `collection_type` using `DATE(created_at)`.
-
-**Updated 2026-11-15:** previously filtered to `COMPLETED` bookings only, which always returned empty rows because revenue is collected at confirmation (wallet debit), not at exit. Now reports all collections regardless of booking status.
-
-**Question:** Are these the two required reports as worded, or should report 1 use hourly heat-map rows and report 2 a vehicle-type breakdown?
-
-**Safe default in effect (agent-observed, not user-confirmed):** the definitions above, streamed from real rows; not changed in this release.
-
-### Q6. Overtime settlement confirmation
-On exit the gate scan debits the overtime from the customer wallet in the same transaction and records EXIT; exit is refused (409 `EXIT_BLOCKED`) with hours, amount and balance when the wallet cannot cover it.
-
-**Question:** Is an automatic debit at scan acceptable, or must the customer approve the amount on screen first?
-
-**Safe default in effect (agent-observed, not user-confirmed):** automatic debit, blocked on insufficient balance, amount shown to staff.
+## Other technical notes
 
 ### Q9. CEH app-name and `instance_id` source — both resolved 25 Nov 2026
 The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0.1, an `instance_id` in the body.
@@ -67,6 +41,15 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 | Q10 Customer spotlight on `/super-admin/analytics` | Aggregated in the browser from `GET /api/admin/bookings` (one request, all rows) instead of a server aggregate. "Regular" = most non-cancelled bookings; "highest paying" = confirmed/completed `estimated_amount`. This bends the "client never computes financial results" rule, so it is a shortcut, not a decision: move to an ORDS read handler if bookings grow or net revenue is needed. | `loadCustomers` in `src/templates/super_admin_analytics.html` |
 
 ## Confirmed decisions
+
+### Q3. Report definitions — CONFIRMED (27 Nov 2026, user-delegated)
+User delegated the choice on 27 Nov 2026; the implemented definitions stand: **Occupancy per floor** and **Revenue per floor**, both streamed from real rows. No hourly heat-map rows and no vehicle-type breakdown. Full field lists, filters and CSV groupings are in `api.md` under `/api/admin/reports/*`. No code change.
+
+### Q6. Overtime settlement confirmation — CONFIRMED (27 Nov 2026, user-delegated)
+Automatic debit at exit scan stands: overtime is debited in the same transaction as EXIT and shown to staff; insufficient balance returns 409 `EXIT_BLOCKED` with hours, amount and balance. No customer approval screen is added. No code change.
+
+### Q8. QR decoding fallback — CONFIRMED (27 Nov 2026, user-delegated)
+Keep the feature-detected native `BarcodeDetector` with manual reference entry as the fallback. No locally bundled JS decoder and no CDN/npm dependency. Both paths hit the same server-side `/api/qr/scan`. No code change.
 
 ### Q5. OFFLINE scope — CONFIRMED (27 Nov 2026)
 
