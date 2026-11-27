@@ -110,7 +110,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] QR scanner camera lifecycle: preview independent of QR-decoder availability, `BarcodeDetector` feature-detected, per-error camera messages, tracks stopped on exit (`src/templates/qr_scan.html`).
 - [x] Frontend DOM wiring guard: `tests/test_frontend_wiring.py` fails if an inline script references an element the page never renders (26 tests).
 - [ ] Physical QR scanning on a real camera device — blocked, no hardware available.
-- [x] Q8 QR decoder scope confirmed 27 Nov 2026 (user-delegated): native `BarcodeDetector` with manual reference fallback; no bundled decoder. Docs only, no code change.
+- [x] Q8 QR decoder scope confirmed 27 Nov 2026 (user-delegated): keep native `BarcodeDetector` → local `jsQR` → manual reference chain already in the code. Docs corrected, no code change.
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
 - [x] Report business definitions confirmed 27 Nov 2026 (user-delegated): occupancy per floor and revenue per floor (`open_questions.md` Q3). No code change.
 - [x] Walk-in activation model confirmed 26 Nov 2026: staff-managed, no self-service login or activation flow (`open_questions.md` Q4). No code change.

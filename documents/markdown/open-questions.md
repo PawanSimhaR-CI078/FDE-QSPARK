@@ -49,7 +49,7 @@ User delegated the choice on 27 Nov 2026; the implemented definitions stand: **O
 Automatic debit at exit scan stands: overtime is debited in the same transaction as EXIT and shown to staff; insufficient balance returns 409 `EXIT_BLOCKED` with hours, amount and balance. No customer approval screen is added. No code change.
 
 ### Q8. QR decoding fallback — CONFIRMED (27 Nov 2026, user-delegated)
-Keep the feature-detected native `BarcodeDetector` with manual reference entry as the fallback. No locally bundled JS decoder and no CDN/npm dependency. Both paths hit the same server-side `/api/qr/scan`. No code change.
+Keep the implemented decode chain: feature-detected native `BarcodeDetector`, then the already-bundled local `jsQR` (`src/static/js/vendor/jsqr.min.js`), then manual reference entry. No CDN/npm dependency. All paths hit the same server-side `/api/qr/scan`. This was already implemented; docs were corrected on 27 Nov 2026, no code change.
 
 ### Q5. OFFLINE scope — CONFIRMED (27 Nov 2026)
 
