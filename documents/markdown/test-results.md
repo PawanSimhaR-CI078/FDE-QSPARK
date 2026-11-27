@@ -684,3 +684,15 @@ The first e2e run also showed that the booking wizard's slot buttons live on ste
 Reference value recovered from the live audit log: `SESSION_TIMEOUT_CHANGE 20 → 15` at `2026-11-25T11:13:21` by `pawan.simha`. The original idle timeout was **20 minutes**; the current stored value is **15 minutes**. The two later rows are no-op saves (`15 → 15`).
 
 Session lifetime change (26 Nov 2026): `.env.example` now uses `SESSION_TIMEOUT=1800` (30 minutes), and `app.py` uses that value for both the idle check and the absolute page-session cap. `tests/test_session_lifetime.py` was written first and failed as expected (`1 failed, 1 passed`) because a 25-minute session was cleared by the old 20-minute cap. After the change it passed (`2 passed`). Full suite after the change: `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` → **139 passed in 117.47s**. The stored `SESSION_IDLE_TIMEOUT` row is still 15 minutes because Flask does not read it; restoring it to 20 remains a user decision.
+
+## Super Admin floor PUT fallback (27 Nov 2026)
+
+Live ORDS probes from this machine: raw `PUT .../qsparking/api/v3/api/super-admin/floors/1` returned `555 / ORDS-25001` for valid status, invalid status, empty body, missing actor and missing floor; Flask maps that to 502. The user repeated both raw requests in Postman: super-admin endpoint failed, `api/admin/master/floors/1` returned success. Patching the Flask route to call the master alias was written test-first: `tests/test_floor_update_fallback.py` failed with `{'code':200,'ok':True}` instead of the alias response, then passed after the one-line route change.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_floor_update_fallback.py -q -p no:cacheprovider` | first `1 failed`, then `1 passed in 0.20s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `140 passed in 73.70s` |
+| live probe through the Flask route against ATP ORDS | `PUT /api/super-admin/floors/1` → `200 {"message":"Floor updated"}`; `GET /api/slots/floors` reports floor 1 `OPEN` |
+
+Not fixed: the ORDS handler itself is still returning 555, so the other super-admin PUT handlers that pass `:body` to `qspark_audit` (users, admins, slots, rules) remain unverified. OIC floor update reported success for nonexistent floor `999999` — a separate defect.

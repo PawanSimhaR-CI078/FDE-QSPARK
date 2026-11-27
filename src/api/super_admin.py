@@ -123,7 +123,8 @@ def create_floor():
 def update_floor(floor_id):
     actor_user_id, actor_role = actor_from_session()
     data = request.get_json(silent=True) or {}
-    status_code, body = ords_put(f"api/super-admin/floors/{floor_id}", json=data,
+    # The super-admin PUT handler fails with ORDS-25001; the master alias is live.
+    status_code, body = ords_put(f"api/admin/master/floors/{floor_id}", json=data,
                                  actor_user_id=actor_user_id, actor_role=actor_role)
     return ords_response((status_code, body))
 

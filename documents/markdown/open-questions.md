@@ -69,4 +69,8 @@ CEO directive relayed by the user: **every procedure, table, view and database o
 
 **Transport decision (26 Nov 2026):** the step-up password and confirmation word are stripped after the server gate and never forwarded to ORDS or OIC. Flask reads the stored selector with `X-QSPARK-Internal-Token` in the request header, not in the URL query string. ORDS binds that header with `ORDS.DEFINE_PARAMETER` after live testing showed the OWA CGI variable was not reaching the handler. The user re-ran `oracle/11_write_backend_setting.sql` after the binding change, and the header GET then returned `200 {"write_backend":"ORDS"}`. The IAM token endpoint, a direct OIC trigger and a full Flask-to-OIC business write (no-op profile save, `200`) were verified live on 26 Nov 2026. The system-change audit viewer was deployed and verified the same day.
 
+### ORDS super-admin PUT failure — OPEN (27 Nov 2026)
+
+`PUT api/super-admin/floors/:floor_id` returns `555 / ORDS-25001` in ATP for every payload; the working alias `api/admin/master/floors/:floor_id` returns proper JSON. The deployed handler source matches `oracle/08c_ords_writes.sql`, so the underlying Oracle error is still unknown (request ID `e7c6a166312195459f8cdce1c815021e`, `2026-11-27T06:17:09Z`). User chose a Flask fallback for floor updates. Open: re-run `08a`→`08b`→`08c` as a set or supply the ORDS log `ORA-`/`PLS-` line, then decide whether the other super-admin PUT handlers need the same treatment. Separately, the OIC floor update reports success for a nonexistent floor id.
+
 No question is marked confirmed without an explicit user answer. Record the answer and date here, then update `project-spec.md`, `technical-spec.md` and the code in the same change.
