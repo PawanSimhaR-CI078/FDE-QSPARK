@@ -99,3 +99,43 @@ def test_mobile_navigation_and_fluid_widths(base_url, engine):
             context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_brand_and_bottom_tabs(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            page = context.new_page()
+            sign_in(page, base_url, "cust1")
+
+            brand = page.locator(".topbar-brand")
+            tabs = page.locator(".bottom-nav > *")
+            sidebar = page.locator("#sidebar")
+            assert brand.is_visible(), f"{engine}: app brand missing on phone"
+            assert "QSPARK" in brand.inner_text()
+            assert tabs.count() == 5, f"{engine}: expected four tabs and More"
+
+            page.locator("#navMore").click()
+            assert "is-open" in (sidebar.get_attribute("class") or "")
+            page.keyboard.press("Escape")
+            assert "is-open" not in (sidebar.get_attribute("class") or "")
+
+            for width in (320, 375):
+                page.set_viewport_size({"width": width, "height": 812})
+                page.goto(base_url + "/dashboard")
+                page.wait_for_load_state("networkidle")
+                overflow = page.evaluate(
+                    "() => document.documentElement.scrollWidth > "
+                    "document.documentElement.clientWidth + 1")
+                assert not overflow, f"{engine} overflows at {width}px"
+
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.goto(base_url + "/dashboard")
+            page.wait_for_load_state("networkidle")
+            assert not brand.is_visible(), f"{engine}: brand should be desktop-hidden"
+            assert not page.locator(".bottom-nav").is_visible()
+            context.close()
+        finally:
+            browser.close()

@@ -24,8 +24,14 @@
 {% macro section(label) -%}
   <div class="sidebar-section">{{ label }}</div>
 {%- endmacro %}
+{% macro tab(href, label, icon) -%}
+  {%- if page_access is not defined or page_access.get(href, True) -%}
+  <a class="bottom-tab" href="{{ href }}" {% if request.path == href or (href != '/' and request.path.startswith(href ~ '/')) %}aria-current="page"{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><span class="bottom-tab-label">{{ label }}</span></a>
+  {%- endif -%}
+{%- endmacro %}
 
 {% if current_user %}
+{% set brand_href = '/dashboard' if current_user.role == 'CUSTOMER' else ('/admin/dashboard' if current_user.role == 'ADMIN' else '/super-admin/dashboard') %}
 <div class="app-shell" data-role="{{ current_user.role }}">
   <aside class="sidebar" id="sidebar" aria-label="Primary">
     <div class="sidebar-brand" id="sidebarBrand">
@@ -79,7 +85,8 @@
   <div class="main-column">
     <header class="topbar">
       <div class="flex items-center gap-2">
-        <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+        <button class="nav-toggle" id="navToggle" type="button" data-nav-open aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+        <a class="topbar-brand" href="{{ brand_href }}"><img src="{{ url_for('static', filename='images/logo-light.webp') }}" alt=""><span>QSPARK</span></a>
         <span class="navbar-title">{% block breadcrumb %}QSPARK{% endblock %}</span>
       </div>
       <div class="flex items-center gap-3">
@@ -98,6 +105,25 @@
 </main>
 
 {% if current_user %}
+  <nav class="bottom-nav" aria-label="Quick navigation">
+    {% if current_user.role == 'CUSTOMER' %}
+      {{ tab('/dashboard', 'Home', 'dashboard') }}
+      {{ tab('/booking', 'Book', 'event') }}
+      {{ tab('/bookings/my', 'Trips', 'event_available') }}
+      {{ tab('/wallet', 'Wallet', 'account_balance_wallet') }}
+    {% elif current_user.role == 'ADMIN' %}
+      {{ tab('/admin/dashboard', 'Home', 'dashboard') }}
+      {{ tab('/admin/bookings', 'Bookings', 'fact_check') }}
+      {{ tab('/admin/qr-scan', 'Scan', 'qr_code_scanner') }}
+      {{ tab('/admin/customers', 'Customers', 'group') }}
+    {% else %}
+      {{ tab('/super-admin/dashboard', 'Home', 'dashboard') }}
+      {{ tab('/super-admin/admins', 'Admins', 'group') }}
+      {{ tab('/super-admin/infrastructure', 'Infra', 'apartment') }}
+      {{ tab('/super-admin/analytics', 'Reports', 'bar_chart') }}
+    {% endif %}
+    <button class="bottom-tab" id="navMore" type="button" data-nav-open aria-label="More navigation" aria-controls="sidebar" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span><span class="bottom-tab-label">More</span></button>
+  </nav>
   </div>
 </div>
 {% endif %}
@@ -134,11 +160,15 @@
       localStorage.setItem(key, c ? 'collapsed' : 'expanded');
       if (window.lucide) lucide.createIcons();
     });
+    var openers = document.querySelectorAll('[data-nav-open]');
+    function setOpenState(open) {
+      openers.forEach(function (opener) { opener.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    }
     function openNav() {
       if (!sidebar) return;
       sidebar.classList.add('is-open');
       if (backdrop) backdrop.hidden = false;
-      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      setOpenState(true);
       if (main) main.inert = true;
       if (closeBtn) closeBtn.focus();
     }
@@ -146,11 +176,11 @@
       if (!sidebar) return;
       sidebar.classList.remove('is-open');
       if (backdrop) backdrop.hidden = true;
-      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      setOpenState(false);
       if (main) main.inert = false;
       if (restoreFocus && toggle) toggle.focus();
     }
-    if (toggle) toggle.addEventListener('click', openNav);
+    openers.forEach(function (opener) { opener.addEventListener('click', openNav); });
     if (closeBtn) closeBtn.addEventListener('click', function () { closeNav(true); });
     if (backdrop) backdrop.addEventListener('click', function () { closeNav(true); });
     if (sidebar) sidebar.addEventListener('click', function (e) {
