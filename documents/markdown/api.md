@@ -292,7 +292,7 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 
 ### Floors
 - POST `/api/super-admin/floors` — body `{floor_code}`; 201 `{floor_id, floor_code}`
-- PUT `/api/super-admin/floors/{floor_id}` — body `{floor_status}`; 200. Proxied through the working `api/admin/master/floors/{floor_id}` handler because the deployed super-admin PUT returns ORDS-25001 (27 Nov 2026); `floor_code` is not accepted on this route.
+- PUT `/api/super-admin/floors/{floor_id}` — body `{floor_status}`; 200. Currently proxied through `api/admin/master/floors/{floor_id}` as a fallback for the ORDS-25001 CLOB audit bind (27 Nov 2026); `floor_code` is not accepted on this route until the fallback is reverted after redeploy.
 - DELETE `/api/super-admin/floors/{floor_id}` — safe deactivation; 409 if active bookings
 
 ### Slots

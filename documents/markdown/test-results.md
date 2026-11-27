@@ -695,4 +695,15 @@ Live ORDS probes from this machine: raw `PUT .../qsparking/api/v3/api/super-admi
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `140 passed in 73.70s` |
 | live probe through the Flask route against ATP ORDS | `PUT /api/super-admin/floors/1` → `200 {"message":"Floor updated"}`; `GET /api/slots/floors` reports floor 1 `OPEN` |
 
-Not fixed: the ORDS handler itself is still returning 555, so the other super-admin PUT handlers that pass `:body` to `qspark_audit` (users, admins, slots, rules) remain unverified. OIC floor update reported success for nonexistent floor `999999` — a separate defect.
+Not fixed at the time of that entry: the ORDS handler itself was still returning 555. OIC floor update reported success for nonexistent floor `999999` — a separate defect.
+
+### ORDS-25001 root cause confirmed and SQL fix (27 Nov 2026)
+
+The user changed only `qspark_audit(..., :body, ...)` to `qspark_audit(..., v_st, ...)` in the deployed floor PUT handler; the same Postman request then succeeded. Root cause: ORDS binds `:body` as CLOB and `qspark_audit.p_new` is `VARCHAR2`, so the anonymous block fails before its `BEGIN` logic. `tests/test_ords_audit_bind.py` was written first and failed (`2 failed`: six raw `:body` binds, zero conversions), then passed after all six audit calls in `oracle/08c_ords_writes.sql` were changed to `DBMS_LOB.SUBSTR(:body, 4000, 1)`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_ords_audit_bind.py -q -p no:cacheprovider` | first `2 failed`, then `2 passed in 0.02s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `142 passed in 75.09s` |
+
+The corrected SQL has not been re-run in ATP by the assistant; the user's hand-edited floor handler is live and working. The OIC wrappers pass a CLOB local variable and were already working, so they were not changed.

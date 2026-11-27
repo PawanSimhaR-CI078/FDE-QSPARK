@@ -608,7 +608,7 @@ BEGIN
     updated_by     = v_actor
    WHERE user_id = v_id;
 
-  qspark_audit('UPDATE_USER', 'users', v_id, NULL, :body, v_actor);
+  qspark_audit('UPDATE_USER', 'users', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('message' VALUE 'User updated'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
@@ -753,7 +753,7 @@ BEGIN
           JSON_VALUE(:body, '$.description'),
           NVL(qspark_num(JSON_VALUE(:body, '$.is_active')), 1), v_actor)
   RETURNING rule_id INTO v_id;
-  qspark_audit('CREATE_RULE', 'cancellation_rules', v_id, NULL, :body, v_actor);
+  qspark_audit('CREATE_RULE', 'cancellation_rules', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('rule_id' VALUE v_id, 'message' VALUE 'Rule created'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
@@ -777,7 +777,7 @@ BEGIN
     updated_by       = v_actor
    WHERE rule_id = v_id;
   IF SQL%ROWCOUNT = 0 THEN qspark_err(404, 'Rule not found'); RETURN; END IF;
-  qspark_audit('UPDATE_RULE', 'cancellation_rules', v_id, NULL, :body, v_actor);
+  qspark_audit('UPDATE_RULE', 'cancellation_rules', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('message' VALUE 'Rule updated'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
@@ -856,7 +856,7 @@ BEGIN
     company_name = NVL(JSON_VALUE(:body, '$.company_name'), company_name),
     updated_by   = v_actor
    WHERE user_id = v_id;
-  qspark_audit('UPDATE_ADMIN', 'users', v_id, NULL, :body, v_actor);
+  qspark_audit('UPDATE_ADMIN', 'users', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('message' VALUE 'Admin updated'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
@@ -966,7 +966,7 @@ BEGIN
     updated_by   = v_actor
    WHERE floor_id = v_id;
   IF SQL%ROWCOUNT = 0 THEN qspark_err(404, 'Floor not found'); RETURN; END IF;
-  qspark_audit('UPDATE_FLOOR', 'floors', v_id, NULL, :body, v_actor);
+  qspark_audit('UPDATE_FLOOR', 'floors', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('message' VALUE 'Floor updated'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
@@ -1041,7 +1041,7 @@ BEGIN
     control_status  = NVL(v_st, control_status),
     updated_by      = v_actor
    WHERE slot_id = v_id;
-  qspark_audit('UPDATE_SLOT', 'parking_slots', v_id, NULL, :body, v_actor);
+  qspark_audit('UPDATE_SLOT', 'parking_slots', v_id, NULL, DBMS_LOB.SUBSTR(:body, 4000, 1), v_actor);
   qspark_json(JSON_OBJECT('message' VALUE 'Slot updated'));
 EXCEPTION WHEN OTHERS THEN
   ROLLBACK; qspark_err(500, SQLERRM);
