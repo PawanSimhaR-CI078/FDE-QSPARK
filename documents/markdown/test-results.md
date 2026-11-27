@@ -735,3 +735,18 @@ Changes: `#navToggle` added to the topbar and `#sidebarClose` inside the drawer,
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `148 passed in 176.92s` (includes `test_a11y.py`, `test_e2e.py`, `test_browsers.py`) |
 
 Browser checks ran in Chromium, Firefox and WebKit at 320/360/390/414/600/768/820/1024/1280/1440/1920px with no page-level horizontal overflow and working drawer open/close. **WebKit is not Safari**; a physical iPhone Safari / Android Chrome run is still outstanding and cannot be done from this machine.
+
+## Responsive shell redesign (27 Nov 2026)
+
+User asked for a phone view that feels built for a phone and a laptop view that feels built for a laptop, with visible app branding and a sensible nav bar. The GitHub `responsive-layout-builder` skill was checked: its mobile-first/breakpoint/testing checklist is generic and matched the local guidance already in use; its React/Tailwind samples do not fit this Jinja shell. Design and plan are in `docs/superpowers/specs/2026-11-27-mobile-responsive-shell-design.md` and `docs/superpowers/plans/2026-11-27-mobile-responsive-shell.md`.
+
+Changes: mobile topbar brand (logo + QSPARK), role-aware five-item bottom nav with **More** opening the existing drawer, drawer openers unified through `[data-nav-open]`, hidden breadcrumb below 600px to prevent 320px overflow, and `.table-wrap` tables stacked into labelled cards via `@container (max-width: 560px)` with labels injected from `<thead>` (including dynamically added rows). Desktop sidebar/collapse behaviour is unchanged. No Tailwind rebuild was needed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_mobile_nav.py tests/test_browsers.py -q -p no:cacheprovider` | first `5 failed` (brand, tabs and CSS missing), then `12 passed in 139.63s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k stacked` | first `3 failed` (no `data-label`, no stacking), then `3 passed in 1697.80s` (machine was slow; full suite later ran in 223.56s) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q -p no:cacheprovider` | `2 passed in 43.80s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `155 passed in 223.56s` |
+
+The stacked-table test injects a row into the real wallet table because the fake ORDS transport returns no transactions; it verifies the label observer and CSS, not production ledger data. WebKit here is not Safari, and no physical Android/iOS run was performed.
