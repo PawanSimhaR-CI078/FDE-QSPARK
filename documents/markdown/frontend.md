@@ -13,7 +13,7 @@ src/templates/base.html            layout: sidebar, topbar, mobile nav, toast re
 src/templates/landing.html         public landing page at GET / for anonymous visitors — static, no API calls
 src/templates/login.html           public sign-in
 src/templates/dashboard.html       customer dashboard
-src/templates/booking.html         5-step booking wizard
+src/templates/booking.html         5-step booking wizard; Step 4 has a dual-handle entry/exit time slider
 src/templates/my_bookings.html     list, filters, detail dialog, cancel
 src/templates/wallet.html          balance + ledger
 src/templates/profile.html         self-service contact edit
@@ -35,6 +35,8 @@ src/static/js/core/ticket.js       window.QSTicket — html, download; the share
 The ticket card (`.ticket*` classes in `app.css`) is the same layout as the landing-page sample. `QSTicket.html(booking, qrBase64)` renders real booking data; `QSTicket.download(...)` rasterises that card to a PNG. When a booking has no QR (not CONFIRMED), the card shows a "QR not available" placeholder.
 
 Ticket content rules: the header is always "Parking Ticket" (never the reference); the reference appears once at the bottom with a copy button; the booking date and "Booked slot 07:00 – 15:00" are shown instead of ambiguous Entry/Exit labels; live gate activity is labelled "Actual Check-in"; CONFIRMED tickets add "Valid until <time>". Values are sans-serif with tabular numerals and `white-space: nowrap`. Tapping the QR opens a full-screen enlargement dialog (brightness is browser-controlled, not settable from JS). The Close action is secondary and Download is primary.
+
+Step 4 of the booking wizard selects the date, entry time and exit time with two overlaid native `<input type="range">` handles (`#entryRange`, `#exitRange`, 05:00–23:00, 30-minute steps) plus editable `#entryTime` / `#exitTime` time inputs. `#durationLabel` is read-only. A shared sync function clamps the handles so they cannot cross, regenerates 30-minute ticks and two-hour scale labels, and writes the summary. Purple is scoped to the `.time-range` block so the rest of the app keeps its blue tokens. The hold payload is still `booked_from` / `booked_until`; the server recalculates the charge at confirm.
 
 Page-to-API mapping is documented per route in `markdown/api.md`. The Super Admin System page (`super_admin_system.html`) loads three read-only endpoints: `/api/system/status`, `/api/system/super-admin/write-backend` and `/api/system/super-admin/audit-log`; the last one fills the "Recent system changes" table with real rows (action, before/after values, actor). Both sensitive toggles share one page-level step-up dialog and strip the password/confirmation word before forwarding the business field.
 

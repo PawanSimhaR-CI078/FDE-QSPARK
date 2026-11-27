@@ -760,3 +760,17 @@ User reported two phone-only problems: the topbar hamburger duplicated the botto
 | `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "chromium and brand_and_bottom"` | first `1 failed` (sidebar right edge >0), then passed |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "brand_and_bottom or mobile_navigation"` | `6 passed in 78.73s` |
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `155 passed in 220.71s` |
+
+### Step 4 dual-handle time slider (27 Nov 2026)
+
+Replaced the start-time input and duration dropdown in `src/templates/booking.html` with two overlaid native range inputs and editable entry/exit time inputs. State flows through one sync function; the hold payload and server-side pricing are unchanged. `tests/test_booking_slider.py` was written first: its markup and CSS checks failed as expected, then passed after the change.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider -k "markup or css"` | first `2 failed` (no slider markup or CSS), then passed |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `6 passed in 27.30s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py tests/test_browsers.py -q -p no:cacheprovider` | `18 passed in 169.69s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `161 passed in 229.20s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` (after the date-change clamp tweak) | `161 passed in 237.07s` |
+
+The browser checks cover 30-minute snapping, keyboard arrow movement, a handle clamping instead of crossing, live duration and estimated amount, Review content, today's past-entry rejection and a 390 px viewport with no horizontal overflow. They run in Chromium only; the cross-engine suite still covers Chromium, Firefox and WebKit for the rest of the wizard. WebKit here is not Safari, and no physical device run was performed.

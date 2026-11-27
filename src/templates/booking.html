@@ -91,29 +91,38 @@
   <section class="card hidden" data-panel="4">
     <div class="card-header"><h2 class="card-title">4. When do you need the slot?</h2></div>
     <div class="card-body grid" style="gap:0.9rem">
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem">
+      <div class="grid schedule-fields" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem">
         <div class="field">
           <label class="label" for="bookDate">Date</label>
           <input class="input" id="bookDate" type="date" required aria-describedby="scheduleError">
         </div>
         <div class="field">
-          <label class="label" for="startTime">Start time</label>
-          <input class="input" id="startTime" type="time" step="900" required aria-describedby="scheduleError">
+          <label class="label" for="entryTime">Entry time</label>
+          <input class="input" id="entryTime" type="time" step="1800" min="05:00" max="22:30" required aria-describedby="scheduleError">
         </div>
         <div class="field">
-          <label class="label" for="durationHours">Duration</label>
-          <select class="select" id="durationHours" aria-describedby="scheduleError">
-            <option value="1">1 hour</option>
-            <option value="2" selected>2 hours</option>
-            <option value="3">3 hours</option>
-            <option value="4">4 hours</option>
-            <option value="6">6 hours</option>
-            <option value="8">8 hours</option>
-            <option value="12">12 hours</option>
-          </select>
+          <label class="label" for="exitTime">Exit time</label>
+          <input class="input" id="exitTime" type="time" step="1800" min="05:30" max="23:00" required aria-describedby="scheduleError">
+        </div>
+        <div class="field">
+          <span class="label" id="durationFieldLabel">Duration</span>
+          <output class="input schedule-duration" id="durationLabel" aria-labelledby="durationFieldLabel" aria-describedby="scheduleError">2 hours</output>
         </div>
       </div>
-      <p class="field-error" id="scheduleError">Choose a start time between 05:00 and 23:00 that ends by 23:00.</p>
+      <div class="time-range" id="timeRange">
+        <div class="time-range-bubbles" aria-hidden="true">
+          <span class="time-range-bubble" id="entryBubble" data-handle="entry">09:00 AM</span>
+          <span class="time-range-bubble" id="exitBubble" data-handle="exit">11:00 AM</span>
+        </div>
+        <div class="time-range-track" id="timeRangeTrack">
+          <div class="time-range-fill" id="timeRangeFill"></div>
+          <div class="time-range-ticks" id="timeRangeTicks"></div>
+        </div>
+        <input class="time-range-input" type="range" id="entryRange" min="300" max="1380" step="30" aria-label="Entry time" aria-describedby="scheduleError">
+        <input class="time-range-input" type="range" id="exitRange" min="300" max="1380" step="30" aria-label="Exit time" aria-describedby="scheduleError">
+        <div class="time-range-scale" id="timeRangeScale" aria-hidden="true"></div>
+      </div>
+      <p class="field-error" id="scheduleError">Choose an entry and exit time between 05:00 AM and 11:00 PM.</p>
       <div class="rounded-lg border p-3 text-sm" style="border-color:var(--border);background:#f8fafc">
         <div class="flex justify-between"><span class="text-muted">Start</span><span id="previewStart">—</span></div>
         <div class="flex justify-between"><span class="text-muted">End</span><span id="previewEnd">—</span></div>
@@ -163,7 +172,7 @@
   var state = {
     vehicleTypes: [], floors: [], slots: [],
     step: 1, vehicleType: null, vehicleNumber: '', vehicleFormat: 'std1',
-    floorId: null, slot: null, date: '', start: '', duration: 2, submitting: false
+    floorId: null, slot: null, date: '', start: '', end: '', duration: 2, submitting: false
   };
 
   var form = document.getElementById('bookingForm');
@@ -297,60 +306,177 @@
     document.getElementById('slotNext').disabled = false;
   });
 
-  // ---- schedule
+  // ---- schedule (05:00–23:00, 30-minute steps, same day)
   var dateEl = document.getElementById('bookDate');
-  var startEl = document.getElementById('startTime');
-  var durEl = document.getElementById('durationHours');
-   var today = new Date().toISOString().slice(0,10);
-   dateEl.min = today;
+  var entryEl = document.getElementById('entryTime');
+  var exitEl = document.getElementById('exitTime');
+  var entryRange = document.getElementById('entryRange');
+  var exitRange = document.getElementById('exitRange');
+  var MIN_MINUTES = 300, MAX_MINUTES = 1380, SLOT_MINUTES = 30;
+
+  function localDate(d) {
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  var today = localDate(new Date());
+  dateEl.min = today;
 
   function isoLocal(d) {
     var pad = function (n) { return String(n).padStart(2, '0'); };
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00';
   }
+  function toMinutes(v) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(v || ''));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  function minutesToTime(m) {
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  }
+  function timeLabel(m) {
+    var h24 = Math.floor(m / 60);
+    var suffix = h24 >= 12 ? 'PM' : 'AM';
+    var h = h24 % 12 || 12;
+    return String(h).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ' ' + suffix;
+  }
+  function durationText(mins) {
+    var h = Math.floor(mins / 60), m = mins % 60;
+    if (!h) return m + ' minutes';
+    if (!m) return h + ' hour' + (h === 1 ? '' : 's');
+    return h + ' hour' + (h === 1 ? '' : 's') + ' ' + m + ' minutes';
+  }
+  function snap(m) { return Math.round(m / SLOT_MINUTES) * SLOT_MINUTES; }
+  function earliestEntry() {
+    if (dateEl.value !== localDate(new Date())) return MIN_MINUTES;
+    var now = new Date();
+    return Math.max(MIN_MINUTES, Math.ceil((now.getHours() * 60 + now.getMinutes()) / SLOT_MINUTES) * SLOT_MINUTES);
+  }
 
   function currentWindow() {
-    if (!dateEl.value || !startEl.value) return null;
-    var start = new Date(dateEl.value + 'T' + startEl.value + ':00');
-    if (isNaN(start.getTime())) return null;
-    var hours = Number(durEl.value);
-    var end = new Date(start.getTime() + hours * 3600 * 1000);
-    return { start: start, end: end, hours: hours };
+    if (!dateEl.value) return null;
+    var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+    if (e === null || x === null || x <= e) return null;
+    var start = new Date(dateEl.value + 'T' + minutesToTime(e) + ':00');
+    var end = new Date(dateEl.value + 'T' + minutesToTime(x) + ':00');
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+    return { start: start, end: end, hours: (x - e) / 60 };
+  }
+
+  function fmtDate(d) {
+    var mon = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    return String(d.getDate()).padStart(2,'0') + ' ' + mon[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function updatePreview() {
+    var w = currentWindow();
+    document.getElementById('previewStart').textContent = w ? fmtDate(w.start) + ' · ' + w.start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
+    document.getElementById('previewEnd').textContent = w ? fmtDate(w.end) + ' · ' + w.end.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
+    var fare = (w && state.vehicleType) ? w.hours * Number(state.vehicleType.hourly_rate) : null;
+    var f = document.getElementById('previewFare');
+    f.textContent = fare === null ? '—' : '₹' + fare.toFixed(2);
+    f.style.fontSize = '1.4rem';
+    f.style.color = '#089981';
+  }
+
+  function renderRange() {
+    var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+    if (e === null || x === null) return;
+    entryRange.value = e;
+    exitRange.value = x;
+    var range = document.getElementById('timeRange');
+    var span = MAX_MINUTES - MIN_MINUTES;
+    var ep = (e - MIN_MINUTES) / span * 100, xp = (x - MIN_MINUTES) / span * 100;
+    range.style.setProperty('--entry-pct', ep + '%');
+    range.style.setProperty('--exit-pct', xp + '%');
+    document.getElementById('entryBubble').textContent = timeLabel(e);
+    document.getElementById('exitBubble').textContent = timeLabel(x);
+    document.getElementById('durationLabel').textContent = durationText(x - e);
+    updatePreview();
+  }
+
+  function applyTimes(entryMins, exitMins, moved) {
+    entryMins = snap(entryMins);
+    exitMins = snap(exitMins);
+    entryMins = Math.max(MIN_MINUTES, Math.min(entryMins, MAX_MINUTES));
+    exitMins = Math.max(MIN_MINUTES, Math.min(exitMins, MAX_MINUTES));
+    if (moved.indexOf('entry') === 0) {
+      if (moved !== 'entry-input' && dateEl.value === localDate(new Date())) entryMins = Math.max(entryMins, earliestEntry());
+      entryMins = Math.min(entryMins, exitMins - SLOT_MINUTES);
+    } else if (moved.indexOf('exit') === 0) {
+      exitMins = Math.max(exitMins, entryMins + SLOT_MINUTES);
+    }
+    entryMins = Math.max(MIN_MINUTES, Math.min(entryMins, MAX_MINUTES - SLOT_MINUTES));
+    exitMins = Math.min(MAX_MINUTES, Math.max(exitMins, entryMins + SLOT_MINUTES));
+    entryEl.value = minutesToTime(entryMins);
+    exitEl.value = minutesToTime(exitMins);
+    renderRange();
   }
 
   function readSchedule() {
-    var w = currentWindow();
     var err = document.getElementById('scheduleError');
-    if (!w) { err.classList.add('is-visible'); return false; }
-    var sameDay = w.end.getDate() === w.start.getDate();
-    var valid = sameDay && w.start.getHours() >= 5 && w.end.getHours() <= 23 &&
-      !(w.end.getHours() === 23 && w.end.getMinutes() > 0) && w.start.getTime() > Date.now() - 60000;
-    err.textContent = sameDay
-      ? 'Choose a start time between 05:00 and 23:00 that ends by 23:00 and is in the future.'
-      : 'A booking must start and end on the same day.';
-    err.classList.toggle('is-visible', !valid);
-    if (!valid) return false;
+    var w = currentWindow();
+    var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+    var msg = '';
+    if (!dateEl.value || e === null || x === null) msg = 'Choose a date, entry time and exit time.';
+    else if (!w) msg = 'Exit time must be at least 30 minutes after entry time.';
+    else if (e < MIN_MINUTES || x > MAX_MINUTES) msg = 'Choose times between 05:00 AM and 11:00 PM.';
+    else if (e % SLOT_MINUTES || x % SLOT_MINUTES) msg = 'Times must be on 30-minute intervals.';
+    else if (dateEl.value === today && e < earliestEntry()) msg = 'Entry time must be in the future for today.';
+    err.textContent = msg || 'Choose an entry and exit time between 05:00 AM and 11:00 PM.';
+    err.classList.toggle('is-visible', !!msg);
+    if (msg) return false;
     state.date = dateEl.value;
-    state.start = startEl.value;
+    state.start = minutesToTime(e);
+    state.end = minutesToTime(x);
     state.duration = w.hours;
     return true;
   }
 
-   function fmtDate(d) {
-     var mon = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-     return String(d.getDate()).padStart(2,'0') + ' ' + mon[d.getMonth()] + ' ' + d.getFullYear();
-   }
-   function updatePreview() {
-     var w = currentWindow();
-     document.getElementById('previewStart').textContent = w ? fmtDate(w.start) + ' · ' + w.start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
-     document.getElementById('previewEnd').textContent = w ? fmtDate(w.end) + ' · ' + w.end.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '—';
-     var fare = (w && state.vehicleType) ? w.hours * Number(state.vehicleType.hourly_rate) : null;
-     var f = document.getElementById('previewFare');
-     f.textContent = fare === null ? '—' : '₹' + fare.toFixed(2);
-     f.style.fontSize = '1.4rem';
-     f.style.color = '#089981';
-   }
-  [dateEl, startEl, durEl].forEach(function (el) { el.addEventListener('change', updatePreview); el.addEventListener('input', updatePreview); });
+  (function buildScale() {
+    var ticks = [], labels = [], m, pct;
+    for (m = MIN_MINUTES; m <= MAX_MINUTES; m += SLOT_MINUTES) {
+      pct = (m - MIN_MINUTES) / (MAX_MINUTES - MIN_MINUTES) * 100;
+      ticks.push('<i class="time-range-tick' + ((m - MIN_MINUTES) % 120 === 0 ? ' is-major' : '') + '" style="left:' + pct + '%"></i>');
+    }
+    for (m = MIN_MINUTES; m <= MAX_MINUTES; m += 120) {
+      pct = (m - MIN_MINUTES) / (MAX_MINUTES - MIN_MINUTES) * 100;
+      labels.push('<span' + (m === MAX_MINUTES ? ' class="is-last"' : '') + ' style="left:' + pct + '%">' + timeLabel(m) + '</span>');
+    }
+    document.getElementById('timeRangeTicks').innerHTML = ticks.join('');
+    document.getElementById('timeRangeScale').innerHTML = labels.join('');
+  })();
+
+  [entryEl, exitEl].forEach(function (el) {
+    el.addEventListener('change', function () {
+      var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+      if (e !== null && x !== null) applyTimes(e, x, el === entryEl ? 'entry-input' : 'exit-input');
+      else renderRange();
+      readSchedule();
+    });
+  });
+  [[entryRange, 'entry'], [exitRange, 'exit']].forEach(function (pair) {
+    pair[0].addEventListener('input', function () {
+      var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+      if (e === null || x === null) return;
+      applyTimes(pair[1] === 'entry' ? Number(entryRange.value) : e,
+                 pair[1] === 'exit' ? Number(exitRange.value) : x, pair[1]);
+      readSchedule();
+    });
+  });
+  document.getElementById('timeRangeTrack').addEventListener('click', function (event) {
+    var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+    if (e === null || x === null) return;
+    var rect = this.getBoundingClientRect();
+    var ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    var picked = snap(MIN_MINUTES + ratio * (MAX_MINUTES - MIN_MINUTES));
+    var moved = Math.abs(picked - e) <= Math.abs(picked - x) ? 'entry' : 'exit';
+    applyTimes(moved === 'entry' ? picked : e, moved === 'exit' ? picked : x, moved);
+    readSchedule();
+  });
+  dateEl.addEventListener('change', function () {
+    var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
+    if (e !== null && x !== null) applyTimes(e, x, 'entry');
+    else renderRange();
+    readSchedule();
+  });
 
   // ---- review
   function row(label, value) { return '<div><dt class="text-xs uppercase text-muted">' + label + '</dt><dd class="text-sm font-medium">' + value + '</dd></div>'; }
@@ -364,7 +490,7 @@
       row('Floor / slot', U.esc(state.slot.floor_code) + ' · ' + U.esc(state.slot.slot_number)) +
       row('Start', w ? U.dateTime(isoLocal(w.start)) : '—') +
       row('End', w ? U.dateTime(isoLocal(w.end)) : '—') +
-      row('Duration', (state.duration || 0) + ' hour(s)') +
+      row('Duration', durationText(Math.round((state.duration || 0) * 60))) +
       row('Hourly rate', U.money(state.vehicleType.hourly_rate)) +
       row('Estimated total', '<span class="font-bold">' + U.money(fare) + '</span>');
 
@@ -440,11 +566,11 @@
   // ---- init
   (function init() {
     var now = new Date();
-    document.getElementById('bookDate').value = now.toISOString().slice(0, 10);
-    var next = new Date(now.getTime() + 60 * 60 * 1000);
-    next.setMinutes(0, 0, 0);
-    document.getElementById('startTime').value = String(next.getHours()).padStart(2, '0') + ':00';
-    updatePreview();
+    dateEl.value = localDate(now);
+    var start = Math.max(MIN_MINUTES, Math.ceil((now.getHours() * 60 + now.getMinutes()) / SLOT_MINUTES) * SLOT_MINUTES);
+    start = Math.min(start, MAX_MINUTES - SLOT_MINUTES);
+    applyTimes(start, Math.min(start + 120, MAX_MINUTES), 'range');
+    readSchedule();
     loadVehicleTypes();
     loadFloors();
   })();
