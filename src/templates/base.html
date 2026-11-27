@@ -164,8 +164,10 @@
     function setOpenState(open) {
       openers.forEach(function (opener) { opener.setAttribute('aria-expanded', open ? 'true' : 'false'); });
     }
-    function openNav() {
+    var lastOpener = null;
+    function openNav(opener) {
       if (!sidebar) return;
+      lastOpener = opener || null;
       sidebar.classList.add('is-open');
       if (backdrop) backdrop.hidden = false;
       setOpenState(true);
@@ -178,9 +180,9 @@
       if (backdrop) backdrop.hidden = true;
       setOpenState(false);
       if (main) main.inert = false;
-      if (restoreFocus && toggle) toggle.focus();
+      if (restoreFocus && (lastOpener || toggle)) (lastOpener || toggle).focus();
     }
-    openers.forEach(function (opener) { opener.addEventListener('click', openNav); });
+    openers.forEach(function (opener) { opener.addEventListener('click', function () { openNav(opener); }); });
     if (closeBtn) closeBtn.addEventListener('click', function () { closeNav(true); });
     if (backdrop) backdrop.addEventListener('click', function () { closeNav(true); });
     if (sidebar) sidebar.addEventListener('click', function (e) {

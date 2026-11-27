@@ -60,7 +60,7 @@ def test_mobile_navigation_and_fluid_widths(base_url, engine):
             page.on("pageerror", lambda exc: errors.append(str(exc)))
             sign_in(page, base_url, "cust1")
 
-            toggle = page.locator("#navToggle")
+            toggle = page.locator("#navMore")
             sidebar = page.locator("#sidebar")
             backdrop = page.locator("#sidebarBackdrop")
             assert toggle.is_visible(), f"{engine}: mobile menu button missing"
@@ -113,14 +113,19 @@ def test_mobile_brand_and_bottom_tabs(base_url, engine):
             brand = page.locator(".topbar-brand")
             tabs = page.locator(".bottom-nav > *")
             sidebar = page.locator("#sidebar")
+            more = page.locator("#navMore")
             assert brand.is_visible(), f"{engine}: app brand missing on phone"
             assert "QSPARK" in brand.inner_text()
             assert tabs.count() == 5, f"{engine}: expected four tabs and More"
+            assert sidebar.evaluate(
+                "el => el.getBoundingClientRect().right <= 0"), f"{engine}: sidebar sliver visible"
+            assert not page.locator("#navToggle").is_visible(), f"{engine}: duplicate hamburger on phone"
 
-            page.locator("#navMore").click()
+            more.click()
             assert "is-open" in (sidebar.get_attribute("class") or "")
             page.keyboard.press("Escape")
             assert "is-open" not in (sidebar.get_attribute("class") or "")
+            assert more.evaluate("el => el === document.activeElement"), f"{engine}: focus not returned to More"
 
             for width in (320, 375):
                 page.set_viewport_size({"width": width, "height": 812})
@@ -136,6 +141,9 @@ def test_mobile_brand_and_bottom_tabs(base_url, engine):
             page.wait_for_load_state("networkidle")
             assert not brand.is_visible(), f"{engine}: brand should be desktop-hidden"
             assert not page.locator(".bottom-nav").is_visible()
+
+            page.set_viewport_size({"width": 820, "height": 900})
+            assert page.locator("#navToggle").is_visible(), f"{engine}: tablet needs the hamburger"
             context.close()
         finally:
             browser.close()

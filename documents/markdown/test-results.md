@@ -750,3 +750,13 @@ Changes: mobile topbar brand (logo + QSPARK), role-aware five-item bottom nav wi
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `155 passed in 223.56s` |
 
 The stacked-table test injects a row into the real wallet table because the fake ORDS transport returns no transactions; it verifies the label observer and CSS, not production ledger data. WebKit here is not Safari, and no physical Android/iOS run was performed.
+
+### Phone nav cleanup (27 Nov 2026)
+
+User reported two phone-only problems: the topbar hamburger duplicated the bottom **More** button, and a sliver of the sidebar was visible before opening it. Root cause of the sliver: `.sidebar` sits at `left: calc(12px + env(safe-area-inset-left))`, so `translateX(-100%)` ended at x=12px and its 24px shadow extended further. Fix: translate the closed sidebar by `calc(-100% - 100px)`; hide `.nav-toggle` below 768px (tablets keep it); return focus to whichever opener was used instead of always the hidden hamburger. `tests/test_browsers.py` now asserts the closed sidebar's right edge is ≤0, the hamburger is hidden at 375px, focus returns to **More**, and the hamburger is still visible at 820px.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "chromium and brand_and_bottom"` | first `1 failed` (sidebar right edge >0), then passed |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "brand_and_bottom or mobile_navigation"` | `6 passed in 78.73s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `155 passed in 220.71s` |

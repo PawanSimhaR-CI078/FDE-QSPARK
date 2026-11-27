@@ -174,7 +174,8 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 
 @media (max-width: 1023px) {
   .sidebar {
-    transform: translateX(-100%);
+    /* -100% alone leaves the 12px inset (and its shadow) visible on mobile. */
+    transform: translateX(calc(-100% - 100px));
     box-shadow: var(--shadow-md);
     inset: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
   }
@@ -192,6 +193,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 
 @media (max-width: 767px) {
   .topbar-brand { display: inline-flex; }
+  .nav-toggle { display: none; }
   .bottom-nav {
     display: flex;
     position: fixed;
