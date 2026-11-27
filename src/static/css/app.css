@@ -311,7 +311,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 .field-error.is-visible { display: block; }
 
 /* ---------- tables ---------- */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; container-type: inline-size; }
 .table { width: 100%; border-collapse: collapse; }
 .table th {
   background: #f8fafc;
@@ -328,6 +328,13 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 .table td { padding: 0.65rem 0.9rem; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 .table tbody tr:hover td { background: #f8fafc; }
 .table tbody tr:last-child td { border-bottom: 0; }
+@container (max-width: 560px) {
+  .table, .table thead, .table tbody, .table tr, .table th, .table td { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table tbody tr { margin-bottom: 0.65rem; padding: 0.35rem 0.55rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  .table td { border: 0; padding: 0.35rem 0.2rem; white-space: normal; }
+  .table td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+}
 .mono { font-family: var(--font-mono); font-size: 0.8rem; }
 
 /* ---------- badges ---------- */

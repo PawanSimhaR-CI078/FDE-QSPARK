@@ -192,6 +192,26 @@
     window.addEventListener('resize', function () {
       if (window.innerWidth >= 1024 && sidebar && sidebar.classList.contains('is-open')) closeNav(false);
     });
+    function labelTables() {
+      document.querySelectorAll('.table-wrap table').forEach(function (table) {
+        var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+          return th.textContent.trim();
+        });
+        Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (row) {
+          Array.prototype.forEach.call(row.children, function (cell, i) {
+            if (cell.tagName === 'TD' && heads[i]) cell.dataset.label = heads[i];
+          });
+        });
+      });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', labelTables, { once: true });
+    } else {
+      labelTables();
+    }
+    document.querySelectorAll('.table-wrap').forEach(function (wrap) {
+      new MutationObserver(labelTables).observe(wrap, { childList: true, subtree: true });
+    });
     function ord(n){var s=['th','st','nd','rd'];var v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);}
     function tick(){var d=new Date();var h=d.getHours();var m=d.getMinutes();var s=d.getSeconds();var ampm=h>=12?'PM':'AM';h=h%12||12;var t=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' '+ampm;document.getElementById('clockTime').textContent=t;var mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];document.getElementById('clockDate').textContent=ord(d.getDate())+' '+mon[d.getMonth()]+' '+d.getFullYear();}
     if (document.getElementById('clockTime')) { tick(); setInterval(tick,1000); }

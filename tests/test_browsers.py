@@ -139,3 +139,45 @@ def test_mobile_brand_and_bottom_tabs(base_url, engine):
             context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_tables_are_stacked_cards(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            page = context.new_page()
+            sign_in(page, base_url, "cust1")
+            page.goto(base_url + "/wallet")
+            page.wait_for_selector(".table-wrap table thead th")
+
+            page.evaluate("""() => {
+                const table = document.querySelector('.table-wrap table');
+                const row = document.createElement('tr');
+                for (let i = 0; i < table.querySelectorAll('thead th').length; i++) {
+                    row.appendChild(document.createElement('td')).textContent = 'x';
+                }
+                table.querySelector('tbody').appendChild(row);
+            }""")
+            page.wait_for_function(
+                "() => Array.from(document.querySelectorAll('.table-wrap tbody tr:last-child td'))"
+                ".every(td => td.dataset.label)")
+
+            labels = page.evaluate("""() => Array.from(
+                document.querySelectorAll('.table-wrap tbody tr:last-child td')).map(td => ({
+                    before: getComputedStyle(td, '::before').content,
+                    display: getComputedStyle(td).display
+                }))""")
+            assert labels and all(cell["before"] not in ("", "none") for cell in labels)
+            assert all(cell["display"] == "block" for cell in labels)
+
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.goto(base_url + "/wallet")
+            page.wait_for_load_state("networkidle")
+            display = page.evaluate(
+                "() => getComputedStyle(document.querySelector('.table-wrap table')).display")
+            assert display == "table"
+            context.close()
+        finally:
+            browser.close()
