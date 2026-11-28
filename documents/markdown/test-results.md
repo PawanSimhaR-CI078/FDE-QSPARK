@@ -791,3 +791,13 @@ User changed the confirmed interval from 30 to 15 minutes and reported that the 
 |---|---|
 | `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `12 passed in 23.71s` |
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `167 passed in 134.65s` |
+
+### Entry handle appears undraggable for today (28 Nov 2026)
+
+At 15:07 the entry default was 15:15 (the next quarter-hour). Dragging the entry handle left was silently clamped to the next valid quarter-hour by `earliestEntry()`, so it looked frozen; the exit handle has no such clamp. Root cause was reproduced with a real Chromium/Firefox/WebKit mouse drag at a fixed clock. User chose to keep blocking past bookings and show feedback instead of allowing past times. `applyTimes()` in `booking.html` now emits one `warning` toast — "Entry time cannot be in the past for today." — per drag into the past, resetting on the next valid interaction. `tests/test_booking_slider.py` gained a fixed-clock regression test that first failed, then passed.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider -k entry_drag_into_past` | first `1 failed` (no toast), then passed |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `13 passed in 56.83s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `168 passed in 239.49s` |

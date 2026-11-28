@@ -392,17 +392,25 @@
     updatePreview();
   }
 
+  var pastEntryWarned = false;
   function applyTimes(entryMins, exitMins, moved) {
+    var clampedPast = false;
     entryMins = snap(entryMins);
     exitMins = snap(exitMins);
     entryMins = Math.max(MIN_MINUTES, Math.min(entryMins, MAX_MINUTES));
     exitMins = Math.max(MIN_MINUTES, Math.min(exitMins, MAX_MINUTES));
     if (moved.indexOf('entry') === 0) {
-      if (moved !== 'entry-input' && dateEl.value === localDate(new Date())) entryMins = Math.max(entryMins, earliestEntry());
+      if (moved !== 'entry-input' && dateEl.value === localDate(new Date())) {
+        var floor = earliestEntry();
+        if (entryMins < floor) { entryMins = floor; clampedPast = true; }
+      }
       entryMins = Math.min(entryMins, exitMins - SLOT_MINUTES);
     } else if (moved.indexOf('exit') === 0) {
       exitMins = Math.max(exitMins, entryMins + SLOT_MINUTES);
     }
+    // One warning per drag into the past; reset as soon as a valid value is used.
+    if (clampedPast && !pastEntryWarned) U.toast('Entry time cannot be in the past for today.', 'warning');
+    pastEntryWarned = clampedPast;
     entryMins = Math.max(MIN_MINUTES, Math.min(entryMins, MAX_MINUTES - SLOT_MINUTES));
     exitMins = Math.min(MAX_MINUTES, Math.max(exitMins, entryMins + SLOT_MINUTES));
     entryEl.value = minutesToTime(entryMins);

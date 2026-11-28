@@ -59,6 +59,29 @@ def _open_step4(page, base_url):
     page.wait_for_selector('[data-panel="4"]:not(.hidden)')
 
 
+def test_entry_drag_into_past_shows_warning(base_url):
+    fixed = datetime.now().replace(hour=14, minute=0, second=0, microsecond=0)
+    with sync_playwright() as p:
+        page = p.chromium.launch().new_page()
+        page.clock.install(time=fixed)
+        _open_step4(page, base_url)
+        assert page.input_value("#entryTime") == "14:00"
+        box = page.locator("#entryRange").bounding_box()
+        value = int(page.input_value("#entryRange"))
+        x = box["x"] + 12 + (value - 300) / 1080 * (box["width"] - 24)
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 100, y, steps=12)
+        page.mouse.up()
+        toast = page.locator("#toastRegion")
+        assert toast.is_visible()
+        assert "cannot be in the past" in toast.text_content().lower()
+        assert page.input_value("#entryTime") == "14:00"
+        assert toast.locator("div").count() == 1
+        page.close()
+
+
 def test_thumb_centres_align_with_track(base_url):
     with sync_playwright() as p:
         page = p.chromium.launch().new_page()
