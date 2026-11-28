@@ -154,7 +154,7 @@ The earlier project files specify the following behavior, but confirm exact valu
 - A `HELD` booking expires after 30 minutes if not confirmed.
 - Overtime is calculated per started hour and exit is blocked until required overtime is paid.
 - Earlier sample rates: Bike ₹5/hour, Car ₹10/hour; overtime Bike ₹10/hour, Car ₹20/hour.
-- Earlier sample booking window: 05:00–23:00, 30-minute increments, maximum 18 hours.
+- Booking window: 05:00–23:00, 15-minute increments (confirmed 28 Nov 2026), same day, maximum 18 hours.
 - Earlier sample initial layout: B1–B4, 64 slots per floor (40 Bike and 24 Car spaces).
 - Earlier sample initial wallet balance: ₹1,000.
 

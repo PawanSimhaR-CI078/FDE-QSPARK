@@ -98,11 +98,11 @@
         </div>
         <div class="field">
           <label class="label" for="entryTime">Entry time</label>
-          <input class="input" id="entryTime" type="time" step="1800" min="05:00" max="22:30" required aria-describedby="scheduleError">
+          <input class="input" id="entryTime" type="time" step="900" min="05:00" max="22:45" required aria-describedby="scheduleError">
         </div>
         <div class="field">
           <label class="label" for="exitTime">Exit time</label>
-          <input class="input" id="exitTime" type="time" step="1800" min="05:30" max="23:00" required aria-describedby="scheduleError">
+          <input class="input" id="exitTime" type="time" step="900" min="05:15" max="23:00" required aria-describedby="scheduleError">
         </div>
         <div class="field">
           <span class="label" id="durationFieldLabel">Duration</span>
@@ -118,8 +118,8 @@
           <div class="time-range-fill" id="timeRangeFill"></div>
           <div class="time-range-ticks" id="timeRangeTicks"></div>
         </div>
-        <input class="time-range-input" type="range" id="entryRange" min="300" max="1380" step="30" aria-label="Entry time" aria-describedby="scheduleError">
-        <input class="time-range-input" type="range" id="exitRange" min="300" max="1380" step="30" aria-label="Exit time" aria-describedby="scheduleError">
+        <input class="time-range-input" type="range" id="entryRange" min="300" max="1380" step="15" aria-label="Entry time" aria-describedby="scheduleError">
+        <input class="time-range-input" type="range" id="exitRange" min="300" max="1380" step="15" aria-label="Exit time" aria-describedby="scheduleError">
         <div class="time-range-scale" id="timeRangeScale" aria-hidden="true"></div>
       </div>
       <p class="field-error" id="scheduleError">Choose an entry and exit time between 05:00 AM and 11:00 PM.</p>
@@ -306,13 +306,13 @@
     document.getElementById('slotNext').disabled = false;
   });
 
-  // ---- schedule (05:00–23:00, 30-minute steps, same day)
+  // ---- schedule (05:00–23:00, 15-minute steps, same day)
   var dateEl = document.getElementById('bookDate');
   var entryEl = document.getElementById('entryTime');
   var exitEl = document.getElementById('exitTime');
   var entryRange = document.getElementById('entryRange');
   var exitRange = document.getElementById('exitRange');
-  var MIN_MINUTES = 300, MAX_MINUTES = 1380, SLOT_MINUTES = 30;
+  var MIN_MINUTES = 300, MAX_MINUTES = 1380, SLOT_MINUTES = 15;
 
   function localDate(d) {
     var pad = function (n) { return String(n).padStart(2, '0'); };
@@ -416,7 +416,7 @@
     var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
     var msg = '';
     if (!dateEl.value || e === null || x === null) msg = 'Choose a date, entry time and exit time.';
-    else if (!w) msg = 'Exit time must be at least 30 minutes after entry time.';
+    else if (!w) msg = 'Exit time must be at least 15 minutes after entry time.';
     else if (e < MIN_MINUTES || x > MAX_MINUTES) msg = 'Choose times between 05:00 AM and 11:00 PM.';
     else if (e % SLOT_MINUTES || x % SLOT_MINUTES) msg = 'Times must be on 30-minute intervals.';
     else if (dateEl.value === today && e < earliestEntry()) msg = 'Entry time must be in the future for today.';
@@ -474,7 +474,7 @@
   dateEl.addEventListener('change', function () {
     if (dateEl.value === today && earliestEntry() >= MAX_MINUTES) {
       dateEl.value = localDate(new Date(Date.now() + 86400000));
-      U.toast('No 30-minute slot is left today. Showing tomorrow.', 'warning');
+      U.toast('No 15-minute slot is left today. Showing tomorrow.', 'warning');
     }
     var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
     if (e !== null && x !== null) applyTimes(e, x, 'entry');
@@ -571,7 +571,7 @@
   (function init() {
     var now = new Date();
     var start = Math.max(MIN_MINUTES, Math.ceil((now.getHours() * 60 + now.getMinutes()) / SLOT_MINUTES) * SLOT_MINUTES);
-    // No 30-minute slot fits before 23:00 once the next half-hour is 23:00 or later.
+    // No 15-minute slot fits before 23:00 once the next quarter-hour is 23:00 or later.
     if (start >= MAX_MINUTES) { now.setDate(now.getDate() + 1); start = 540; }
     dateEl.value = localDate(now);
     start = Math.min(start, MAX_MINUTES - SLOT_MINUTES);

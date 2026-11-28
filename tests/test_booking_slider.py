@@ -25,8 +25,8 @@ def test_step4_markup_uses_dual_range_and_time_inputs():
     assert 'id="durationHours"' not in html
     assert 'id="startTime"' not in html
     assert html.count('type="range"') == 2
-    assert 'step="1800"' in html  # 30-minute time inputs
-    assert 'min="300"' in html and 'max="1380"' in html and 'step="30"' in html
+    assert 'step="900"' in html  # 15-minute time inputs
+    assert 'min="300"' in html and 'max="1380"' in html and 'step="15"' in html
 
 
 def test_css_defines_slider_states():
@@ -57,6 +57,19 @@ def _open_step4(page, base_url):
     page.locator("[data-slot]:not([disabled])").first.click()
     page.click("#slotNext")
     page.wait_for_selector('[data-panel="4"]:not(.hidden)')
+
+
+def test_thumb_centres_align_with_track(base_url):
+    with sync_playwright() as p:
+        page = p.chromium.launch().new_page()
+        _open_step4(page, base_url)
+        track = page.locator("#timeRangeTrack").bounding_box()
+        for range_id in ("entryRange", "exitRange"):
+            box = page.locator("#" + range_id).bounding_box()
+            thumb_centre = box["y"] + box["height"] / 2
+            track_centre = track["y"] + track["height"] / 2
+            assert abs(thumb_centre - track_centre) <= 2, (range_id, thumb_centre, track_centre)
+        page.close()
 
 
 def test_range_and_inputs_stay_in_sync_with_summary_and_review(base_url):
@@ -93,9 +106,11 @@ def test_range_handles_snap_and_never_cross(base_url):
         _open_step4(page, base_url)
         page.fill("#bookDate", tomorrow)
         page.locator("#bookDate").dispatch_event("change")
-        page.fill("#entryTime", "09:07")  # typed value snaps to 09:00
-        assert page.input_value("#entryTime") == "09:00"
-        page.fill("#exitTime", "11:30")
+        page.fill("#entryTime", "09:08")  # typed value snaps to 09:15
+        assert page.input_value("#entryTime") == "09:15"
+        assert page.input_value("#entryRange") == "555"
+        page.fill("#exitTime", "11:32")  # snaps to 11:30
+        assert page.input_value("#exitTime") == "11:30"
 
         entry = page.locator("#entryRange")
         entry.focus()
@@ -103,19 +118,19 @@ def test_range_handles_snap_and_never_cross(base_url):
         assert page.input_value("#entryRange") == "570"  # 09:30
         assert page.input_value("#entryTime") == "09:30"
 
-        page.fill("#exitTime", "22:30")
-        page.fill("#entryTime", "22:00")
+        page.fill("#exitTime", "17:30")
+        page.fill("#entryTime", "17:15")
         entry.focus()
         entry.press("ArrowRight")  # would touch exit; must clamp
-        assert page.input_value("#entryRange") == "1320"
-        assert page.input_value("#entryTime") == "22:00"
+        assert page.input_value("#entryRange") == "1035"
+        assert page.input_value("#entryTime") == "17:15"
 
         exit_range = page.locator("#exitRange")
         exit_range.focus()
         exit_range.press("ArrowRight")
-        assert page.input_value("#exitRange") == "1380"
-        assert page.input_value("#exitTime") == "23:00"
-        assert page.text_content("#durationLabel").strip() == "1 hour"
+        assert page.input_value("#exitRange") == "1065"
+        assert page.input_value("#exitTime") == "17:45"
+        assert page.text_content("#durationLabel").strip() == "30 minutes"
         page.close()
 
 

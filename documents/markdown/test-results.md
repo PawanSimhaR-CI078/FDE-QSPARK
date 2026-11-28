@@ -782,3 +782,12 @@ The browser checks cover 30-minute snapping, keyboard arrow movement, a handle c
 | `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider -k late_evening` | first `1 failed` (date stayed today), then passed |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `11 passed in 55.90s` |
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `166 passed in 158.73s` |
+
+### 15-minute steps and thumb alignment (28 Nov 2026)
+
+User changed the confirmed interval from 30 to 15 minutes and reported that the thumbs sat slightly below the track line. `booking.html` now uses `step="900"` on both time inputs and `step="15"` on both range inputs, with `SLOT_MINUTES = 15`; ticks, snapping, minimum gap and validation follow the same constant. `app.css` moves `.time-range-input` up by 8px with `top: calc(2.4rem - 8px)` so each 24px thumb is centred on the 8px track in Chromium, Firefox and WebKit. `project-spec.md`, `frontend.md`, `open-questions.md` and the design/plan docs were updated to match.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `12 passed in 23.71s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `167 passed in 134.65s` |

@@ -5,7 +5,7 @@ Replace the Step 4 start-time input and duration dropdown with a visual entry/ex
 
 ## Approved scope
 - Only `booking.html` Step 4 markup/JS and `app.css` slider styles; no backend, schema, wallet, QR or scan changes.
-- Window 05:00–23:00, 30-minute steps, same-day, non-zero interval; today rejects past entry times.
+- Window 05:00–23:00, 15-minute steps (changed 28 Nov 2026), same-day, non-zero interval; today rejects past entry times.
 - Date + entry + exit + read-only duration above a full-width slider; summary below stays and updates live.
 - Fare estimate keeps the existing page calculation from `hourly_rate`; the server still recalculates at confirm.
 - Purple used only as slider-local tokens so QSPARK blue tokens stay untouched.
@@ -19,7 +19,7 @@ Replace the Step 4 start-time input and duration dropdown with a visual entry/ex
 ## Design details
 - Values are minutes from midnight (`300`–`1380`, step `30`); inputs show 12-hour labels, review/API keep existing `HH:MM`/local ISO forms.
 - Entry and exit inputs plus handles write through one sync function: entry ≤ exit − 30, exit ≥ entry + 30, no crossing.
-- Ticks every 30 minutes; larger labels every 2 hours (05:00 AM … 11:00 PM); time labels above each handle track the handle position.
+- Ticks every 15 minutes; larger labels every 2 hours (05:00 AM … 11:00 PM); time labels above each handle track the handle position.
 - Validation runs on date change, input change, handle change and before Review/Confirm; errors replace the current generic message.
 - Responsive: four fields wrap on phones, slider stays full width, thumbs ≥24px with 44px input row height, no horizontal overflow.
 

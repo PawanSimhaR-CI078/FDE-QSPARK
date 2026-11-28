@@ -2,7 +2,7 @@
 
 ## Task 1: Write failing tests
 - `tests/test_booking_slider.py`: static guards for Step 4 markup (entry/exit inputs, two native ranges, read-only duration, no old dropdown) and slider CSS (track, fill, ticks, focus states).
-- Playwright (chromium): time inputs snap to 30 minutes, duration + summary update, Review shows entry/exit/duration, keyboard arrow moves one handle, handles clamp without crossing, today rejects past entry, 390px viewport has no horizontal overflow.
+- Playwright (chromium): time inputs snap to 15 minutes, duration + summary update, Review shows entry/exit/duration, keyboard arrow moves one handle, handles clamp without crossing, today rejects past entry, 390px viewport has no horizontal overflow.
 - Verify RED.
 
 ## Task 2: Implement Step 4
@@ -14,5 +14,5 @@
 
 ## Task 3: Document and verify
 - `src/static/css/app.css`: slider-local purple tokens, track/fill/ticks/bubbles/scale, hover/focus/active/disabled, phone stacking.
-- Update `documents/markdown/frontend.md`, `documents/markdown/test-results.md`, `documents/markdown/open-questions.md` (30-minute step).
+- Update `documents/markdown/frontend.md`, `documents/markdown/test-results.md`, `documents/markdown/open-questions.md` (15-minute step).
 - Run focused tests then full suite; commit and push.

@@ -31,7 +31,7 @@ The shared CEH requires a case-sensitive `{app-name}` in the path and, from V1.0
 
 | Was | Current behavior | Source |
 |---|---|---|
-| Q1 Booking start time | Customer picks a date and drags two handles or types entry/exit times (05:00–23:00, 30-minute steps, same day, at least 30 minutes apart); duration is derived from those times and the hold payload still sends `booked_from` / `booked_until` | `booking.html`, `POST /api/bookings/hold` |
+| Q1 Booking start time | Customer picks a date and drags two handles or types entry/exit times (05:00–23:00, 15-minute steps, same day, at least 15 minutes apart); duration is derived from those times and the hold payload still sends `booked_from` / `booked_until` | `booking.html`, `POST /api/bookings/hold` |
 | Q2 Pricing / booking window | Rates live in `vehicle_types` and are seeded from legacy values; Super Admin owns them. Admin sees them read-only | `admin_master.html`, `src/api/admin.py` |
 | Q3 Layout and starting balance | Floors/slots are seed data, not hard-coded; a new walk-in customer starts at ₹1,000 and Super Admin can change floors and slots | `schema.sql`, `seed` |
 | Q5 Admin wallet adjustment | Admin may adjust **customer** wallets only; any other account requires SUPER_ADMIN. Every adjustment is confirmed, signed, ledgered and audited | `src/api/admin.py`, `src/api/super_admin.py` |
