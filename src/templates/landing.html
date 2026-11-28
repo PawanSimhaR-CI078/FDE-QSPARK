@@ -188,37 +188,7 @@
         </ul>
       </div>
       <div class="reveal">
-        <div class="ticket">
-          <div class="ticket-left">
-            <div class="ticket-brand">
-              <img src="{{ url_for('static', filename='images/logo-light.webp') }}" alt="QSPARK">
-              <span>Parking Ticket</span>
-            </div>
-            <div class="ticket-row">
-              <div><div class="ticket-label">Slot</div><div class="ticket-value">B1-14</div></div>
-              <div><div class="ticket-label">Floor</div><div class="ticket-value">B1</div></div>
-            </div>
-            <div class="ticket-row">
-              <div><div class="ticket-label">Vehicle</div><div class="ticket-value">KA-01-AB-1234</div></div>
-              <div><div class="ticket-label">Type</div><div class="ticket-value">Car</div></div>
-            </div>
-            <div class="ticket-row">
-              <div><div class="ticket-label">Date</div><div class="ticket-value">15 Nov 2026</div></div>
-              <div><div class="ticket-label">Booked slot</div><div class="ticket-value">09:00 – 11:30</div></div>
-            </div>
-            <div class="ticket-row">
-              <div><div class="ticket-label">Amount</div><div class="ticket-value">₹ 80.00</div></div>
-              <div><div class="ticket-label">Status</div><div class="ticket-status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Active</div><div class="ticket-valid">Valid until 11:30 AM</div></div>
-            </div>
-            <div class="ticket-ref">Ref: QSP-2026-00482 <button type="button" class="ticket-copy" data-copy-ref="QSP-2026-00482" aria-label="Copy booking reference" title="Copy reference"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button> · Valid on booking date</div>
-          </div>
-          <div class="ticket-right">
-            <div class="ticket-qr">
-              <img src="{{ url_for('static', filename='images/QR-LandingPage.webp') }}" alt="QR code on the sample parking ticket" role="button" tabindex="0" title="Tap to enlarge" data-qr-enlarge="QSP-2026-00482" data-qr-src="{{ url_for('static', filename='images/QR-LandingPage.webp') }}">
-            </div>
-            <span class="ticket-scan">Tap to enlarge · Scan at gate</span>
-          </div>
-        </div>
+        <img class="ticket-image" src="{{ url_for('static', filename='images/ticket-sample.jpg') }}" alt="Sample QSPARK parking ticket showing slot, vehicle, booking times, amount and QR code">
       </div>
     </div>
   </div>

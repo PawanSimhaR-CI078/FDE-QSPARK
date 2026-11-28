@@ -61,6 +61,10 @@ class BrowserORDS:
 
     def __init__(self):
         self.calls = []
+        self.responses = {}
+
+    def set(self, method, tail, response):
+        self.responses[(method.upper(), tail)] = response
 
     def call(self, method, url, **kwargs):
         path = urlparse(url).path
@@ -70,6 +74,8 @@ class BrowserORDS:
         return self._response(method.upper(), tail, kwargs)
 
     def _response(self, method, tail, kwargs):
+        if (method, tail) in self.responses:
+            return self.responses[(method, tail)]
         if tail == "api/auth/login" and method == "POST":
             body = kwargs.get("json") or kwargs.get("data") or {}
             name = str(body.get("username") or "").strip().lower()

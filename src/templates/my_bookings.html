@@ -137,19 +137,21 @@
         var events = (b.events || []).map(function (ev) {
           return '<li>' + U.esc(ev.event_type) + ' · ' + U.dateTime(ev.created_at) + ' (' + U.esc(ev.scan_method) + ')</li>';
         }).join('') || '<li class="text-muted">No gate events yet.</li>';
-        var qrB64 = null;
+        var ticketUrl = '/api/bookings/' + encodeURIComponent(b.booking_reference) + '/ticket.jpg';
+        var canDownload = false;
         if (b.booking_status === 'CONFIRMED') {
           try {
             var qr = await QS.post('/api/qr/generate', { booking_reference: b.booking_reference });
-            qrB64 = qr.qr_base64;
-          } catch (e) { qrB64 = null; }
+            canDownload = !!qr.qr_base64;
+          } catch (e) { canDownload = false; }
         }
         document.getElementById('detailBody').innerHTML =
           '<h2 class="text-base font-semibold mb-3" id="detailTitle">Parking Ticket</h2>' +
-          QSTicket.html(b, qrB64) +
+          '<img class="ticket-image" src="' + U.esc(ticketUrl) + '" alt="' + U.esc(QSTicket.alt(b)) + '">' +
           '<h3 class="text-sm font-semibold mt-4 mb-1">Actual Check-in</h3><ul class="text-sm">' + events + '</ul>' +
-          '<div class="flex justify-center mt-4"><button class="btn btn-primary" type="button" id="dlTicket">Download ticket</button></div>';
-        document.getElementById('dlTicket').addEventListener('click', function () { QSTicket.download(b, qrB64); });
+          (canDownload ? '<div class="flex justify-center mt-4"><a class="btn btn-primary" href="' +
+            U.esc(ticketUrl + '?download=1') + '" download="QSPARK_Ticket_' + U.esc(b.booking_reference) +
+            '.jpg">Download ticket</a></div>' : '');
         var dlg = document.getElementById('detailDialog');
         dlg.showModal();
       } catch (err) { U.toast(err.message, 'error'); }

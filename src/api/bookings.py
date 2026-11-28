@@ -4,8 +4,11 @@ Hold, confirm, cancel, get, my bookings, wallet transactions.
 Identity (?actor_user_id / ?actor_role) is injected from the Flask session.
 """
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, Response, jsonify, request, session
+from werkzeug.utils import secure_filename
+
 from src.services.ords import ords_get, ords_post, ords_response, actor_from_session
+from src.services.ticket_image import render_ticket
 
 bookings_bp = Blueprint("bookings", __name__, url_prefix="/api/bookings")
 
@@ -50,6 +53,30 @@ def cancel(ref):
     status, body = ords_post(f"api/bookings/{ref}/cancel",
                              actor_user_id=actor_user_id, actor_role=actor_role)
     return ords_response((status, body))
+
+
+@bookings_bp.get("/<string:ref>/ticket.jpg")
+def ticket_jpg(ref):
+    """One fixed-size JPG used on screen and for download."""
+    err = _require_auth()
+    if err:
+        return err
+    actor_user_id, actor_role = actor_from_session()
+    status, body = ords_get(f"api/bookings/{ref}",
+                            actor_user_id=actor_user_id, actor_role=actor_role)
+    if status == 0:
+        return jsonify({"error": "Booking service unavailable", "code": 502}), 502
+    if status != 200 or not isinstance(body, dict):
+        return ords_response((status, body))
+    if actor_role not in ("ADMIN", "SUPER_ADMIN") and str(body.get("user_id")) != str(actor_user_id):
+        return jsonify({"error": "Not authorized", "code": 403}), 403
+
+    response = Response(render_ticket(body), mimetype="image/jpeg")
+    response.headers["Cache-Control"] = "private, no-store"
+    if request.args.get("download") == "1":
+        filename = secure_filename(f"QSPARK_Ticket_{ref}") + ".jpg"
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 @bookings_bp.get("/<string:ref>")

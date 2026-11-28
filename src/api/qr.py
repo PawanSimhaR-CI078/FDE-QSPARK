@@ -1,13 +1,12 @@
 """QR code generation (PNG, stays in Flask) and admin scan (proxied to ORDS)."""
 
 import base64
-import io
 import logging
 
-import qrcode
 from flask import Blueprint, current_app, jsonify, request, session
 
 from src.services.ords import actor_from_session, ords_get, ords_post, ords_response
+from src.services.qr_code import qr_png
 
 qr_bp = Blueprint("qr", __name__, url_prefix="/api/qr")
 logger = logging.getLogger(__name__)
@@ -42,11 +41,7 @@ def generate():
     if body.get("booking_status") != "CONFIRMED":
         return jsonify({"error": "Booking not confirmed", "code": 409}), 409
 
-    img = qrcode.make(ref)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    qr_b64 = base64.b64encode(buf.read()).decode("utf-8")
+    qr_b64 = base64.b64encode(qr_png(ref)).decode("utf-8")
     current_app.logger.info("QR generated ref=%s", ref)
     return jsonify({"booking_reference": ref, "qr_base64": qr_b64, "qr_data": ref})
 

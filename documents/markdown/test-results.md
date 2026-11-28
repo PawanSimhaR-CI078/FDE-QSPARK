@@ -801,3 +801,45 @@ At 15:07 the entry default was 15:15 (the next quarter-hour). Dragging the entry
 | `.\\.venv\\Scripts\\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider -k entry_drag_into_past` | first `1 failed` (no toast), then passed |
 | `.\\.venv\\Scripts\\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `13 passed in 56.83s` |
 | `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `168 passed in 239.49s` |
+
+## Unified vertical ticket JPG (28 Nov 2026)
+
+Replaced the HTML/canvas ticket with one 760×1200 logical (1520×2400 px) vertical JPG rendered by Pillow in `src/services/ticket_image.py`. `GET /api/bookings/{ref}/ticket.jpg` reads the live ORDS booking, enforces owner/Admin+ access and streams the same bytes for on-screen display and `?download=1`. The QR uses the shared `src/services/qr_code.py` generator with the opaque reference as payload; non-confirmed bookings get a text placeholder instead of a fake QR. `src/api/qr.py` now uses that shared generator. The landing sample is a generated `ticket-sample.jpg`; the old `.ticket*` CSS, QR enlargement dialog, canvas exporter and `QR-LandingPage.webp` were removed.
+
+`tests/test_ticket_jpg.py` was written first and failed with 12 missing-module/route failures; after implementation it passed. It checks fixed JPEG dimensions, deterministic bytes, real-data differences, long values across all five statuses, a QR that jsQR decodes back to the exact reference from the served JPG in Chromium, download headers, 401/403 guards, the HELD path, and that all templates use the single component.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (red) | `12 failed` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (green, after adding long-value test) | `13 passed in 9.31s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `181 passed in 302.92s` (includes `test_e2e.py`, `test_a11y.py`, `test_browsers.py`) |
+
+The QR decode check ran in Playwright Chromium only; the JPG is browser-independent, but physical iOS Safari / Android Chrome download behaviour was not verified here. WebKit is not Safari.
+
+## Premium compact ticket redesign (28 Nov 2026)
+
+Rebuilt the ticket composition from scratch in `src/services/ticket_image.py`: 720×1120 logical / 2160×3360 pixel JPG, real `logo-dark.webp` in the navy header and `logo-light.webp` in the footer, variable Plus Jakarta Sans for true 400/500/600/700 weights, and tinted Google Material PNG icons for slot, vehicle, schedule, amount and reference. The slot/floor, vehicle, three-column date/entry/exit, payment band and QR sections are tighter; entry and exit always render 12-hour AM/PM through the shared `_time()` helper, and `QSTicket.alt()` uses the same format. The genuine QR remains 280×280 logical with a white quiet zone. Bundled font/icon licences live beside the assets.
+
+`tests/test_ticket_jpg.py` was extended first and showed 5 expected red failures (AM/PM, noon/midnight, logo asset, Material icons, canvas size), plus a sixth JS alt-text assertion added before implementation.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (red) | `5 failed, 12 passed` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (green) | `18 passed in 11.09s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `186 passed in 296.61s (0:04:56)` |
+
+Generated `src/static/images/ticket-sample.jpg` from the project's confirmed booking fixture: 2160×3360, 638,020 bytes, 22,364 header logo pixels, 5,531 footer logo pixels, 204,966 dark and 500,634 light QR pixels; the HELD variant has 0 dark pixels in the QR crop. Chromium/jsQR still decodes the served JPG's QR to the exact opaque reference. No OCR engine is installed here, so text was verified through the shared helpers and alt-text assertions rather than machine-read from the JPG; physical-device download behaviour remains unverified.
+
+## Inter typography and Swiss-style ticket refinement (28 Nov 2026)
+
+Refined the renderer again after reviewing the generated pass: 720×1080 logical / 2160×3240 pixel JPG, Inter variable font with real 400/500/600/700 weights, outlined Google Material icons, fewer rounded containers, hairline-separated rows, consistent 56/664 content edges, and vertically centred pill text. The real logo assets remain in header and footer. The QR stays 280×280 logical with genuine payload and quiet zone.
+
+The review found a real bug: `_fit_text()` appended `…` even when a value already fitted. That is why ordinary values showed unnecessary ellipses. A regression test now checks that all sample values render without ellipsis.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (red) | `3 failed, 17 passed` |
+| `.\\.venv\\Scripts\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (green) | `20 passed in 10.71s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `188 passed in 264.49s (0:04:24)` |
+
+Regenerated `src/static/images/ticket-sample.jpg`: 2160×3240, 543,923 bytes, zero ellipsized text values during render, 5,922 header logo pixels, 4,439 footer logo pixels, 204,966 dark and 500,634 light QR pixels; HELD variant has 0 dark pixels in the QR crop. Chromium/jsQR still decodes the served QR to the exact opaque reference. Human-eye review of the JPG and physical-device download behaviour are still external to this environment.

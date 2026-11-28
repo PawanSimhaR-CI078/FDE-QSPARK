@@ -549,16 +549,20 @@
       panel.classList.remove('hidden');
       document.getElementById('successMessage').textContent = 'Your slot is reserved. The amount was debited from your wallet.';
       var ticket = Object.assign({}, held, { estimated_amount: confirmed.amount_debited });
-      document.getElementById('successTicket').innerHTML = QSTicket.html(ticket, qr.qr_base64);
+      var ticketUrl = '/api/bookings/' + encodeURIComponent(held.booking_reference) + '/ticket.jpg';
+      document.getElementById('successTicket').innerHTML = '<img class="ticket-image" src="' +
+        U.esc(ticketUrl) + '" alt="' + U.esc(QSTicket.alt(ticket)) + '">';
       var navWallet = document.getElementById('navWallet');
       if (navWallet) navWallet.textContent = Number(confirmed.new_wallet_balance).toFixed(2);
       U.toast('Booking confirmed.', 'success');
-      var dl = document.createElement('button');
-      dl.type = 'button';
-      dl.className = 'btn btn-primary';
-      dl.textContent = 'Download ticket';
-      dl.addEventListener('click', function () { QSTicket.download(ticket, qr.qr_base64); });
-      document.getElementById('confirmResult').appendChild(dl);
+      if (qr.qr_base64) {
+        var dl = document.createElement('a');
+        dl.className = 'btn btn-primary';
+        dl.href = ticketUrl + '?download=1';
+        dl.setAttribute('download', 'QSPARK_Ticket_' + held.booking_reference + '.jpg');
+        dl.textContent = 'Download ticket';
+        document.getElementById('confirmResult').appendChild(dl);
+      }
     } catch (err) {
       if (err.status === 402) {
         U.toast(err.message + ' Wallet: ' + U.money(err.payload && err.payload.wallet_balance) +
