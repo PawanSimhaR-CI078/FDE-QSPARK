@@ -773,4 +773,12 @@ Replaced the start-time input and duration dropdown in `src/templates/booking.ht
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `161 passed in 229.20s` |
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` (after the date-change clamp tweak) | `161 passed in 237.07s` |
 
-The browser checks cover 30-minute snapping, keyboard arrow movement, a handle clamping instead of crossing, live duration and estimated amount, Review content, today's past-entry rejection and a 390 px viewport with no horizontal overflow. They run in Chromium only; the cross-engine suite still covers Chromium, Firefox and WebKit for the rest of the wizard. WebKit here is not Safari, and no physical device run was performed.
+The browser checks cover 30-minute snapping, keyboard arrow movement, a handle clamping instead of crossing, live duration and estimated amount, Review content, today's past-entry rejection and a 390 px viewport with no horizontal overflow. Most run in Chromium only; the entry-drag check runs in Chromium, Firefox and WebKit, and the touch-drag check uses Chromium touch emulation. The cross-engine suite still covers the rest of the wizard. WebKit here is not Safari, and no physical device run was performed.
+
+**Entry handle frozen late in the day (27 Nov 2026):** at 23:30 the default was today with entry 22:30 and exit 23:00, both already past, so `earliestEntry()` clamped every left drag and the entry handle looked dead. `booking.html` now defaults to 09:00 tomorrow when the next half-hour is 23:00 or later, and re-picking today at that hour reverts to tomorrow with a warning. `tests/test_booking_slider.py` gained a fixed-clock regression test for both behaviours, a real mouse drag test across Chromium/Firefox/WebKit and a touch drag test.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider -k late_evening` | first `1 failed` (date stayed today), then passed |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_booking_slider.py -q -p no:cacheprovider` | `11 passed in 55.90s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `166 passed in 158.73s` |

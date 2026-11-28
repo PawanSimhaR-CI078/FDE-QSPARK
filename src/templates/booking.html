@@ -472,6 +472,10 @@
     readSchedule();
   });
   dateEl.addEventListener('change', function () {
+    if (dateEl.value === today && earliestEntry() >= MAX_MINUTES) {
+      dateEl.value = localDate(new Date(Date.now() + 86400000));
+      U.toast('No 30-minute slot is left today. Showing tomorrow.', 'warning');
+    }
     var e = toMinutes(entryEl.value), x = toMinutes(exitEl.value);
     if (e !== null && x !== null) applyTimes(e, x, 'entry');
     else renderRange();
@@ -566,10 +570,12 @@
   // ---- init
   (function init() {
     var now = new Date();
-    dateEl.value = localDate(now);
     var start = Math.max(MIN_MINUTES, Math.ceil((now.getHours() * 60 + now.getMinutes()) / SLOT_MINUTES) * SLOT_MINUTES);
+    // No 30-minute slot fits before 23:00 once the next half-hour is 23:00 or later.
+    if (start >= MAX_MINUTES) { now.setDate(now.getDate() + 1); start = 540; }
+    dateEl.value = localDate(now);
     start = Math.min(start, MAX_MINUTES - SLOT_MINUTES);
-    applyTimes(start, Math.min(start + 120, MAX_MINUTES), 'range');
+    applyTimes(start, Math.min(start + 120, MAX_MINUTES), 'entry');
     readSchedule();
     loadVehicleTypes();
     loadFloors();

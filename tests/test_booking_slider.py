@@ -120,17 +120,110 @@ def test_range_handles_snap_and_never_cross(base_url):
 
 
 def test_today_rejects_past_entry(base_url):
-    now = datetime.now()
-    if now.hour < 6:
-        pytest.skip("05:00 is still in the future at this clock time")
+    now = datetime.now().replace(hour=14, minute=0, second=0, microsecond=0)
     with sync_playwright() as p:
         page = p.chromium.launch().new_page()
+        page.clock.install(time=now)
         _open_step4(page, base_url)
+        page.fill("#bookDate", now.strftime("%Y-%m-%d"))
+        page.locator("#bookDate").dispatch_event("change")
         page.fill("#entryTime", "05:00")
         page.click('[data-panel="4"] [data-next="5"]')
         assert page.locator("#scheduleError").is_visible()
         assert "future" in page.text_content("#scheduleError").lower()
         assert page.locator('[data-panel="5"]').is_hidden()
+        page.close()
+
+
+def test_late_evening_defaults_to_tomorrow_so_entry_stays_draggable(base_url):
+    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    with sync_playwright() as p:
+        page = p.chromium.launch().new_page(viewport={"width": 1280, "height": 900})
+        page.clock.install(time=datetime.now().replace(hour=23, minute=30, second=0, microsecond=0))
+        _open_step4(page, base_url)
+        assert page.input_value("#bookDate") == tomorrow
+        assert page.input_value("#entryTime") == "09:00"
+        box = page.locator("#entryRange").bounding_box()
+        value = int(page.input_value("#entryRange"))
+        x = box["x"] + 12 + (value - 300) / 1080 * (box["width"] - 24)
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 80, y, steps=12)
+        page.mouse.up()
+        assert page.input_value("#entryTime") != "09:00"
+        page.fill("#bookDate", datetime.now().strftime("%Y-%m-%d"))
+        page.locator("#bookDate").dispatch_event("change")
+        assert page.input_value("#bookDate") == tomorrow
+        page.close()
+
+
+def test_touch_drag_moves_both_handles(base_url):
+    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        page = context.new_page()
+        _open_step4(page, base_url)
+        page.fill("#bookDate", tomorrow)
+        page.locator("#bookDate").dispatch_event("change")
+        page.fill("#entryTime", "09:00")
+        page.fill("#exitTime", "17:00")
+        cdp = context.new_cdp_session(page)
+
+        def touch_drag(range_id, delta):
+            box = page.locator("#" + range_id).bounding_box()
+            value = int(page.input_value("#" + range_id))
+            pct = (value - 300) / 1080
+            x = box["x"] + 12 + pct * (box["width"] - 24)
+            y = box["y"] + box["height"] / 2
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            for step in range(1, 13):
+                cdp.send("Input.dispatchTouchEvent", {
+                    "type": "touchMove", "touchPoints": [{"x": x + delta * step / 12, "y": y}],
+                })
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+        touch_drag("entryRange", 60)
+        entry_after = page.input_value("#entryTime")
+        touch_drag("exitRange", -60)
+        exit_after = page.input_value("#exitTime")
+        assert entry_after != "09:00", "touch drag did not move entry: " + entry_after
+        assert exit_after != "17:00", "touch drag did not move exit: " + exit_after
+        browser.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "firefox", "webkit"])
+def test_dragging_entry_thumb_moves_entry_time(base_url, engine):
+    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    with sync_playwright() as p:
+        page = getattr(p, engine).launch().new_page(viewport={"width": 1280, "height": 900})
+        _open_step4(page, base_url)
+        page.fill("#bookDate", tomorrow)
+        page.locator("#bookDate").dispatch_event("change")
+        page.fill("#entryTime", "09:00")
+        page.fill("#exitTime", "17:00")
+
+        def drag(range_id, delta):
+            box = page.locator("#" + range_id).bounding_box()
+            value = int(page.input_value("#" + range_id))
+            pct = (value - 300) / 1080
+            x = box["x"] + 12 + pct * (box["width"] - 24)
+            y = box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + delta, y, steps=12)
+            page.mouse.up()
+
+        drag("entryRange", 80)
+        assert page.input_value("#entryTime") != "09:00", "entry thumb did not move"
+        assert int(page.input_value("#entryRange")) > 540
+
+        page.fill("#exitTime", "17:30")
+        page.fill("#entryTime", "17:00")
+        drag("entryRange", -80)
+        close_gap_entry = page.input_value("#entryTime")
+        assert close_gap_entry != "17:00", "entry thumb did not move at minimum gap: " + close_gap_entry
         page.close()
 
 
