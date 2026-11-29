@@ -1,4 +1,4 @@
-"""Unified vertical parking ticket: one fixed-size JPG for display and download."""
+"""Unified vertical parking ticket: one fixed-size PNG for display and download."""
 
 import io
 from pathlib import Path
@@ -22,13 +22,16 @@ BOOKING = {
 }
 
 
-def test_renderer_outputs_fixed_size_jpeg():
+def test_renderer_outputs_fixed_size_rounded_png():
     from PIL import Image
     from src.services.ticket_image import HEIGHT, SCALE, WIDTH, render_ticket
 
     image = Image.open(io.BytesIO(render_ticket(BOOKING, None)))
-    assert image.format == "JPEG"
+    assert image.format == "PNG"
+    assert image.mode == "RGBA"
     assert image.size == (WIDTH * SCALE, HEIGHT * SCALE)
+    assert image.getpixel((0, 0))[3] == 0
+    assert image.getpixel((image.width // 2, image.height // 2))[3] == 255
 
 
 def test_renderer_is_deterministic():
@@ -88,14 +91,71 @@ def test_renderer_uses_google_material_icons():
     from src.services.ticket_image import ICON_DIR
 
     for name in ("local_parking", "directions_car", "two_wheeler", "calendar_today",
-                 "schedule", "attach_money", "confirmation_number"):
+                 "schedule", "confirmation_number"):
         assert (ICON_DIR / f"{name}.png").is_file(), name
+    source = (ROOT / "src/services/ticket_image.py").read_text(encoding="utf-8")
+    assert 'icon("attach_money"' not in source
 
 
 def test_renderer_uses_a_compact_high_resolution_canvas():
     from src.services.ticket_image import HEIGHT, SCALE, WIDTH
 
-    assert (WIDTH, HEIGHT, SCALE) == (720, 1080, 3)
+    assert (WIDTH, HEIGHT, SCALE) == (720, 1000, 3)
+
+
+def test_qr_is_larger_inside_a_subtle_container():
+    from PIL import Image
+    from src.services.ticket_image import QR_BOX, SCALE, render_ticket
+
+    assert QR_BOX[2] >= 300
+    image = Image.open(io.BytesIO(render_ticket(BOOKING, None))).convert("RGBA")
+    x, y = QR_BOX[0] * SCALE, QR_BOX[1] * SCALE
+    assert image.getpixel((x - 18, y + 18))[3] == 255
+
+
+def test_header_logo_and_confirmed_badge_are_larger():
+    from PIL import Image
+    from src.services.ticket_image import SCALE, render_ticket
+
+    header = Image.open(io.BytesIO(render_ticket(BOOKING, None))).convert("RGB")
+    header = header.crop((0, 0, header.width, 160 * SCALE))
+    pixels = list(header.get_flattened_data())
+    assert sum(1 for r, g, b in pixels if r > 170 and g < 90 and b < 100) > 8000
+    assert sum(1 for r, g, b in pixels if g > 110 and r < 90 and b < 170) > 3400
+
+
+def test_first_row_merges_floor_and_slot_without_showing_floor_value():
+    source = (ROOT / "src/services/ticket_image.py").read_text(encoding="utf-8")
+    render = source.split("def render_ticket", 1)[1]
+    assert "FLOOR & SLOT" in render
+    assert 'booking.get("slot_number")' in render
+    assert "_floor(booking)" not in render
+
+
+def test_first_row_values_are_equal_size_and_larger_than_vehicle_number():
+    source = (ROOT / "src/services/ticket_image.py").read_text(encoding="utf-8")
+    render = source.split("def render_ticket", 1)[1]
+    assert '_amount(booking.get("estimated_amount")), 44' in render
+    assert 'booking.get("slot_number"), 44' in render
+    assert 'booking.get("vehicle_number"), 27' in render
+
+
+def test_header_logo_and_badge_are_vertically_centered():
+    from PIL import Image
+    from src.services.ticket_image import SCALE, render_ticket
+
+    header = Image.open(io.BytesIO(render_ticket(BOOKING, None))).convert("RGB")
+    header = header.crop((0, 0, header.width, 140 * SCALE))
+    pixels = header.load()
+
+    def centre(matches):
+        ys = [y for y in range(header.height) for x in range(header.width)
+              if matches(*pixels[x, y])]
+        assert ys
+        return (min(ys) + max(ys)) / 2 / SCALE
+
+    assert centre(lambda r, g, b: r > 170 and g < 90 and b < 100) == pytest.approx(90, abs=4)
+    assert centre(lambda r, g, b: g > 110 and r < 90 and b < 170) == pytest.approx(90, abs=4)
 
 
 def test_renderer_uses_inter_font():
@@ -109,16 +169,26 @@ def test_sample_values_fit_without_ellipsis():
     from src.services.ticket_image import _fit_text
 
     cases = [
-        ("F1-07", 58, 700, 340),
+        ("F1-07", 44, 700, 320),
+        ("B2-19", 44, 700, 320),
+        ("₹ 999.00", 44, 700, 210),
         ("KA 90 A 5555", 27, 600, 360),
         ("28 Nov 2026", 22, 600, 180),
         ("09:00 AM", 22, 600, 180),
-        ("₹ 50.00", 40, 700, 440),
+        ("₹ 50.00", 44, 700, 210),
         (BOOKING["booking_reference"], 16, 600, 640),
     ]
     for value, size, weight, max_width in cases:
         fitted, _font = _fit_text(value, size, weight, max_width, 0)
         assert "…" not in fitted, value
+
+
+def test_complete_booking_reference_fits_below_qr():
+    from src.services.ticket_image import _fit_text
+
+    reference = "QSP-" + "X" * 80
+    fitted, _font = _fit_text(reference, 16, 600, 640)
+    assert fitted == reference
 
 
 def test_browser_alt_text_uses_twelve_hour_time():
@@ -135,24 +205,38 @@ def test_qr_helper_encodes_the_reference():
     assert image.size[0] >= 400
 
 
-def test_endpoint_streams_jpeg_with_meaningful_filename(client, fake_transport, login):
+def test_endpoint_streams_png_with_meaningful_filename(client, fake_transport, login):
     from tests.conftest import FakeResponse
 
     ref = BOOKING["booking_reference"]
     fake_transport.set("GET", f"api/bookings/{ref}", FakeResponse(BOOKING))
     login(client, role="CUSTOMER", user_id=2)
 
-    response = client.get(f"/api/bookings/{ref}/ticket.jpg?download=1")
+    response = client.get(f"/api/bookings/{ref}/ticket.png?download=1")
     assert response.status_code == 200
-    assert response.mimetype == "image/jpeg"
-    assert f'QSPARK_Ticket_{ref}.jpg' in response.headers["Content-Disposition"]
+    assert response.mimetype == "image/png"
+    assert f'QSPARK_Ticket_{ref}.png' in response.headers["Content-Disposition"]
 
     from PIL import Image
-    assert Image.open(io.BytesIO(response.data)).format == "JPEG"
+    assert Image.open(io.BytesIO(response.data)).format == "PNG"
+
+
+def test_legacy_jpg_route_returns_the_same_png(client, fake_transport, login):
+    from tests.conftest import FakeResponse
+
+    ref = BOOKING["booking_reference"]
+    fake_transport.set("GET", f"api/bookings/{ref}", FakeResponse(BOOKING))
+    login(client, role="CUSTOMER", user_id=2)
+
+    png = client.get(f"/api/bookings/{ref}/ticket.png")
+    legacy = client.get(f"/api/bookings/{ref}/ticket.jpg")
+    assert legacy.status_code == 200
+    assert legacy.mimetype == "image/png"
+    assert legacy.data == png.data
 
 
 def test_endpoint_requires_authentication(client):
-    response = client.get(f"/api/bookings/{BOOKING['booking_reference']}/ticket.jpg")
+    response = client.get(f"/api/bookings/{BOOKING['booking_reference']}/ticket.png")
     assert response.status_code == 401
 
 
@@ -163,7 +247,7 @@ def test_endpoint_rejects_another_customers_booking(client, fake_transport, logi
     fake_transport.set("GET", f"api/bookings/{ref}",
                        FakeResponse(dict(BOOKING, user_id=99)))
     login(client, role="CUSTOMER", user_id=2)
-    assert client.get(f"/api/bookings/{ref}/ticket.jpg").status_code == 403
+    assert client.get(f"/api/bookings/{ref}/ticket.png").status_code == 403
 
 
 def test_endpoint_renders_non_confirmed_status_without_qr(client, fake_transport, login):
@@ -173,15 +257,15 @@ def test_endpoint_renders_non_confirmed_status_without_qr(client, fake_transport
     fake_transport.set("GET", f"api/bookings/{ref}",
                        FakeResponse(dict(BOOKING, booking_status="HELD")))
     login(client, role="CUSTOMER", user_id=2)
-    response = client.get(f"/api/bookings/{ref}/ticket.jpg")
+    response = client.get(f"/api/bookings/{ref}/ticket.png")
     assert response.status_code == 200
-    assert response.mimetype == "image/jpeg"
+    assert response.mimetype == "image/png"
 
 
 def test_templates_share_one_ticket_component():
     for name in ("booking.html", "confirm.html", "my_bookings.html"):
         html = (ROOT / "src/templates" / name).read_text(encoding="utf-8")
-        assert "/ticket.jpg" in html, name
+        assert "/ticket.png" in html, name
         assert "QSTicket.html(" not in html, name
         assert "QSTicket.download(" not in html, name
         assert 'class="ticket"' not in html, name
@@ -190,7 +274,7 @@ def test_templates_share_one_ticket_component():
 
 def test_landing_sample_uses_the_same_rendered_design():
     html = (ROOT / "src/templates/landing.html").read_text(encoding="utf-8")
-    assert "ticket-sample.jpg" in html
+    assert "ticket-sample.png" in html
     assert "QR-LandingPage.webp" not in html
     assert 'class="ticket"' not in html
 
@@ -207,7 +291,7 @@ def base_url():
         yield url, fake
 
 
-def test_downloaded_jpg_qr_decodes_to_booking_reference(base_url):
+def test_downloaded_png_qr_decodes_to_booking_reference(base_url):
     from src.services.ticket_image import QR_BOX, SCALE
     from tests.conftest import FakeResponse
 
@@ -228,6 +312,6 @@ def test_downloaded_jpg_qr_decodes_to_booking_reference(base_url):
           const crop = canvas.getContext('2d').getImageData(box[0], box[1], box[2], box[3]);
           const code = jsQR(crop.data, crop.width, crop.height);
           return code ? code.data : null;
-        }""", [f"{url}/api/bookings/{ref}/ticket.jpg", box])
+        }""", [f"{url}/api/bookings/{ref}/ticket.png", box])
         assert decoded == ref
         page.close()

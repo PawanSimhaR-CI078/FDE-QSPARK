@@ -20,7 +20,9 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 ## ORDS proxy layer (Flask → Oracle `NOV_2026_BATCH`)
 
-All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call. `GET /api/bookings/{ref}/ticket.jpg` fetches the booking through `ords_get()` but renders its JPG locally in Flask.
+All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status and sorts every timestamped collection newest-first before responding. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call. `GET /api/bookings/{ref}/ticket.png` fetches the booking through `ords_get()` but renders its PNG locally in Flask; `/ticket.jpg` remains as a compatibility alias for the same bytes.
+
+**List ordering:** every list of rows returned by `ords_response()` is newest-first. A row's recency is the latest of `created_at`, `updated_at`, `entry_time`, `exit_time`, `scan_time` and `booked_from`; rows without a recognised timestamp keep their source order. This covers booking lists, `events[]` scan history, wallet/ledger lists, audit rows and any other timestamped collection, so the customer, Admin and Super Admin interfaces all show the latest booking or scan first.
 
 **V3 implementation (cutover 26 Nov 2026):** GET endpoints stay on ORDS unchanged; slot availability `QSPARK_SLOTS_READ_V1` remains the booking microservice child. The same Flask write functions choose `ORDS` or `OIC` from `qspark_system_settings.WRITE_BACKEND` (default `ORDS`, env `WRITE_BACKEND` hard override, invalid/missing fails closed, resolved once per request). Login/re-auth, page access, system status and the write-backend toggle itself always stay on ORDS for recovery. Other `POST/PUT/PATCH/DELETE` calls use the 31 pass-through operations on `INT03`–`INT08`; `INT01` is not called from Flask. JSON and status contracts are unchanged. No notify/email scope exists; the frontend shows its own confirmation message. See `VERSION 3.0/GOAL V.3.0.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
 
@@ -143,10 +145,11 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 - Roles: owner or Admin+
 - 200: booking + `events[]`; 403 not owner, 404
 
-### GET /api/bookings/{booking_reference}/ticket.jpg
+### GET /api/bookings/{booking_reference}/ticket.png
 - Roles: booking owner or Admin+
-- 200: `image/jpeg` — deterministic 2160×3240 JPG (720×1080 logical, 3× scale) rendered from the live ORDS booking; `Cache-Control: private, no-store`. Same bytes are used on screen and for download.
-- `?download=1` adds `Content-Disposition: attachment; filename="QSPARK_Ticket_<ref>.jpg"`; no query parameter is needed for display.
+- 200: `image/png` — deterministic 2160×3000 PNG (720×1000 logical, 3× scale) with transparent rounded corners, rendered from the live ORDS booking; `Cache-Control: private, no-store`. Same bytes are used on screen and for download.
+- `/ticket.jpg` is a compatibility alias returning the same PNG bytes.
+- `?download=1` adds `Content-Disposition: attachment; filename="QSPARK_Ticket_<ref>.png"`; no query parameter is needed for display.
 - CONFIRMED bookings embed a genuine QR encoding the opaque reference; other statuses show a text placeholder instead of a QR.
 - Errors: 401, 403 not owner, 404, 502 ORDS unavailable
 

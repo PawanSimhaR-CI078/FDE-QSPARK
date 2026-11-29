@@ -843,3 +843,45 @@ The review found a real bug: `_fit_text()` appended `…` even when a value alre
 | `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `188 passed in 264.49s (0:04:24)` |
 
 Regenerated `src/static/images/ticket-sample.jpg`: 2160×3240, 543,923 bytes, zero ellipsized text values during render, 5,922 header logo pixels, 4,439 footer logo pixels, 204,966 dark and 500,634 light QR pixels; HELD variant has 0 dark pixels in the QR crop. Chromium/jsQR still decodes the served QR to the exact opaque reference. Human-eye review of the JPG and physical-device download behaviour are still external to this environment.
+
+## Final PNG ticket refinements (28 Nov 2026)
+
+Applied the requested refinements without changing the Inter typography or overall composition: first row now reads amount → slot → floor and the old standalone amount row and isolated money icon are gone; the header logo grew from 38 to 52 logical pixels, "PARKING PASS" moved closer, and the Confirmed badge uses an 18 px green label in a taller pill; the QR grew from 280 to 312 logical pixels inside a subtle rounded white container; the reference heading, QR and full reference number are closer together. The renderer now outputs RGBA PNG with transparent rounded corners (2160×3000), the primary route is `/ticket.png` and `/ticket.jpg` is an alias returning the same bytes with `image/png`; the CSS frame was removed and the landing sample is `ticket-sample.png`.
+
+The first focused run was red with 14 failures (PNG format, alpha, canvas size, larger QR/header, row order, routes and templates). A new assertion then caught a real remaining bug: `_fit_text()` still appended an ellipsis to values that fitted but whose ellipsis variant did not, so `F1-07` rendered as `F1-0…` in the narrower slot column. `_fit_text()` now returns a fitting value unchanged.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (red) | `14 failed, 11 passed` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (second red, new ellipsis case) | `1 failed` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (green) | `25 passed in 20.08s` |
+
+Regenerated `src/static/images/ticket-sample.png`: 2160×3000 RGBA, 194,431 bytes, zero ellipsized values, 9,216 header logo pixels, 5,193 green badge pixels, 4,436 footer logo pixels, 256,760 dark and 619,336 light QR pixels; HELD variant has 0 dark pixels in the QR crop. Corner alpha is 0 and centre alpha is 255. Chromium/jsQR decodes the served PNG QR to `QSP-20261128-093012345678-ABCDEF12`. Human-eye review and physical-device download behaviour remain external to this environment.
+
+## Newest-first ordering for all timestamped lists (29 Nov 2026)
+
+`ords_response()` in `src/services/ords.py` now sorts every timestamped collection newest-first before `jsonify()`. A row's recency is the latest of `created_at`, `updated_at`, `entry_time`, `exit_time`, `scan_time` and `booked_from`; rows without a recognised timestamp keep their source order. This covers `/api/bookings/my`, `/api/admin/bookings`, booking `events[]` (scan history), wallet/ledger lists and audit rows, so every customer/Admin/Super Admin interface shows the latest booking or scan first.
+
+`tests/test_list_ordering.py` was written first and failed for all four cases (booking list with a later scan, unsorted events, admin bookings, audit rows). The customer `items` payload has no scan timestamps in the ORDS read handler, so that list orders by booking time; Admin payloads include `entry_time`/`exit_time` and use them.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_list_ordering.py -q -p no:cacheprovider` (red) | `4 failed in 2.24s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_list_ordering.py -q -p no:cacheprovider` (green) | `4 passed in 0.77s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `197 passed in 353.39s (0:05:53)` |
+
+An earlier full-suite attempt was interrupted after a browser-test flake (`test_login_booking_and_responsive_layout[chromium]` failed once and the run stalled); that test passed in isolation and the fresh full run above was clean.
+
+## Ticket primary-row and header alignment refinements (29 Nov 2026)
+
+The first row now has two equal-sized primary values: the paid/estimated amount and one combined `FLOOR & SLOT` value using the slot number only. Both render at 44 px; the separate floor value is no longer drawn on the ticket. The vehicle number stays at 27 px. In the navy header, the left logo and right status pill are vertically centred in the dark band (visual centre 90 logical px); `PARKING PASS` moved below the logo so it does not overlap.
+
+Three tests were added before the renderer change: merged label with no floor value, equal/larger primary sizes, and pixel-measured header centring. All three failed as expected (logo centre 59.33, badge centre 65.33), then passed after the renderer edit.
+
+| Command | Result |
+|---|---|
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (red) | `3 failed, 24 passed in 13.87s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest tests/test_ticket_jpg.py -q -p no:cacheprovider` (green) | `27 passed in 5.26s` |
+| `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `199 passed in 141.71s (0:02:21)` |
+
+Regenerated `src/static/images/ticket-sample.png`: 2160×3000 RGBA, 194,650 bytes. Header red-pixel centre is 90.33 logical px and green-pixel centre is 90.33 logical px; QR placement and payload were not changed. Human-eye review and physical-device download behaviour remain external to this environment.

@@ -11,6 +11,7 @@ Identity (?actor_user_id / ?actor_role) is injected from the Flask session.
 """
 
 import os
+from datetime import datetime, timezone
 from typing import Any, Optional, Tuple
 
 import requests
@@ -174,6 +175,44 @@ def ords_delete(path: str, params: Optional[dict] = None,
         return 0, str(exc)
 
 
+_RECENCY_FIELDS = ("created_at", "updated_at", "entry_time", "exit_time",
+                   "scan_time", "booked_from")
+
+
+def _recency(row: dict) -> datetime:
+    """Latest booking/scan timestamp present on a row; missing values sort last."""
+    latest = None
+    for field in _RECENCY_FIELDS:
+        value = row.get(field)
+        if not value:
+            continue
+        try:
+            stamp = datetime.fromisoformat(str(value).strip().replace(" ", "T", 1).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo:
+            stamp = stamp.astimezone(timezone.utc).replace(tzinfo=None)
+        if latest is None or stamp > latest:
+            latest = stamp
+    return latest or datetime.min
+
+
+def _newest_first(body: Any) -> Any:
+    """Sort any timestamped collection newest-first, without touching scalars."""
+    if isinstance(body, list):
+        if body and all(isinstance(row, dict) for row in body):
+            return sorted(body, key=_recency, reverse=True)
+        return body
+    if isinstance(body, dict):
+        ordered = dict(body)
+        for key, value in ordered.items():
+            if isinstance(value, list) and any(
+                    isinstance(row, dict) and _recency(row) != datetime.min for row in value):
+                ordered[key] = _newest_first(value)
+        return ordered
+    return body
+
+
 def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
     """Convert ORDS (status_code, body) to Flask (jsonify(body), http_status).
 
@@ -189,6 +228,7 @@ def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
         return jsonify({"error": body, "code": 502, "ords_status": 0}), 502
     if status != 200 or not isinstance(body, (dict, list)):
         return jsonify({"error": "ORDS error", "code": 502, "ords_status": status}), 502
+    body = _newest_first(body)
     # Collection-query / bare-object handlers may omit the `code` key.
     if isinstance(body, dict) and "code" not in body:
         return jsonify(body), 200

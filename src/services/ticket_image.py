@@ -1,4 +1,4 @@
-"""Server-rendered QSPARK parking pass: one fixed-size JPG for screen and download."""
+"""Server-rendered QSPARK parking pass: one fixed-size PNG for screen and download."""
 
 import io
 import re
@@ -9,9 +9,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from src.services.qr_code import qr_image
 
-WIDTH, HEIGHT, SCALE = 720, 1080, 3
+WIDTH, HEIGHT, SCALE = 720, 1000, 3
 # Crop rectangle of the QR itself (logical pixels); also used by the decode test.
-QR_BOX = (220, 690, 280, 280)
+QR_BOX = (202, 570, 312, 312)
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 LOGO_PATH = STATIC_DIR / "images/logo-dark.webp"
@@ -69,11 +69,11 @@ def _fit_text(value, size, weight=400, max_width=None, tracking=0):
         while size > 9 and _measure(font, value, tracking) > limit:
             size -= 1
             font = _font(size, weight)
-        original = value
+        if _measure(font, value, tracking) <= limit:
+            return value, font
         while value and _measure(font, value + "…", tracking) > limit:
             value = value[:-1]
-        if value != original:
-            value += "…"
+        value += "…"
     return value, font
 
 
@@ -138,7 +138,7 @@ def ticket_alt_text(booking):
 
 
 def render_ticket(booking, qr_png=None):
-    """Return deterministic JPEG bytes for a fixed 720x1080 logical pass."""
+    """Return deterministic PNG bytes for a fixed 720x1000 logical pass."""
     img = Image.new("RGB", (WIDTH * SCALE, HEIGHT * SCALE), CANVAS)
     d = ImageDraw.Draw(img)
 
@@ -193,25 +193,27 @@ def render_ticket(booking, qr_png=None):
         glyph = _icon_cache[key]
         img.paste(glyph, (int(x * SCALE), int(y * SCALE)), glyph)
 
-    rounded((20, 20, 700, 1060), 24, WHITE, BORDER)
+    rounded((20, 20, 700, 980), 24, WHITE, BORDER)
     rounded((20, 20, 700, 160), 24, NAVY)
     d.rectangle(R(20, 140, 700, 160), fill=NAVY)
-    paste_logo(LOGO_PATH, 56, 44, 38)
-    text(56, 104, "PARKING PASS", 11, (191, 201, 216), weight=500, tracking=2.4)
+    paste_logo(LOGO_PATH, 56, 65, 52)
+    text(56, 128, "PARKING PASS", 11, (191, 201, 216), weight=500, tracking=2.4)
     d.rectangle(R(56, 146, 128, 149), fill=RED)
 
     label, pill_bg, pill_fg = _status(booking)
-    pill_width = _measure(_font(14, 600), label) / SCALE + 30
-    rounded((664 - pill_width, 50, 664, 82), 16, pill_bg)
-    d.ellipse(R(664 - pill_width + 14, 62, 664 - pill_width + 22, 70), fill=pill_fg)
-    centered_in_box(664 - pill_width + 24, 50, 656, 82, label, 14, 600, pill_fg)
+    pill_width = _measure(_font(18, 600), label) / SCALE + 40
+    rounded((664 - pill_width, 69, 664, 111), 21, pill_bg)
+    d.ellipse(R(664 - pill_width + 16, 86, 664 - pill_width + 28, 98), fill=pill_fg)
+    centered_in_box(664 - pill_width + 30, 69, 656, 111, label, 18, 600, pill_fg)
 
     icon("local_parking", BLUE, 20, 56, 186)
-    text(84, 188, "SLOT", 11, MUTED, weight=600, tracking=1.6)
-    text(56, 214, booking.get("slot_number"), 56, NAVY, weight=700, max_width=340)
-    d.line(R(424, 186, 424, 288), fill=BORDER, width=SCALE)
-    text(456, 188, "FLOOR", 11, MUTED, weight=600, tracking=1.6)
-    text(456, 214, _floor(booking), 42, NAVY, weight=600, max_width=180)
+    text(84, 188, "PAID AMOUNT" if str(booking.get("booking_status") or "").upper()
+         in ("CONFIRMED", "COMPLETED") else "ESTIMATED AMOUNT",
+         11, MUTED, weight=600, tracking=1.4)
+    text(56, 214, _amount(booking.get("estimated_amount")), 44, NAVY, weight=700, max_width=210)
+    d.line(R(300, 186, 300, 288), fill=BORDER, width=SCALE)
+    text(324, 188, "FLOOR & SLOT", 11, MUTED, weight=600, tracking=1.4)
+    text(324, 214, booking.get("slot_number"), 44, NAVY, weight=700, max_width=320)
     hairline(306)
 
     vehicle_type = str(booking.get("vehicle_type") or "")
@@ -235,36 +237,33 @@ def render_ticket(booking, qr_png=None):
     d.line(R(452, 420, 452, 496), fill=BORDER, width=SCALE)
     hairline(514)
 
-    text(56, 540, "PAID AMOUNT" if str(booking.get("booking_status") or "").upper()
-         in ("CONFIRMED", "COMPLETED") else "ESTIMATED AMOUNT",
-         11, MUTED, weight=600, tracking=1.4)
-    text(56, 562, _amount(booking.get("estimated_amount")), 40, NAVY, weight=700, max_width=440)
-    icon("attach_money", BLUE, 26, 626, 566)
-    hairline(632)
-
     ref_label = "BOOKING REFERENCE"
     label_width = _measure(_font(11, 600), ref_label, 1.6) / SCALE
     row_x = (WIDTH - 18 - 8 - label_width) / 2
-    icon("confirmation_number", MUTED, 18, row_x, 654)
-    text(row_x + 26, 656, ref_label, 11, MUTED, weight=600, tracking=1.6)
+    icon("confirmation_number", MUTED, 18, row_x, 534)
+    text(row_x + 26, 536, ref_label, 11, MUTED, weight=600, tracking=1.6)
 
+    rounded((190, 558, 530, 898), 20, WHITE, BORDER)
     if str(booking.get("booking_status") or "").upper() == "CONFIRMED":
         ref = str(booking.get("booking_reference") or "—")
         source = Image.open(io.BytesIO(qr_png)).convert("RGB") if qr_png else qr_image(ref)
         qr = source.resize(R(QR_BOX[2], QR_BOX[3]), Image.Resampling.NEAREST)
         img.paste(qr, R(QR_BOX[0], QR_BOX[1]))
     else:
-        text(360, 830, "QR available after payment", 17, MUTED, center=True)
+        text(360, 718, "QR available after payment", 17, MUTED, center=True)
 
-    text(360, 990, booking.get("booking_reference"), 16, NAVY, weight=600,
+    text(360, 900, booking.get("booking_reference"), 16, NAVY, weight=600,
          max_width=640, center=True)
 
-    hairline(1020)
-    paste_logo(FOOTER_LOGO_PATH, 56, 1030, 16)
+    hairline(936)
+    paste_logo(FOOTER_LOGO_PATH, 56, 946, 16)
     validity = "Valid on booking date only"
     validity_width = _measure(_font(11), validity) / SCALE
-    text(664 - validity_width, 1032, validity, 11, MUTED, weight=400)
+    text(664 - validity_width, 948, validity, 11, MUTED, weight=400)
 
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(R(20, 20, 700, 980), radius=24 * SCALE, fill=255)
+    img.putalpha(mask)
     out = io.BytesIO()
-    img.save(out, format="JPEG", quality=95, subsampling=0, optimize=False)
+    img.save(out, format="PNG")
     return out.getvalue()

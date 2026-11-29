@@ -1339,15 +1339,12 @@ section[id] { scroll-margin-top: 5rem; }
 .qr-ticket-points li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; color: #334155; }
 .qr-ticket-points .material-symbols-outlined { font-size: 20px; color: var(--brand-600); margin-top: 1px; }
 
-/* One server-rendered JPG everywhere: screen and download are the same bytes. */
+/* One server-rendered PNG everywhere: rounded corners are in the image itself. */
 .ticket-image {
   display: block;
   width: min(100%, 420px);
   height: auto;
   margin: 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
 }
 @media (max-width: 599px) {
   #detailDialog { width: calc(100% - 1rem); }

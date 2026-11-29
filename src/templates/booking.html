@@ -549,7 +549,7 @@
       panel.classList.remove('hidden');
       document.getElementById('successMessage').textContent = 'Your slot is reserved. The amount was debited from your wallet.';
       var ticket = Object.assign({}, held, { estimated_amount: confirmed.amount_debited });
-      var ticketUrl = '/api/bookings/' + encodeURIComponent(held.booking_reference) + '/ticket.jpg';
+      var ticketUrl = '/api/bookings/' + encodeURIComponent(held.booking_reference) + '/ticket.png';
       document.getElementById('successTicket').innerHTML = '<img class="ticket-image" src="' +
         U.esc(ticketUrl) + '" alt="' + U.esc(QSTicket.alt(ticket)) + '">';
       var navWallet = document.getElementById('navWallet');
@@ -559,7 +559,7 @@
         var dl = document.createElement('a');
         dl.className = 'btn btn-primary';
         dl.href = ticketUrl + '?download=1';
-        dl.setAttribute('download', 'QSPARK_Ticket_' + held.booking_reference + '.jpg');
+        dl.setAttribute('download', 'QSPARK_Ticket_' + held.booking_reference + '.png');
         dl.textContent = 'Download ticket';
         document.getElementById('confirmResult').appendChild(dl);
       }

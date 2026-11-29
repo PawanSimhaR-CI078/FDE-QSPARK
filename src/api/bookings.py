@@ -55,9 +55,10 @@ def cancel(ref):
     return ords_response((status, body))
 
 
+@bookings_bp.get("/<string:ref>/ticket.png")
 @bookings_bp.get("/<string:ref>/ticket.jpg")
-def ticket_jpg(ref):
-    """One fixed-size JPG used on screen and for download."""
+def ticket_png(ref):
+    """One fixed-size PNG used on screen and for download; .jpg stays as an alias."""
     err = _require_auth()
     if err:
         return err
@@ -71,10 +72,10 @@ def ticket_jpg(ref):
     if actor_role not in ("ADMIN", "SUPER_ADMIN") and str(body.get("user_id")) != str(actor_user_id):
         return jsonify({"error": "Not authorized", "code": 403}), 403
 
-    response = Response(render_ticket(body), mimetype="image/jpeg")
+    response = Response(render_ticket(body), mimetype="image/png")
     response.headers["Cache-Control"] = "private, no-store"
     if request.args.get("download") == "1":
-        filename = secure_filename(f"QSPARK_Ticket_{ref}") + ".jpg"
+        filename = secure_filename(f"QSPARK_Ticket_{ref}") + ".png"
         response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
