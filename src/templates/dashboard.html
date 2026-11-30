@@ -133,7 +133,7 @@
       var w = window.open('', '_blank');
       if (w) {
         w.document.write('<title>QSPARK QR</title><div style="font-family:system-ui;padding:24px;text-align:center">' +
-          '<p>' + U.esc(res.booking_reference) + '</p><img alt="Booking QR code" src="data:image/png;base64,' + res.qr_base64 + '"></div>');
+          '<p>' + U.esc(res.booking_reference) + '</p><img alt="Booking QR code" src="data:image/png;base64,' + U.esc(res.qr_base64) + '"></div>');
       } else {
         U.toast('Allow pop-ups to view the QR code.', 'warning');
       }

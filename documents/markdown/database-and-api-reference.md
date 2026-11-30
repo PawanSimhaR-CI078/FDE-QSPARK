@@ -465,7 +465,7 @@ Read from `NOV_2026_BATCH` in SQL Developer; filter on `QSPARK_%` because the sc
 | GET/PATCH | /api/system/super-admin/session | super admin | Session policy (timeout) |
 
 ### Page routes (server-rendered shells)
-`/`, `/landing`, `/login`, `/dashboard`, `/booking`, `/confirm/<ref>`, `/bookings/my`, `/wallet`, `/profile`, `/admin/dashboard`, `/admin/bookings`, `/admin/customers`, `/admin/qr-scan`, `/admin/slots`, `/admin/analytics`, `/admin/master`, `/super-admin/dashboard`, `/super-admin/admins`, `/super-admin/analytics`, `/super-admin/infrastructure`, `/super-admin/data`, `/super-admin/system`.
+`/`, `/landing`, `/login`, `/dashboard`, `/booking`, `/confirm/<ref>`, `/bookings/my`, `/wallet`, `/profile`, `/admin/dashboard`, `/admin/bookings`, `/admin/customers`, `/admin/qr-scan`, `/admin/slots`, `/admin/analytics`, `/admin/master`, `/super-admin/dashboard`, `/super-admin/admins`, `/super-admin/analytics`, `/super-admin/infrastructure`, `/super-admin/system`.
 
 ## B.3 Detailed endpoint contracts (selected high-value)
 

@@ -156,8 +156,9 @@
     try {
       var rev = await QS.get('/api/admin/reports/revenue' + (params.toString() ? '?' + params : ''));
       var rows = rev.floor_revenue || [];
-      document.getElementById('revenueBox').innerHTML = bars(rows, 'floor_code', 'net_revenue') ||
-        '<p class="text-sm text-muted">No revenue recorded for this period.</p>' +
+      document.getElementById('revenueBox').innerHTML =
+        (rows.length ? bars(rows, 'floor_code', 'net_revenue')
+                     : '<p class="text-sm text-muted">No revenue recorded for this period.</p>') +
         '<p class="text-sm mt-2">Grand total: <strong>' + U.money(rev.grand_total) + '</strong></p>';
       document.getElementById('revenueRows').innerHTML = rows.length ? rows.map(function (r) {
         return '<tr><td class="font-semibold">' + U.esc(r.floor_code) + '</td>' +
@@ -213,7 +214,7 @@
       var grid = document.getElementById('heatGrid');
       grid.innerHTML = items.length ? items.map(function (s) {
         var color = { AVAILABLE: 'heat-available', RESERVED: 'heat-reserved', OCCUPIED: 'heat-occupied', MAINTENANCE: 'heat-maint', INACTIVE: 'heat-inactive' }[s.status] || 'heat-maint';
-        return '<button type="button" class="slot ' + color + '" title="' + U.esc(s.slot_number + ' \u00b7 ' + s.status + ' \u00b7 ' + s.vehicle_type) + '" aria-label="' + U.esc(s.slot_number) + ' ' + U.esc(s.status) + '">' + U.esc(s.slot_number) + '</button>';
+        return '<span class="slot ' + color + '" role="img" title="' + U.esc(s.slot_number + ' \u00b7 ' + s.status + ' \u00b7 ' + s.vehicle_type) + '" aria-label="' + U.esc(s.slot_number) + ' ' + U.esc(s.status) + '">' + U.esc(s.slot_number) + '</span>';
       }).join('') : '<p class="text-sm text-muted">No slots on this floor.</p>';
       var occ = items.filter(function (s) { return s.status === 'OCCUPIED'; }).length;
       document.getElementById('heatSummary').textContent = items.length + ' slots \u00b7 ' + occ + ' occupied \u00b7 ' + items.filter(function(s){return s.status==='AVAILABLE';}).length + ' available';

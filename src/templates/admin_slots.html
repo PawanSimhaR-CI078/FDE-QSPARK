@@ -69,9 +69,10 @@
     floors.sort(function (a, b) { return a.floor_code.localeCompare(b.floor_code); });
     var fs = document.getElementById('floorSelect');
     fs.innerHTML = floors.map(function (x) {
-      return '<option value="' + x.floor_id + '">' + U.esc(x.floor_code) + ' · ' + x.available_slots + ' free</option>';
+      return '<option value="' + U.esc(x.floor_id) + '">' + U.esc(x.floor_code) + ' · ' + x.available_slots + ' free</option>';
     }).join('');
     var ts = document.getElementById('typeFilter');
+    ts.innerHTML = '<option value="">All vehicle types</option>';
     (t.items || []).forEach(function (v) {
       var o = document.createElement('option');
       o.value = v.type_name;
@@ -83,9 +84,18 @@
 
   async function loadSlots() {
     var floorId = document.getElementById('floorSelect').value;
-    var data = await QS.get('/api/admin/slots' + (floorId ? '?floor_id=' + floorId : ''));
-    slots = data.items || [];
-    render();
+    try {
+      var data = await QS.get('/api/admin/slots' + (floorId ? '?floor_id=' + floorId : ''));
+      slots = data.items || [];
+      render();
+    } catch (err) {
+      slots = [];
+      selected = null;
+      document.getElementById('summaryLabel').textContent = 'Unable to load slots';
+      document.getElementById('slotGrid').innerHTML = '<p class="text-sm text-red-600">Unable to load slots: ' + U.esc(err.message) + '</p>';
+      renderDetail();
+      U.toast(err.message, 'error');
+    }
   }
 
   function render() {
@@ -100,7 +110,7 @@
     list.sort(function (a, b) { return a.slot_number.localeCompare(b.slot_number); });
     document.getElementById('summaryLabel').textContent = list.length + ' slot(s) shown';
     document.getElementById('slotGrid').innerHTML = list.length ? list.map(function (s) {
-      return '<button type="button" class="slot" data-slot="' + s.slot_id + '" data-status="' + U.esc(s.status) + '" aria-pressed="' +
+      return '<button type="button" class="slot" data-slot="' + U.esc(s.slot_id) + '" data-status="' + U.esc(s.status) + '" aria-pressed="' +
         (selected && selected.slot_id === s.slot_id ? 'true' : 'false') + '" title="' +
         U.esc(s.slot_number + ' · ' + s.status + ' · ' + s.vehicle_type) + '">' + U.esc(s.slot_number) + '</button>';
     }).join('') : '<p class="text-sm text-muted">No slots match these filters.</p>';

@@ -241,7 +241,7 @@
           '</tr>';
       }).join('');
     } catch (err) {
-      rows.innerHTML = U.emptyRow(5, U.esc(err.message));
+      rows.innerHTML = U.emptyRow(5, err.message);
     }
   }
 

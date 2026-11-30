@@ -219,16 +219,17 @@
   async function loadRevenue() {
     try {
       var d = await QS.get('/api/super-admin/analytics/revenue' + query());
+      var types = d.by_vehicle_type || [];
       document.getElementById('floorBox').innerHTML = bars(d.by_floor || [], 'floor_code', 'amount', true);
-      document.getElementById('typeBox').innerHTML = bars(d.by_vehicle_type || [], 'type_name', 'amount', true);
+      document.getElementById('typeBox').innerHTML = bars(types, 'type_name', 'amount', true);
       var days = (d.by_day || []).slice().reverse();
       document.getElementById('dayRows').innerHTML = days.length ? days.map(function (r) {
         return '<tr><td>' + U.esc(r.day) + '</td><td class="text-right">' + U.money(r.amount) + '</td></tr>';
       }).join('') : U.emptyRow(2, 'No collections in this period.');
       // donut: revenue by vehicle type
       var vcols = ['#2563eb', '#10b981', '#f59e0b', '#ef4444'];
-      var vsegs = (d.by_vehicle_type || []).map(function (r, i) { return { label: r.type_name, value: r.amount, color: vcols[i % vcols.length] }; });
-      donutChart(document.getElementById('donutVehicle'), vsegs, U.money(d.by_vehicle_type.reduce(function(s,r){return s+Number(r.amount||0);},0)));
+      var vsegs = types.map(function (r, i) { return { label: r.type_name, value: r.amount, color: vcols[i % vcols.length] }; });
+      donutChart(document.getElementById('donutVehicle'), vsegs, U.money(types.reduce(function(s,r){return s+Number(r.amount||0);},0)));
       // line: daily collections
       var linePts = (d.by_day || []).slice().reverse().map(function (r) { return { label: String(r.day).slice(5), value: r.amount }; });
       lineChart(document.getElementById('lineDaily'), linePts);
@@ -376,7 +377,7 @@
       var grid = document.getElementById('heatGrid');
       grid.innerHTML = items.length ? items.map(function (s) {
         var color = { AVAILABLE: 'heat-available', RESERVED: 'heat-reserved', OCCUPIED: 'heat-occupied', MAINTENANCE: 'heat-maint', INACTIVE: 'heat-inactive' }[s.status] || 'heat-maint';
-        return '<button type="button" class="slot ' + color + '" title="' + U.esc(s.slot_number + ' \u00b7 ' + s.status + ' \u00b7 ' + s.vehicle_type) + '" aria-label="' + U.esc(s.slot_number) + ' ' + U.esc(s.status) + '">' + U.esc(s.slot_number) + '</button>';
+        return '<span class="slot ' + color + '" role="img" title="' + U.esc(s.slot_number + ' \u00b7 ' + s.status + ' \u00b7 ' + s.vehicle_type) + '" aria-label="' + U.esc(s.slot_number) + ' ' + U.esc(s.status) + '">' + U.esc(s.slot_number) + '</span>';
       }).join('') : '<p class="text-sm text-muted">No slots on this floor.</p>';
       var occ = items.filter(function (s) { return s.status === 'OCCUPIED'; }).length;
       document.getElementById('heatSummary').textContent = items.length + ' slots \u00b7 ' + occ + ' occupied \u00b7 ' + items.filter(function(s){return s.status==='AVAILABLE';}).length + ' available';

@@ -232,7 +232,7 @@
         return;
       }
       box.innerHTML = state.vehicleTypes.map(function (t) {
-        return '<button type="button" class="card text-left p-3" data-vtype="' + t.vehicle_type_id + '" aria-pressed="false">' +
+        return '<button type="button" class="card text-left p-3" data-vtype="' + U.esc(t.vehicle_type_id) + '" aria-pressed="false">' +
           '<div class="font-semibold">' + U.esc(t.type_name) + '</div>' +
           '<div class="text-xs text-muted">' + U.money(t.hourly_rate) + '/hr · overstay ' + U.money(t.overstay_rate) + '/hr</div>' +
         '</button>';

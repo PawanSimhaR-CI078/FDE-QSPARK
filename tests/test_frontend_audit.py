@@ -85,7 +85,7 @@ def test_admin_revenue_always_shows_grand_total(live, browser):
 def test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart(live, browser):
     url, fake = live
     fake.set("GET", "api/super-admin/analytics/revenue", FakeResponse({
-        "by_floor": [], "by_day": [],
+        "by_floor": [], "by_day": [{"day": "2026-11-30", "amount": 50}],
     }))
     page = browser.new_page()
     errors = []
@@ -94,7 +94,8 @@ def test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart(live
     page.goto(url + "/super-admin/analytics")
     page.wait_for_function(
         "document.querySelector('#typeBox .skeleton') === null")
-    assert "text-red-600" not in page.locator("#typeBox").inner_html()
+    assert "text-red-600" not in page.locator("#floorBox").inner_html()
+    assert page.locator("#lineDaily svg").count() == 1
     assert not errors, errors
     page.close()
 
@@ -132,7 +133,8 @@ def test_admin_slots_floor_failure_replaces_stale_grid(live, browser):
     page = browser.new_page()
     sign_in(page, url, "admin1")
     page.goto(url + "/admin/slots")
-    page.wait_for_selector("#floorSelect option")
+    page.wait_for_function(
+        "document.querySelectorAll('#floorSelect option').length > 0")
     fake.set("GET", "api/admin/slots", FakeResponse(
         {"error": "ORDS unavailable", "code": 502}, status_code=502))
     page.select_option("#floorSelect", "1")

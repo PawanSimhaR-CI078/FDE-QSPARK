@@ -97,7 +97,7 @@
       var sel = document.getElementById('floorSelect');
       var previous = sel.value;
       sel.innerHTML = floors.map(function (f) {
-        return '<option value="' + f.floor_id + '">' + U.esc(f.floor_code) + '</option>';
+        return '<option value="' + U.esc(f.floor_id) + '">' + U.esc(f.floor_code) + '</option>';
       }).join('');
       if (previous) sel.value = previous;
       if (floors.length) loadSlots();

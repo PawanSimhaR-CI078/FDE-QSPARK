@@ -416,7 +416,6 @@ Every page route below requires a signed-in session. Unknown roles receive `erro
 | `/super-admin/admins` | `super_admin_admins.html` | SUPER_ADMIN |
 | `/super-admin/infrastructure` | `super_admin_infrastructure.html` | SUPER_ADMIN |
 | `/super-admin/analytics` | `super_admin_analytics.html` | SUPER_ADMIN |
-| `/super-admin/data` | `super_admin_data.html` | SUPER_ADMIN |
 | `/super-admin/system` | `super_admin_system.html` | SUPER_ADMIN |
 
 `GET /health` and `GET /` (redirect to `/landing` when signed out, `/dashboard` when signed in) are also public. HTML 404/500/400 render `error.html`; API paths receive JSON errors.
