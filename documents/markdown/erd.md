@@ -54,7 +54,7 @@ revenue_collections ──> wallet_transactions   (Super Admin leg, UNIQUE)
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_audit_logs_entity`
+Indexes: `idx_qspark_al_entity`
 
 ### `booking_events`
 
@@ -72,7 +72,7 @@ Indexes: `idx_audit_logs_entity`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_booking_events_booking`, `uq_one_entry_per_booking`, `uq_one_exit_per_booking`
+Indexes: `idx_qspark_be_booking`, `qspark_uq_one_entry`, `qspark_uq_one_exit`
 
 ### `bookings`
 
@@ -99,7 +99,7 @@ Indexes: `idx_booking_events_booking`, `uq_one_entry_per_booking`, `uq_one_exit_
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_bookings_user_status`, `idx_bookings_slot`, `idx_bookings_status`, `idx_bookings_reference`, `uq_active_vehicle_number`
+Indexes: `idx_qspark_bookings_user_status`, `idx_qspark_bookings_slot`, `idx_qspark_bookings_status`, `qspark_uq_active_vehicle`; `booking_reference` is indexed by UNIQUE constraint `UQ_QSPARK_BOOKINGS_REFERENCE`
 
 ### `cancellation_rules`
 
@@ -122,7 +122,7 @@ Indexes: `idx_bookings_user_status`, `idx_bookings_slot`, `idx_bookings_status`,
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_cancellation_rules_active`
+Indexes: `idx_qspark_cr_active`
 
 ### `floors`
 
@@ -138,7 +138,7 @@ Indexes: `idx_cancellation_rules_active`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_floors_status`
+Indexes: `idx_qspark_floors_status`
 
 ### `parking_slots`
 
@@ -156,7 +156,7 @@ Indexes: `idx_floors_status`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_parking_slots_floor`, `idx_parking_slots_vtype`, `idx_parking_slots_status`
+Indexes: `idx_qspark_ps_floor`, `idx_qspark_ps_vtype`, `idx_qspark_ps_status`
 
 ### `revenue_collections`
 
@@ -177,7 +177,7 @@ Indexes: `idx_parking_slots_floor`, `idx_parking_slots_vtype`, `idx_parking_slot
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_revenue_collections_booking`
+Indexes: `idx_qspark_rc_booking`
 
 ### `system_settings`
 
@@ -194,7 +194,7 @@ Indexes: `idx_revenue_collections_booking`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_system_settings_key`
+Indexes: `idx_qspark_ss_key` removed; `setting_key` is indexed by UNIQUE constraint `UQ_QSPARK_SYSTEM_SETTINGS_KEY`
 
 ### `users`
 
@@ -219,7 +219,7 @@ Indexes: `idx_system_settings_key`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_users_role`, `idx_users_status`
+Indexes: `idx_qspark_users_role`, `idx_qspark_users_status`
 
 ### `vehicle_types`
 
@@ -237,7 +237,7 @@ Indexes: `idx_users_role`, `idx_users_status`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_vehicle_types_active`
+Indexes: `idx_qspark_vtypes_active`
 
 ### `wallet_transactions`
 
@@ -259,7 +259,7 @@ Indexes: `idx_vehicle_types_active`
 | `reserved1` | TEXT |  | yes | `—` | — |
 | `reserved2` | TEXT |  | yes | `—` | — |
 
-Indexes: `idx_wallet_transactions_user`, `idx_wallet_transactions_booking`
+Indexes: `idx_qspark_wt_user`, `idx_qspark_wt_booking`
 
 
 ---
@@ -294,40 +294,51 @@ No cascade deletes anywhere: history is never destroyed by removing a parent row
 
 | Index | Table | Columns | Purpose |
 |---|---|---|---|
-| `idx_users_role` | `users` | `role` | Role-based queries |
-| `idx_users_status` | `users` | `account_status` | Status filtering |
-| `idx_floors_status` | `floors` | `floor_status` | Floor status filtering |
-| `idx_vehicle_types_active` | `vehicle_types` | `is_active` | Active vehicle types |
-| `idx_parking_slots_floor` | `parking_slots` | `floor_id` | Slots by floor |
-| `idx_parking_slots_vtype` | `parking_slots` | `vehicle_type_id` | Slots by vehicle type |
-| `idx_parking_slots_status` | `parking_slots` | `control_status` | Status-based slot queries |
-| `idx_bookings_user_status` | `bookings` | `user_id, booking_status` | User bookings by status |
-| `idx_bookings_slot` | `bookings` | `slot_id` | Bookings for a slot |
-| `idx_bookings_status` | `bookings` | `booking_status` | Status filtering |
-| `idx_bookings_reference` | `bookings` | `booking_reference` | Reference lookup |
-| `uq_active_vehicle_number` | `bookings` | `vehicle_number` (partial) | UNIQUE where status in HELD/CONFIRMED |
-| `idx_cancellation_rules_active` | `cancellation_rules` | `is_active` | Active rules |
-| `idx_wallet_transactions_user` | `wallet_transactions` | `user_id` | Wallet history |
-| `idx_wallet_transactions_booking` | `wallet_transactions` | `booking_id` | Booking ledger |
-| `idx_booking_events_booking` | `booking_events` | `booking_id` | Events for a booking |
-| `uq_one_entry_per_booking` | `booking_events` | `booking_id` (partial) | UNIQUE where event_type = ENTRY |
-| `uq_one_exit_per_booking` | `booking_events` | `booking_id` (partial) | UNIQUE where event_type = EXIT |
-| `idx_audit_logs_entity` | `audit_logs` | `entity_type, entity_id` | Audit lookup |
-| `idx_revenue_collections_booking` | `revenue_collections` | `booking_id` | Revenue per booking |
-| `idx_system_settings_key` | `system_settings` | `setting_key` | Setting lookup |
+| `idx_qspark_users_role` | `users` | `role` | Role-based queries |
+| `idx_qspark_users_status` | `users` | `account_status` | Status filtering |
+| `idx_qspark_floors_status` | `floors` | `floor_status` | Floor status filtering |
+| `idx_qspark_vtypes_active` | `vehicle_types` | `is_active` | Active vehicle types |
+| `idx_qspark_ps_floor` | `parking_slots` | `floor_id` | Slots by floor |
+| `idx_qspark_ps_vtype` | `parking_slots` | `vehicle_type_id` | Slots by vehicle type |
+| `idx_qspark_ps_status` | `parking_slots` | `control_status` | Status-based slot queries |
+| `idx_qspark_bookings_user_status` | `bookings` | `user_id, booking_status` | User bookings by status |
+| `idx_qspark_bookings_slot` | `bookings` | `slot_id` | Bookings for a slot |
+| `idx_qspark_bookings_status` | `bookings` | `booking_status` | Status filtering |
+| `qspark_uq_active_vehicle` | `bookings` | `vehicle_number` (partial) | UNIQUE where status in HELD/CONFIRMED |
+| `idx_qspark_cr_active` | `cancellation_rules` | `is_active` | Active rules |
+| `idx_qspark_wt_user` | `wallet_transactions` | `user_id` | Wallet history |
+| `idx_qspark_wt_booking` | `wallet_transactions` | `booking_id` | Booking ledger |
+| `idx_qspark_be_booking` | `booking_events` | `booking_id` | Events for a booking |
+| `qspark_uq_one_entry` | `booking_events` | `booking_id` (partial) | UNIQUE where event_type = ENTRY |
+| `qspark_uq_one_exit` | `booking_events` | `booking_id` (partial) | UNIQUE where event_type = EXIT |
+| `idx_qspark_al_entity` | `audit_logs` | `entity_type, entity_id` | Audit lookup |
+| `idx_qspark_rc_booking` | `revenue_collections` | `booking_id` | Revenue per booking |
 
-`wallet_transactions.transaction_reference` is UNIQUE (declared inline, so it has no separate index name) and `revenue_collections.customer_wallet_transaction_id` and `super_admin_wallet_transaction_id` are each UNIQUE.
+`booking_reference` and `system_settings.setting_key` are indexed by their UNIQUE constraints (`UQ_QSPARK_BOOKINGS_REFERENCE`, `UQ_QSPARK_SYSTEM_SETTINGS_KEY`); the two redundant explicit indexes were removed from `oracle/02_schema.sql` on 2026-11-30. `wallet_transactions.transaction_reference` is UNIQUE (declared inline, so it has no separate index name) and `revenue_collections.customer_wallet_transaction_id` and `super_admin_wallet_transaction_id` are each UNIQUE.
 
 ---
 
 ## Triggers
 
+15 enabled triggers: 11 `TRG_QSPARK_*_BI` identity triggers from `oracle/04_identity.sql` (one per table, populate the PK from its `QSPARK_*_SEQ` sequence on INSERT when the PK is NULL) and 4 business-rule triggers from `oracle/02_schema.sql`.
+
 | Trigger | Table | Timing | Purpose |
 |---|---|---|---|
-| `trg_no_overlapping_bookings` | `bookings` | BEFORE INSERT | Aborts when the same slot already has an overlapping HELD/CONFIRMED booking |
-| `trg_booking_status_transitions` | `bookings` | BEFORE UPDATE OF booking_status | Aborts illegal status transitions |
-| `trg_exit_requires_entry` | `booking_events` | BEFORE INSERT | Aborts an EXIT event when no ENTRY exists |
-| `trg_protect_active_user_delete` | `users` | BEFORE DELETE | Blocks physical deletion of a user with active bookings (forces soft delete) |
+| `trg_qspark_users_bi` | `users` | BEFORE INSERT | Identity: `QSPARK_USERS_SEQ` |
+| `trg_qspark_floors_bi` | `floors` | BEFORE INSERT | Identity: `QSPARK_FLOORS_SEQ` |
+| `trg_qspark_vtypes_bi` | `vehicle_types` | BEFORE INSERT | Identity: `QSPARK_VEHICLE_TYPES_SEQ` |
+| `trg_qspark_cr_bi` | `cancellation_rules` | BEFORE INSERT | Identity: `QSPARK_CANCELLATION_RULES_SEQ` |
+| `trg_qspark_ps_bi` | `parking_slots` | BEFORE INSERT | Identity: `QSPARK_PARKING_SLOTS_SEQ` |
+| `trg_qspark_bookings_bi` | `bookings` | BEFORE INSERT | Identity: `QSPARK_BOOKINGS_SEQ` |
+| `trg_qspark_wt_bi` | `wallet_transactions` | BEFORE INSERT | Identity: `QSPARK_WALLET_TRANSACTIONS_SEQ` |
+| `trg_qspark_be_bi` | `booking_events` | BEFORE INSERT | Identity: `QSPARK_BOOKING_EVENTS_SEQ` |
+| `trg_qspark_al_bi` | `audit_logs` | BEFORE INSERT | Identity: `QSPARK_AUDIT_LOGS_SEQ` |
+| `trg_qspark_rc_bi` | `revenue_collections` | BEFORE INSERT | Identity: `QSPARK_REVENUE_COLLECTIONS_SEQ` |
+| `trg_qspark_ss_bi` | `system_settings` | BEFORE INSERT | Identity: `QSPARK_SYSTEM_SETTINGS_SEQ` |
+| `trg_qspark_no_overlapping_bookings` | `bookings` | BEFORE INSERT | Aborts when the same slot already has an overlapping HELD/CONFIRMED booking |
+| `trg_qspark_booking_status_transitions` | `bookings` | BEFORE UPDATE OF booking_status | Aborts illegal status transitions |
+| `trg_qspark_exit_requires_entry` | `booking_events` | BEFORE INSERT | Aborts an EXIT event when no ENTRY exists |
+| `trg_qspark_protect_active_user_delete` | `users` | BEFORE DELETE | Blocks physical deletion of a user with active bookings (forces soft delete) |
 
 ---
 

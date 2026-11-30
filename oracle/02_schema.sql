@@ -284,14 +284,12 @@ CREATE INDEX idx_qspark_ps_status          ON QSPARK_PARKING_SLOTS(control_statu
 CREATE INDEX idx_qspark_bookings_user_status ON QSPARK_BOOKINGS(user_id, booking_status);
 CREATE INDEX idx_qspark_bookings_slot      ON QSPARK_BOOKINGS(slot_id);
 CREATE INDEX idx_qspark_bookings_status    ON QSPARK_BOOKINGS(booking_status);
-CREATE INDEX idx_qspark_bookings_reference ON QSPARK_BOOKINGS(booking_reference);
 CREATE INDEX idx_qspark_cr_active          ON QSPARK_CANCELLATION_RULES(is_active);
 CREATE INDEX idx_qspark_wt_user            ON QSPARK_WALLET_TRANSACTIONS(user_id);
 CREATE INDEX idx_qspark_wt_booking         ON QSPARK_WALLET_TRANSACTIONS(booking_id);
 CREATE INDEX idx_qspark_be_booking         ON QSPARK_BOOKING_EVENTS(booking_id);
 CREATE INDEX idx_qspark_al_entity          ON QSPARK_AUDIT_LOGS(entity_type, entity_id);
 CREATE INDEX idx_qspark_rc_booking         ON QSPARK_REVENUE_COLLECTIONS(booking_id);
-CREATE INDEX idx_qspark_ss_key             ON QSPARK_SYSTEM_SETTINGS(setting_key);
 
 -- ============================ FUNCTION-BASED UNIQUE INDEXES ============================
 CREATE UNIQUE INDEX qspark_uq_active_vehicle

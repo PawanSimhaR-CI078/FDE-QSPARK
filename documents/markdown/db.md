@@ -1,6 +1,6 @@
 # QSPARK Smart Parking System - Database Design Documentation
 
-> Cross-reference: see `database-and-api-reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-18.
+> Cross-reference: see `database-and-api-reference.md` for the consolidated DB + API reference (columns, constraints, query/template params, Oracle migration notes). Last refreshed 2026-11-30.
 > Schema authority: `oracle/02_schema.sql` (Oracle `NOV_2026_BATCH` schema, ORDS module `qsparking.api.v3`). Where a table below still shows legacy type labels (`TEXT`, `INTEGER`, `AUTOINCREMENT`), the Oracle script is authoritative.
 
 ## Overview
@@ -17,6 +17,29 @@ All 11 tables contain the six mandatory metadata columns at the end:
 
 Foreign keys use `ON DELETE SET NULL` so historical records are not destroyed when an account is deactivated.
 Normal user deletion is soft deletion (`account_status = 'DELETED'`), not physical deletion.
+
+## Live object inventory (2026-11-30)
+
+Read from `NOV_2026_BATCH` in SQL Developer. Filter on `QSPARK_%`; the schema is shared with other projects.
+
+| Object | Live count | Scripted count |
+|---|---:|---:|
+| Tables | 11 | 11 |
+| Views | 1 (`QSPARK_V_SLOTS_LIVE`) | 1 |
+| Named constraints | 65 (11 PK, 12 UNIQUE, 35 FK, 7 CHECK) | 65 |
+| Indexes `IDX_QSPARK%` | 16 | 16 |
+| Function-based UNIQUE indexes | 3 (`QSPARK_UQ_*`) | 3 |
+| Sequences | 11 | 11 |
+| Triggers | 15 (11 identity + 4 business) | 15 |
+| Packages | 2 | 2 |
+| ORDS modules | 1 (`qsparking.api.v3`) | 1 |
+| ORDS templates | 59 | 57 |
+| ORDS handlers | 73 (71 product + 2 unused probes) | 71 |
+| Standalone ORDS procedures | 16 | 16 |
+| Standalone ORDS functions | 5 | 5 |
+| OIC public procedures | 31 | 31 |
+
+Public procedures total 48 live (16 ORDS + 1 `QSPARK_API` + 31 OIC); functions total 11 (5 ORDS + 6 `QSPARK_API`). The two live-only templates are `health` and `system-status`; neither is called by Flask. Handler existence is verified; individual live execution is not.
 
 ---
 
@@ -461,43 +484,56 @@ revenue_collections (1)-------(1) wallet_transactions (Super Admin)
 
 | Index Name | Table | Columns | Purpose |
 |---|---|---|---|
-| idx_users_role | users | role | Role-based queries |
-| idx_users_status | users | account_status | Account status filtering |
-| idx_floors_status | floors | floor_status | Floor status filtering |
-| idx_vehicle_types_active | vehicle_types | is_active | Active vehicle type queries |
-| idx_parking_slots_floor | parking_slots | floor_id | Slot lookup by floor |
-| idx_parking_slots_vtype | parking_slots | vehicle_type_id | Slot lookup by vehicle type |
-| idx_parking_slots_status | parking_slots | control_status | Status-based slot queries |
-| idx_bookings_user_status | bookings | user_id, booking_status | User's bookings by status |
-| idx_bookings_slot | bookings | slot_id | Slot's bookings |
-| idx_bookings_status | bookings | booking_status | Status filtering |
-| idx_bookings_reference | bookings | booking_reference | Reference lookup |
-| idx_cancellation_rules_active | cancellation_rules | is_active | Active rules lookup |
-| idx_wallet_transactions_user | wallet_transactions | user_id | User's transaction history |
-| idx_wallet_transactions_booking | wallet_transactions | booking_id | Booking's transaction history |
-| idx_booking_events_booking | booking_events | booking_id | Event lookup by booking |
-| idx_audit_logs_entity | audit_logs | entity_type, entity_id | Audit entity lookup |
-| idx_revenue_collections_booking | revenue_collections | booking_id | Revenue per booking |
-| idx_system_settings_key | system_settings | setting_key | System setting lookup |
+| idx_qspark_users_role | users | role | Role-based queries |
+| idx_qspark_users_status | users | account_status | Account status filtering |
+| idx_qspark_floors_status | floors | floor_status | Floor status filtering |
+| idx_qspark_vtypes_active | vehicle_types | is_active | Active vehicle type queries |
+| idx_qspark_ps_floor | parking_slots | floor_id | Slot lookup by floor |
+| idx_qspark_ps_vtype | parking_slots | vehicle_type_id | Slot lookup by vehicle type |
+| idx_qspark_ps_status | parking_slots | control_status | Status-based slot queries |
+| idx_qspark_bookings_user_status | bookings | user_id, booking_status | User's bookings by status |
+| idx_qspark_bookings_slot | bookings | slot_id | Slot's bookings |
+| idx_qspark_bookings_status | bookings | booking_status | Status filtering |
+| idx_qspark_cr_active | cancellation_rules | is_active | Active rules lookup |
+| idx_qspark_wt_user | wallet_transactions | user_id | User's transaction history |
+| idx_qspark_wt_booking | wallet_transactions | booking_id | Booking's transaction history |
+| idx_qspark_be_booking | booking_events | booking_id | Event lookup by booking |
+| idx_qspark_al_entity | audit_logs | entity_type, entity_id | Audit entity lookup |
+| idx_qspark_rc_booking | revenue_collections | booking_id | Revenue per booking |
+
+`booking_reference` and `system_settings.setting_key` are already indexed by the UNIQUE constraints `UQ_QSPARK_BOOKINGS_REFERENCE` and `UQ_QSPARK_SYSTEM_SETTINGS_KEY`; the two redundant explicit indexes were removed from `oracle/02_schema.sql` on 2026-11-30.
 
 ---
 
 ## Database Triggers
 
+15 enabled triggers: 11 `TRG_QSPARK_*_BI` identity triggers from `oracle/04_identity.sql` (one per table, populate the PK from its `QSPARK_*_SEQ` sequence on INSERT when the PK is NULL) and 4 business-rule triggers from `oracle/02_schema.sql`.
+
 | Trigger Name | Table | Purpose |
 |---|---|---|
-| trg_no_overlapping_bookings | bookings | Reject overlapping active (HELD/CONFIRMED) bookings for the same slot (BEFORE INSERT) |
-| trg_booking_status_transitions | bookings | Reject illegal booking_status transitions (BEFORE UPDATE) |
-| trg_exit_requires_entry | booking_events | Reject EXIT event before ENTRY exists |
-| trg_protect_active_user_delete | users | Block physical deletion of users with active bookings (forces soft delete) |
+| trg_qspark_users_bi | users | Identity: `QSPARK_USERS_SEQ` (BEFORE INSERT) |
+| trg_qspark_floors_bi | floors | Identity: `QSPARK_FLOORS_SEQ` (BEFORE INSERT) |
+| trg_qspark_vtypes_bi | vehicle_types | Identity: `QSPARK_VEHICLE_TYPES_SEQ` (BEFORE INSERT) |
+| trg_qspark_cr_bi | cancellation_rules | Identity: `QSPARK_CANCELLATION_RULES_SEQ` (BEFORE INSERT) |
+| trg_qspark_ps_bi | parking_slots | Identity: `QSPARK_PARKING_SLOTS_SEQ` (BEFORE INSERT) |
+| trg_qspark_bookings_bi | bookings | Identity: `QSPARK_BOOKINGS_SEQ` (BEFORE INSERT) |
+| trg_qspark_wt_bi | wallet_transactions | Identity: `QSPARK_WALLET_TRANSACTIONS_SEQ` (BEFORE INSERT) |
+| trg_qspark_be_bi | booking_events | Identity: `QSPARK_BOOKING_EVENTS_SEQ` (BEFORE INSERT) |
+| trg_qspark_al_bi | audit_logs | Identity: `QSPARK_AUDIT_LOGS_SEQ` (BEFORE INSERT) |
+| trg_qspark_rc_bi | revenue_collections | Identity: `QSPARK_REVENUE_COLLECTIONS_SEQ` (BEFORE INSERT) |
+| trg_qspark_ss_bi | system_settings | Identity: `QSPARK_SYSTEM_SETTINGS_SEQ` (BEFORE INSERT) |
+| trg_qspark_no_overlapping_bookings | bookings | Reject overlapping active (HELD/CONFIRMED) bookings for the same slot (BEFORE INSERT) |
+| trg_qspark_booking_status_transitions | bookings | Reject illegal booking_status transitions (BEFORE UPDATE) |
+| trg_qspark_exit_requires_entry | booking_events | Reject EXIT event before ENTRY exists (BEFORE INSERT) |
+| trg_qspark_protect_active_user_delete | users | Block physical deletion of users with active bookings (BEFORE DELETE) |
 
-## Partial Unique Indexes (integrity)
+## Function-based unique indexes (integrity)
 
 | Index Name | Table | Definition |
 |---|---|---|
-| uq_active_vehicle_number | bookings | UNIQUE(vehicle_number) WHERE booking_status IN ('HELD','CONFIRMED') |
-| uq_one_entry_per_booking | booking_events | UNIQUE(booking_id) WHERE event_type='ENTRY' |
-| uq_one_exit_per_booking | booking_events | UNIQUE(booking_id) WHERE event_type='EXIT' |
+| qspark_uq_active_vehicle | bookings | UNIQUE(CASE WHEN booking_status IN ('HELD','CONFIRMED') THEN vehicle_number END) |
+| qspark_uq_one_entry | booking_events | UNIQUE(CASE WHEN event_type='ENTRY' THEN booking_id END) |
+| qspark_uq_one_exit | booking_events | UNIQUE(CASE WHEN event_type='EXIT' THEN booking_id END) |
 
 Note: Live slot display status (AVAILABLE/RESERVED/OCCUPIED) is computed in application
 queries from bookings + booking_events; it is NOT stored as a mutable control_status value.

@@ -1130,6 +1130,19 @@ END;
 -- System + profile
 -- ---------------------------------------------------------------------------
 BEGIN
+  qspark_h('api/system/super-admin/session', 'GET', q'!
+DECLARE v NUMBER := 20; u TIMESTAMP(0);
+BEGIN
+  BEGIN
+    SELECT TO_NUMBER(setting_value), updated_at INTO v, u
+      FROM qspark_system_settings WHERE setting_key = 'SESSION_IDLE_TIMEOUT';
+  EXCEPTION WHEN NO_DATA_FOUND THEN NULL;
+  END;
+  qspark_json(JSON_OBJECT('idle_timeout_minutes' VALUE v,
+                          'absolute_max_minutes' VALUE 20,
+                          'updated_at' VALUE u));
+END;!');
+
   qspark_h('api/system/super-admin/session', 'PATCH', q'!
 DECLARE
   v_actor NUMBER := qspark_num(:actor_user_id);

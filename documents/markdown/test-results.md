@@ -276,10 +276,26 @@ suite exists in this repo (`tests/` is absent), so verification was done in SQL 
 
 Cleanup (SQL Developer): deleted `probe8`–`probe17` templates + handlers (all POST), dropped
 `qspark_probe`, uninstalled `python-docx==1.2.0`. Verified: 0 remaining probes, 0 `QSPARK_PROBE`,
-57 templates and 70 handlers in module `qsparking.api.v3`. See `VERSION 3.0/CleanUp V2.md`.
+57 templates and 70 handlers at that time in module `qsparking.api.v3`. See `VERSION 3.0/CleanUp V2.md`.
 
+**Schema/ORDS inventory (2026-11-30, SQL Developer on `NOV_2026_BATCH`; final live state):** 11
+tables, 1 view (`QSPARK_V_SLOTS_LIVE`), 65 named constraints (11 PK, 12 UNIQUE, 35 FK, 7 CHECK),
+16 `IDX_QSPARK%` indexes plus 3 function-based UNIQUE indexes (`QSPARK_UQ_*`), 11 sequences,
+15 enabled triggers (11 identity + 4 business), 2 packages (`QSPARK_API`: 6 functions + 1
+procedure; `QSPARK_OIC_WRITE`: 31 public procedures + 2 private helpers `j`/`err`), 16 standalone
+ORDS procedures and 5 ORDS functions. Module `qsparking.api.v3` has **59 templates / 73 handlers**
+live; the repo scripts define **57 / 71**. The live extras are the unused `health` and
+`system-status` probe templates with one GET handler each; the other 71 live handlers are product
+handlers. Three read handlers (`slots`, `api/slots/floors`, `api/admin/master/slots`) are
+`json/collection` with equivalent inline SQL live; `08b` keeps the `plsql/block` forms. Public
+procedures total 48 live (16 ORDS + 1 `QSPARK_API` + 31 OIC), or 49 with the removed scripted
+`qspark_json(VARCHAR2)` overload; functions total 11 (5 ORDS + 6 `QSPARK_API`). Handler existence
+is verified; individual live execution is not. No DB change was made during the audit.
+
+Verified 2026-11-30: `.\.venv\Scripts\python.exe -m pytest -q` → **212 passed in 189.17s**
+(this change set touched docs and SQL scripts only; no Python source changed).
 Not verified: logged-in browser rendering of the five analytics pages against the recompiled
-procedures; the pytest suites referenced in `AGENTS.md` are not present in this checkout.
+procedures.
 
 ---
 
