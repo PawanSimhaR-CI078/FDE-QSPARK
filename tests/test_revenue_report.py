@@ -126,6 +126,25 @@ def test_shared_builder_exposes_one_data_dict_for_both_formats(populated_report_
     assert "booking start date" in data["basis_note"]
 
 
+def test_daily_chart_font_is_readable_at_report_width():
+    module = __import__("src.services.report_generator", fromlist=["_chart_font"])
+    assert hasattr(module, "_chart_font"), "chart needs a shared readable font helper"
+    font = module._chart_font()
+
+    bbox = font.getbbox("1,234.56")
+    assert bbox[3] - bbox[1] >= 28
+
+
+def test_daily_chart_shortens_day_labels_for_long_ranges():
+    module = __import__("src.services.report_generator", fromlist=["_day_label"])
+    assert hasattr(module, "_day_label"), "chart needs a long-range label helper"
+
+    assert module._day_label("2026-11-01", 2) == "11-01"
+    assert module._day_label("2026-11-01", 31) == "01"
+    assert module._show_amount_labels(14) is True
+    assert module._show_amount_labels(31) is False
+
+
 def test_status_residual_and_table_labels_reconcile_to_api_total():
     client = FakeReportClient(
         responses={

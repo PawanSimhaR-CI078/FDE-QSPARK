@@ -81,30 +81,47 @@ def _png(image):
     return stream.getvalue()
 
 
+def _chart_font():
+    return ImageFont.load_default(size=34)
+
+
+def _day_label(value, count):
+    text = str(value or "")
+    return text[-2:] if count > 14 else text[-5:]
+
+
+def _show_amount_labels(count):
+    return count <= 14
+
+
 def _daily_chart_png(by_day):
     width, height = 1600, 620
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    baseline = 520
+    font = _chart_font()
+    baseline = 500
     for step in range(5):
-        y = baseline - step * 110
+        y = baseline - step * 100
         draw.line((70, y, width - 40, y), fill=(226, 232, 240), width=1)
     draw.line((70, baseline, width - 40, baseline), fill=(100, 116, 139), width=2)
     if not by_day:
         draw.text((90, 210), "No daily collection data for the selected period",
-                  fill=(71, 85, 105))
+                  fill=(71, 85, 105), font=font)
     else:
         amounts = [_number(row.get("amount")) for row in by_day]
         ceiling = max(amounts) or 1
         slot = (width - 130) / len(by_day)
         bar_width = max(16, min(96, slot * 0.55))
+        show_amounts = _show_amount_labels(len(by_day))
         for index, (row, amount) in enumerate(zip(by_day, amounts)):
             x = 85 + index * slot
-            top = baseline - 430 * amount / ceiling
+            top = baseline - 400 * amount / ceiling
             draw.rectangle((x, top, x + bar_width, baseline), fill=(37, 99, 235))
-            draw.text((x, max(8, top - 26)), f"{amount:,.2f}", fill=(15, 23, 42))
-            draw.text((x, baseline + 14), str(row.get("day") or "")[-5:],
-                      fill=(71, 85, 105))
+            if show_amounts:
+                draw.text((x, max(8, top - 40)), f"{amount:,.2f}",
+                          fill=(15, 23, 42), font=font)
+            draw.text((x, baseline + 14), _day_label(row.get("day"), len(by_day)),
+                      fill=(71, 85, 105), font=font)
     return _png(image)
 
 
