@@ -91,7 +91,7 @@ def _day_label(value, count):
 
 
 def _show_amount_labels(count):
-    return count <= 14
+    return count <= 10
 
 
 def _daily_chart_png(by_day):

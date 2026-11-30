@@ -1109,3 +1109,24 @@ The repeating header now uses both supplied QSPARK assets: `logo-dark.webp` rema
 Final live-ORDS reconciliation was `₹10,807.07 - ₹225.00 = ₹10,582.07` with `62` bookings. An earlier same-range snapshot reconciled to `₹7,669.57 - ₹225.00 = ₹7,444.57` with `61` bookings; the difference is one additional `₹47.50` booking charge and one additional `₹3,090.00` overtime collection written to ORDS during the session, not a calculation change. The earlier floor-count sum `67` and vehicle-type sum `₹6,709.57` came from different ORDS projections (`COUNT(DISTINCT booking_id)` on collections and `by_vehicle_type`); they were reported, not silently adjusted.
 
 Both formats were rendered to every page and inspected structurally because this model cannot display raster input. PDF wave pixels were navy `49.0%` / red `42.6%` / white `7.2%` on both pages; DOCX wave pixels were navy `48.3%` / red `43.0%` / white `7.5%`. The logo stayed visible on navy, the chart grew to PDF `(45,407)–(550,602)` and DOCX `(68,385)–(543,569)`, and no text span overlapped another or crossed the wave. PNG previews for all four pages are in `documents/samples/acceptance/previews/`. Browser clicks again returned `200` for both buttons with page errors `[]`, and authorization was unchanged (anonymous `401`, CUSTOMER `403`, ADMIN `403`). Human-eye sign-off, physical-device downloads and iPhone Safari remain unverified; WebKit is not Safari.
+
+## List hierarchy, dashboard and report chart fixes (30 Nov 2026)
+
+User-reported fixes: Operations floors must read `B1, B2, B3, B4`; the B1 capacity bar must cover all 64 slots; timestamped tables must stay newest-first; cancellation rules must show active first; Customers must rank Active → Pending/Blocked → Deleted and expose an Active/Pending/Deleted dropdown; the write-backend toggle must be red; and the revenue report's daily chart labels must be readable. `BLOCKED` is grouped under the Pending dropdown option. No ORDS handler, schema, wallet rule or financial calculation changed; `ords_response()` owns the added non-time hierarchies for Flask clients.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_list_ordering.py -q --tb=short -p no:cacheprovider` (Task 1 RED) | `4 passed, 3 failed` — floors, rules and customer rank kept source order |
+| same after central sorter fix | `7 passed in 2.04s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_admin_dashboard_floor_bar_covers_inactive_slots_in_business_order -q --tb=short -p no:cacheprovider` (RED) | `1 failed` — only 4 bar segments, B1 gap uncovered |
+| same after dashboard fix | `1 passed in 9.72s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` after Task 2 | `36 passed in 55.21s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_write_backend_button_uses_danger_style tests/test_frontend_audit.py::test_customer_status_filter_groups_blocked_with_pending -q --tb=short -p no:cacheprovider` (RED) | `2 failed` — no status dropdown, button still `btn-secondary` |
+| same after Task 3 | `2 passed in 8.67s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` after Task 3 | `38 passed in 57.75s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py::test_daily_chart_font_is_readable_at_report_width tests/test_revenue_report.py::test_daily_chart_shortens_day_labels_for_long_ranges -q --tb=short -p no:cacheprovider` (RED) | `2 failed` — no shared font/label helpers |
+| same after Task 4 | `2 passed` inside the full revenue suite |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q --tb=short -p no:cacheprovider` | `30 passed in 25.74s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_list_ordering.py tests/test_frontend_audit.py tests/test_revenue_report.py -q --tb=line -p no:cacheprovider` (final focused run) | `75 passed in 75.70s (0:01:15)` |
+
+`Qspark ORDS.bat` was also launched as requested. It served the app on `127.0.0.1:5000` and the browser reached `/login`; the first run was killed by the launcher's 120-second tool timeout, then relaunched with a longer timeout so it stayed up during the work. Font metrics were checked directly: Pillow size 34 renders `1,234.56` at 134 px wide and `01` at 40 px wide; the chart drops amount labels above 10 days because 11-day slots are only ~134 px, and shortens day labels above 14 days so 31-day slots (~47 px) still fit. | `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` (final full run) | `284 passed in 545.90s (0:09:05)` |

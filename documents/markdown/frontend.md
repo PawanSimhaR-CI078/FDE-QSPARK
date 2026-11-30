@@ -52,7 +52,7 @@ If `tools\tailwindcss.exe` is missing (it is gitignored, ~40 MB), download the v
 
 ## Design tokens
 
-Defined in `:root` in `app.css`: brand scale (`--brand-50/100/500/600/700`), `--surface`, `--canvas`, `--text`, `--muted`, `--border`, `--success`, `--warning`, `--danger`, `--info`, radii, shadows, `--ring`, z-index. Slot colours: available green, reserved amber, occupied red, maintenance/inactive slate. Components: `.card`, `.stat`, `.btn` (`-primary/-secondary/-danger/-ghost/-sm/-icon`), `.field/.label/.input/.select/.textarea/.hint/.field-error`, `.table`, `.badge` (`-blue/-green/-amber/-red/-slate`), `.slot`, `.slot-grid`, `.steps/.step`, `.skeleton`, `.bar-row/.bar-track/.bar-fill`, `.toast-region`, `dialog.app-dialog`.
+Defined in `:root` in `app.css`: brand scale (`--brand-50/100/500/600/700`), `--surface`, `--canvas`, `--text`, `--muted`, `--border`, `--success`, `--warning`, `--danger`, `--info`, radii, shadows, `--ring`, z-index. Slot colours: available green, reserved amber, occupied red, maintenance slate, inactive/other light slate (`--slot-inactive`). Components: `.card`, `.stat`, `.btn` (`-primary/-secondary/-danger/-ghost/-sm/-icon`), `.field/.label/.input/.select/.textarea/.hint/.field-error`, `.table`, `.badge` (`-blue/-green/-amber/-red/-slate`), `.slot`, `.slot-grid`, `.steps/.step`, `.skeleton`, `.bar-row/.bar-track/.bar-fill`, `.toast-region`, `dialog.app-dialog`.
 
 `app.css` also carries the public **landing page** layer, appended after the application
 tokens: `.floating-nav*`, `.hero-*`, `.value-proposition-*`, `.features-*`, `.feature-*`,
@@ -158,7 +158,9 @@ The three suites share `tests/browser_support.py`: it runs the real Flask app wi
 ## New components (Nov 2026)
 
 - **Slot hover tooltip** (`admin_slots.html`): floating `#slotTooltip` positioned at cursor; shows occupant details (customer, vehicle, reference, entry, expected exit) for occupied/reserved slots; hidden on mouseout; follows cursor with viewport clamping.
-- **Floor status stacked bar** (`admin_dashboard.html`): 4-segment bar (available/reserved/occupied/maintenance) with color legend; replaces single occupied bar.
+- **Floor status stacked bar** (`admin_dashboard.html`): 5-segment bar (available/reserved/occupied/maintenance/inactive-other) with color legend; the remainder covers slots missing from the four supplied counts. Floors render in the API's `B1, B2, B3, B4, OICF1, OICF2` hierarchy.
+- **Customers status filter** (`admin_customers.html`): dropdown with `All statuses`, `Active`, `Pending` and `Deleted`; Pending includes `BLOCKED` rows. It composes with role and search filters, and the unfiltered list keeps the server's Active → Pending/Blocked → Deleted order.
+- **Write-backend toggle** (`super_admin_system.html`): `#backendBtn` uses `btn-danger` in both enabled and disabled states because switching the write backend is a sensitive action.
 - **Slot heat map** (`admin_analytics.html`, `super_admin_analytics.html`): per-floor colored slot grid with 4 floor selector buttons; clicking switches floors.
 - **SVG charts** (`admin_analytics.html`, `super_admin_analytics.html`): hand-rolled donut (slot status mix, revenue by vehicle type/floor) and line chart (daily collections trend); no external charting library.
 - **Revenue report downloads** (`super_admin_analytics.html`): `Download Word (.docx)` calls `GET /api/admin/reports/revenue-download` and `Download PDF` calls `GET /api/admin/reports/revenue-download.pdf`, both through `QS.download`, deriving the filename from `Content-Disposition` and setting `aria-busy` while in flight. Both formats are rendered server-side from one builder result by `src/services/report_generator.py` and `src/services/pdf_report.py`; see `documents/markdown/revenue-report.md`.

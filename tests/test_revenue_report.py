@@ -141,7 +141,8 @@ def test_daily_chart_shortens_day_labels_for_long_ranges():
 
     assert module._day_label("2026-11-01", 2) == "11-01"
     assert module._day_label("2026-11-01", 31) == "01"
-    assert module._show_amount_labels(14) is True
+    assert module._show_amount_labels(10) is True
+    assert module._show_amount_labels(14) is False
     assert module._show_amount_labels(31) is False
 
 

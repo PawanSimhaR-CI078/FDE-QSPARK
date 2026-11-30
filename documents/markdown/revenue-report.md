@@ -67,7 +67,7 @@ When a dataset is empty, the report shows explicit “No data for the selected p
 
 - Both pages start with the dark `#0F172A` ticket-style brand band: `logo-dark.webp` (the same light-on-dark variant used by the parking pass) at left, white report title, period, generated-at/by and a crimson hairline sampled from the wave artwork. A full-width, aspect-preserved crop of `Login.webp` (`y=70%–82.5%`) sits immediately below the navy band as a decorative wave; no report text sits on it. The body stays white/pale blue.
 - Page 1: four KPI cards (`gross_revenue`, `total_refunds`, `net_revenue`, `completed_bookings`), `avg_revenue_per_booking`, booking status summary (including `other_bookings`), `collection_rows`, `executive_summary` card and `basis_note`.
-- Page 2: `floor_rows`, `vehicle_rows`, `daily_chart` (Pillow PNG via `InlineImage`), four `insights`, `observations`, `contribution_text`.
+- Page 2: `floor_rows`, `vehicle_rows`, `daily_chart` (Pillow PNG via `InlineImage`), four `insights`, `observations`, `contribution_text`. The chart is a 1600×620 PNG inserted at 6.6 in so it fits the 7.1 in content width. Labels use Pillow's bundled default font at size 34 instead of the tiny default; ranges over 14 days shorten x-axis labels to `DD`, and ranges over 10 days omit per-bar amount labels, leaving exact amounts in the adjacent Daily collections table.
 - One `w:pageBreakBefore` on the page-2 heading divides the two pages; there is no standalone page-break paragraph or blank page. A third page is allowed only for genuine overflow. The brand band, wave band and footer `PAGE`/`NUMPAGES` fields repeat on every page. The PDF uses the same sections and values with ReportLab and Inter TTFs.
 
 Rebuild the template after changing its structure:
