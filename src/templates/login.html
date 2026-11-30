@@ -97,9 +97,8 @@
 
     QSUI.setBusy(btn, true, 'Signing in…');
     try {
-      var res = await QS.post('/api/auth/login', { username: username.value.trim(), password: pw.value });
-      location.href = res.user && res.user.role === 'SUPER_ADMIN' ? '/super-admin/dashboard'
-        : res.user && res.user.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
+      await QS.post('/api/auth/login', { username: username.value.trim(), password: pw.value });
+      location.href = '/dashboard';
     } catch (err) {
       errBox.textContent = err.status === 401
         ? 'Those credentials did not match an active account.'

@@ -19,7 +19,7 @@ After a successful sign-in, every user role (CUSTOMER, ADMIN, SUPER_ADMIN) must 
 ## Constraints
 
 - The confirmed product spec currently says Admin and Super Admin have their own dashboards. The user's latest explicit choice overrides that landing behaviour; this document records the override.
-- `rbac.landing_path()` also drives `/` and the already-signed-in `/login` redirect. Putting `dashboard` first keeps those redirects consistent. If Page Access has disabled Dashboard for a role, the existing fallback still avoids sending that user to a 403 page.
+- `rbac.landing_path()` also drives `/`, the already-signed-in `/login` redirect and the non-AJAX form fallback. Putting `dashboard` first keeps those redirects consistent. If Page Access has disabled Dashboard for a role, the server fallback skips it; the AJAX handler still navigates to `/dashboard` per the confirmed all-roles requirement, so that role will see the 403 page until Dashboard is re-enabled.
 - The login page uses an AJAX form through `QS.post`; the server returns JSON for that path, so the client redirect must also be updated. The non-AJAX form POST must keep working when JavaScript is unavailable.
 
 ## Approaches

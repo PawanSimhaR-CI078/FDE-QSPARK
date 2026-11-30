@@ -35,7 +35,7 @@ def test_landing_page_renders_for_anonymous_visitor(base_url, browser):
 
 
 @pytest.mark.parametrize("username", ["cust1", "admin1", "superadmin"])
-def test_login_lands_on_role_dashboard(base_url, browser, username):
+def test_login_lands_on_dashboard_for_every_role(base_url, browser, username):
     page = browser.new_page()
     sign_in(page, base_url, username)
     assert page.url.endswith(LANDING[username])

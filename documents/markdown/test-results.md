@@ -1132,6 +1132,13 @@ User-reported fixes: Operations floors must read `B1, B2, B3, B4`; the B1 capaci
 
 `Qspark ORDS.bat` was also launched as requested. It served the app on `127.0.0.1:5000` and the browser reached `/login`; the first run was killed by the launcher's 120-second tool timeout, then relaunched with a longer timeout so it stayed up during the work. Font metrics were checked directly: Pillow size 34 renders `1,234.56` at 134 px wide and `01` at 40 px wide; the chart drops amount labels above 10 days because 11-day slots are only ~134 px, and shortens day labels above 14 days so 31-day slots (~47 px) still fit.
 
-## Post-login destination documentation (30 Nov 2026)
+## Post-login destination (30 Nov 2026)
 
-Documentation only; no product code was changed for this item. `api.md` now records the actual current server fallback (`/` → first enabled RBAC landing path) and the current AJAX login role destinations instead of the stale "`GET /` → `/dashboard`" statement. `frontend.md` records the same current login behavior and links the requested all-roles `/dashboard` change to `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`. That change remains unimplemented and is explicitly labelled as such; no test result is claimed for it.
+All roles now land on `/dashboard`. `rbac.LANDING` starts with `dashboard` so the server fallback (`/` and a signed-in `/login`) agrees with the AJAX handler in `login.html`; the role-specific client redirect was removed. The shared dashboard already renders `Welcome back, <first name>`; Operations and System dashboards remain reachable from navigation. `project-spec.md`, `api.md` and `frontend.md` record the confirmed override of the older role-specific landing text. Design: `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py -q --tb=line -p no:cacheprovider` (RED before implementation) | `5 failed, 1 passed in 13.96s` — all three roles returned `/booking`, and Admin/Super Admin landed on their role dashboards without the welcome heading |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py -q --tb=line -p no:cacheprovider` (GREEN) | `6 passed in 14.42s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py tests/test_e2e.py -q --tb=line -p no:cacheprovider` | `13 passed in 54.09s` |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` (final full run) | `290 passed in 531.91s (0:08:51)` |

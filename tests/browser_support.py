@@ -32,8 +32,8 @@ USERS = {
 }
 LANDING = {
     "cust1": "/dashboard",
-    "admin1": "/admin/dashboard",
-    "superadmin": "/super-admin/dashboard",
+    "admin1": "/dashboard",
+    "superadmin": "/dashboard",
 }
 # The 18 authenticated pages: customer, admin and super admin.
 PAGES = {
