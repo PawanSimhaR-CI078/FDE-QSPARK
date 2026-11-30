@@ -82,6 +82,92 @@ def docx_text(document):
     return "\n".join(parts)
 
 
+def _builder():
+    module = __import__("src.services.report_generator",
+                        fromlist=["build_revenue_report_data"])
+    builder = getattr(module, "build_revenue_report_data", None)
+    assert builder is not None, "build_revenue_report_data is missing"
+    return builder
+
+
+def test_shared_builder_exposes_one_data_dict_for_both_formats(populated_report_client):
+    data = _builder()(
+        "2026-11-01", "2026-11-30", actor_user_id=7, actor_role="SUPER_ADMIN",
+        generated_by="Test Admin", client=populated_report_client,
+    )
+
+    expected_keys = {
+        "date_from", "date_to", "report_period", "generated_at", "generated_by",
+        "gross_revenue", "total_refunds", "net_revenue", "avg_revenue_per_booking",
+        "completed_bookings", "cancelled_bookings", "pending_bookings",
+        "other_bookings", "total_bookings", "executive_summary", "collection_rows",
+        "floor_rows", "vehicle_rows", "insights", "observations", "daily_points",
+        "daily_chart_png", "logo_png", "column_labels",
+    }
+    assert expected_keys <= set(data), expected_keys - set(data)
+    assert data["gross_revenue"] == "₹150.00"
+    assert data["net_revenue"] == "₹130.00"
+    assert data["daily_points"] == [
+        {"day": "2026-11-01", "amount": 80.0},
+        {"day": "2026-11-02", "amount": 70.0},
+    ]
+    assert data["daily_chart_png"].startswith(b"\x89PNG")
+    assert data["logo_png"].startswith(b"\x89PNG")
+
+
+def test_status_residual_and_table_labels_reconcile_to_api_total():
+    client = FakeReportClient(
+        responses={
+            "api/admin/reports/revenue": {"floor_revenue": [], "grand_total": 0},
+            "api/admin/reports/revenue-summary": {"revenue_summary": []},
+            "api/super-admin/analytics/overview": {},
+            "api/super-admin/analytics/revenue": {
+                "by_floor": [], "by_vehicle_type": [], "by_day": [],
+            },
+        },
+        status_totals={"COMPLETED": 3, "EXPIRED": 2},
+    )
+    data = _builder()("2026-11-01", "2026-11-30", client=client)
+
+    assert data["total_bookings"] == 5
+    assert data["other_bookings"] == 2
+    assert data["column_labels"]["floor_bookings"] == "Bookings with collections"
+    assert data["column_labels"]["vehicle_amount"] == "Collected amount"
+
+
+def test_vehicle_rows_have_one_money_column(populated_report_client):
+    data = _builder()(client=populated_report_client)
+    assert data["vehicle_rows"]
+    for row in data["vehicle_rows"]:
+        assert set(row) == {"type", "collected_amount", "bookings"}, row
+
+
+def test_shared_builder_handles_empty_data():
+    client = FakeReportClient(
+        responses={
+            "api/admin/reports/revenue": {"floor_revenue": [], "grand_total": 0},
+            "api/admin/reports/revenue-summary": {"revenue_summary": []},
+            "api/super-admin/analytics/overview": {},
+            "api/super-admin/analytics/revenue": {
+                "by_floor": [], "by_vehicle_type": [], "by_day": [],
+            },
+        },
+        status_totals={},
+        booking_items=[],
+    )
+    data = _builder()(client=client)
+    text = "\n".join(str(value) for value in data.values())
+    for expected in (
+        "No collection data for the selected period",
+        "No floor revenue for the selected period",
+        "No vehicle activity for the selected period",
+        "N/A",
+    ):
+        assert expected in text, expected
+    assert len(data["insights"]) == 4
+    assert all("N/A" in str(item["value"]) for item in data["insights"])
+
+
 def test_generate_revenue_report_uses_one_filtered_dataset_and_verified_metrics(
         populated_report_client):
     from src.services.report_generator import generate_revenue_report
