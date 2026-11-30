@@ -531,3 +531,46 @@ def test_admin_dashboard_floor_bar_covers_inactive_slots_in_business_order(live,
     assert abs(sum(state["widths"]) - 100) < 0.1
     assert "Inactive/other" in state["legend"]
     page.close()
+
+
+def test_write_backend_button_uses_danger_style():
+    html = template("super_admin_system.html")
+    assert re.search(
+        r'<button class="([^"]*btn-danger[^"]*)"[^>]*id="backendBtn"', html), \
+        "write-backend toggle must use btn-danger"
+
+
+def test_customer_status_filter_groups_blocked_with_pending(live, browser):
+    url, _ = live
+    users = [
+        {"user_id": 1, "full_name": "Active one", "phone": "1111111111",
+         "username": "a1", "role": "CUSTOMER", "account_status": "ACTIVE",
+         "wallet_balance": 100.0},
+        {"user_id": 2, "full_name": "Pending one", "phone": "2222222222",
+         "username": "p1", "role": "CUSTOMER", "account_status": "PENDING",
+         "wallet_balance": 0.0},
+        {"user_id": 3, "full_name": "Blocked one", "phone": "3333333333",
+         "username": "b1", "role": "CUSTOMER", "account_status": "BLOCKED",
+         "wallet_balance": 50.0},
+        {"user_id": 4, "full_name": "Deleted one", "phone": "4444444444",
+         "username": "d1", "role": "CUSTOMER", "account_status": "DELETED",
+         "wallet_balance": 0.0},
+    ]
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.route("**/api/admin/users", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"items": users})))
+    page.goto(url + "/admin/customers")
+    page.wait_for_function(
+        "document.getElementById('rows').textContent.includes('Active one')")
+
+    options = page.locator("#statusFilter option").evaluate_all(
+        "els => els.map(el => el.value)")
+    assert options == ["", "ACTIVE", "PENDING", "DELETED"]
+    assert page.locator("#rows tr td:first-child").all_inner_texts() == [
+        "Active one", "Pending one", "Blocked one", "Deleted one"]
+
+    page.select_option("#statusFilter", "PENDING")
+    assert page.locator("#rows tr td:first-child").all_inner_texts() == [
+        "Pending one", "Blocked one"]
+    page.close()
