@@ -8,7 +8,7 @@
 </div>
 
 {% if not system_online and user.role == 'CUSTOMER' %}
-<div class="card mb-4" style="border-color:#fde68a;background:#fffbeb">
+<div class="card mb-4" style="border-color:var(--slot-reserved-border);background:var(--slot-reserved-bg)">
   <div class="card-body">
     <strong>Bookings are paused.</strong> The system is currently offline. Existing bookings stay valid and can still be scanned by staff.
   </div>
@@ -73,10 +73,10 @@
     </div>
     <div class="card-body">
       <div class="legend mb-3">
-        <span><i style="background:#ecfdf5;border:1px solid #a7f3d0"></i>Available</span>
-        <span><i style="background:#fffbeb;border:1px solid #fde68a"></i>Reserved</span>
-        <span><i style="background:#fef2f2;border:1px solid #fecaca"></i>Occupied</span>
-        <span><i style="background:#f1f5f9;border:1px solid #e2e8f0"></i>Maintenance / inactive</span>
+        <span><i style="background:var(--slot-available-bg);border:1px solid var(--slot-available-border)"></i>Available</span>
+        <span><i style="background:var(--slot-reserved-bg);border:1px solid var(--slot-reserved-border)"></i>Reserved</span>
+        <span><i style="background:var(--slot-occupied-bg);border:1px solid var(--slot-occupied-border)"></i>Occupied</span>
+        <span><i style="background:var(--slot-inactive-bg);border:1px solid var(--border)"></i>Maintenance / inactive</span>
       </div>
       <div class="slot-grid" id="slotGrid" role="group" aria-label="Parking slots"></div>
       <p class="hint mt-3" id="slotHelp">Select an available slot to continue. Bikes & scooties can book slots 1‑40; cars can book slots 41‑64.</p>
@@ -123,7 +123,7 @@
         <div class="time-range-scale" id="timeRangeScale" aria-hidden="true"></div>
       </div>
       <p class="field-error" id="scheduleError">Choose an entry and exit time between 05:00 AM and 11:00 PM.</p>
-      <div class="rounded-lg border p-3 text-sm" style="border-color:var(--border);background:#f8fafc">
+      <div class="rounded-lg border p-3 text-sm" style="border-color:var(--border);background:var(--canvas)">
         <div class="flex justify-between"><span class="text-muted">Start</span><span id="previewStart">—</span></div>
         <div class="flex justify-between"><span class="text-muted">End</span><span id="previewEnd">—</span></div>
         <div class="flex justify-between font-semibold mt-1"><span>Estimated amount</span><span id="previewFare">—</span></div>
@@ -373,7 +373,7 @@
     var f = document.getElementById('previewFare');
     f.textContent = fare === null ? '—' : '₹' + fare.toFixed(2);
     f.style.fontSize = '1.4rem';
-    f.style.color = '#089981';
+    f.style.color = 'var(--success)';
   }
 
   function renderRange() {

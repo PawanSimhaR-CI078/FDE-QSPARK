@@ -113,6 +113,22 @@ class BrowserORDS:
                 "vehicle_type_id": 1, "vehicle_type": "Car", "floor_id": 1,
                 "floor_code": "F1",
             }]})
+        if tail == "api/bookings/my":
+            return FakeResponse({"items": [{
+                "booking_reference": "QS-SEED-1", "vehicle_number": "KA01AB1234",
+                "floor_code": "F1", "slot_number": "F1-01", "vehicle_type": "Car",
+                "booked_from": "2026-11-30T10:00:00", "booked_until": "2026-11-30T12:00:00",
+                "booking_status": "CONFIRMED", "estimated_amount": 40.0, "has_entered": False,
+            }]})
+        if tail == "api/admin/bookings":
+            return FakeResponse({"items": [{
+                "booking_reference": "QS-SEED-2", "full_name": "Seed Customer",
+                "username": "cust1", "vehicle_number": "KA01AB1234", "vehicle_type": "Car",
+                "floor_code": "F1", "slot_number": "F1-02",
+                "booked_from": "2026-11-30T10:00:00", "booked_until": "2026-11-30T12:00:00",
+                "entry_time": None, "exit_time": None, "booking_status": "CONFIRMED",
+                "estimated_amount": 40.0,
+            }]})
         # Empty but shape-complete response for the remaining read endpoints.
         return FakeResponse({
             "code": 200, "items": [], "floors": [], "revenue_summary": [],

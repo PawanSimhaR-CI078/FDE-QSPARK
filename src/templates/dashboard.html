@@ -13,7 +13,7 @@
 <div class="grid grid-stats mb-4">
   <div class="stat">
     <div class="stat-label">Wallet balance</div>
-    <div class="stat-value" id="walletBalance" style="color:#089981">—</div>
+    <div class="stat-value" id="walletBalance" style="color:var(--success)">—</div>
     <a class="text-xs" href="/wallet">View transactions</a>
   </div>
   <div class="stat">
@@ -141,8 +141,24 @@
     finally { U.setBusy(btn, false); }
   });
 
-  Promise.all([loadBookings(), loadWallet(), QS.get('/api/slots/floors').then(function (d) { renderFloors(d.items || []); })])
-    .catch(function (err) { U.toast(err.message, 'error'); });
+  Promise.all([
+    loadBookings().catch(function (err) {
+      document.getElementById('activeList').innerHTML =
+        '<p class="text-sm text-red-600">Unable to load bookings: ' + U.esc(err.message) + '</p>';
+      U.toast(err.message, 'error');
+    }),
+    loadWallet().catch(function (err) {
+      document.getElementById('txBody').innerHTML =
+        U.emptyRow(4, 'Unable to load wallet activity: ' + err.message);
+      U.toast(err.message, 'error');
+    }),
+    QS.get('/api/slots/floors').then(function (d) { renderFloors(d.items || []); })
+      .catch(function (err) {
+        document.getElementById('floorList').innerHTML =
+          '<p class="text-sm text-red-600">Unable to load floor availability: ' + U.esc(err.message) + '</p>';
+        U.toast(err.message, 'error');
+      })
+  ]);
 })();
 </script>
 {% endblock %}

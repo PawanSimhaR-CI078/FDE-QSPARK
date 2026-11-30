@@ -3,11 +3,11 @@
 {% block breadcrumb %}Revenue &amp; reports{% endblock %}
 {% block content %}
 <style>
-  .heat-available { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-  .heat-reserved { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-  .heat-occupied { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-  .heat-maint, .heat-inactive { background: #f1f5f9; border-color: #e2e8f0; color: #475569; }
-  .heat-floor-btn.btn-primary { background: var(--brand-600, #2563eb); color: #fff; border-color: var(--brand-600, #2563eb); }
+  .heat-available { background: var(--slot-available-bg); border-color: var(--slot-available-border); color: var(--slot-available-text); }
+  .heat-reserved { background: var(--slot-reserved-bg); border-color: var(--slot-reserved-border); color: var(--slot-reserved-text); }
+  .heat-occupied { background: var(--slot-occupied-bg); border-color: var(--slot-occupied-border); color: var(--slot-occupied-text); }
+  .heat-maint, .heat-inactive { background: var(--slot-inactive-bg); border-color: var(--border); color: var(--muted); }
+  .heat-floor-btn.btn-primary { background: var(--brand-600); color: var(--surface); border-color: var(--brand-600); }
 </style>
 <div class="page-header">
   <h1 class="page-title">Revenue &amp; reports</h1>
@@ -88,10 +88,10 @@
   <div class="card-body">
     <div class="flex flex-wrap gap-2 mb-3" id="heatFloorBtns"></div>
     <div class="legend mb-3">
-      <span><i style="background:#ecfdf5;border:1px solid #a7f3d0"></i>Available</span>
-      <span><i style="background:#fffbeb;border:1px solid #fde68a"></i>Reserved</span>
-      <span><i style="background:#fef2f2;border:1px solid #fecaca"></i>Occupied</span>
-      <span><i style="background:#f1f5f9;border:1px solid #e2e8f0"></i>Maintenance / inactive</span>
+      <span><i style="background:var(--slot-available-bg);border:1px solid var(--slot-available-border)"></i>Available</span>
+      <span><i style="background:var(--slot-reserved-bg);border:1px solid var(--slot-reserved-border)"></i>Reserved</span>
+      <span><i style="background:var(--slot-occupied-bg);border:1px solid var(--slot-occupied-border)"></i>Occupied</span>
+      <span><i style="background:var(--slot-inactive-bg);border:1px solid var(--border)"></i>Maintenance / inactive</span>
     </div>
     <div class="slot-grid" id="heatGrid"></div>
     <p class="hint mt-3" id="heatSummary"></p>
@@ -142,7 +142,7 @@
       svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + seg.color + '" stroke-width="' + stroke + '" stroke-dasharray="' + dash + ' ' + (circ - dash) + '" stroke-dashoffset="' + (-offset * circ) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')" />';
       offset += frac;
     });
-    svg += '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="#0f172a">' + U.esc(centerText) + '</text>';
+    svg += '<text x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" fill="var(--text)">' + U.esc(centerText) + '</text>';
     svg += '</svg>';
     var legend = segments.map(function (seg) {
       var pct = total ? Math.round(100 * (Number(seg.value) || 0) / total) : 0;
@@ -162,21 +162,21 @@
     var svg = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">';
     for (var g = 0; g <= 4; g++) {
       var y = pad + (g / 4) * (h - 2 * pad);
-      svg += '<line x1="' + pad + '" y1="' + y + '" x2="' + (w - pad) + '" y2="' + y + '" stroke="#e2e8f0" stroke-width="1" />';
+      svg += '<line x1="' + pad + '" y1="' + y + '" x2="' + (w - pad) + '" y2="' + y + '" stroke="var(--border)" stroke-width="1" />';
     }
-    svg += '<polyline points="' + pts + '" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />';
+    svg += '<polyline points="' + pts + '" fill="none" stroke="var(--brand-500)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />';
     vals.forEach(function (v, i) {
       var x = pad + i * stepX;
       var y = h - pad - (v / max) * (h - 2 * pad);
-      svg += '<circle cx="' + x + '" cy="' + y + '" r="3.5" fill="#2563eb" />';
+      svg += '<circle cx="' + x + '" cy="' + y + '" r="3.5" fill="var(--brand-500)" />';
     });
     points.forEach(function (p, i) {
       if (n > 7 && i % Math.ceil(n / 6) !== 0 && i !== n - 1) return;
       var x = pad + i * stepX;
-      svg += '<text x="' + x + '" y="' + (h - 6) + '" text-anchor="middle" font-size="9" fill="#64748b">' + U.esc(p.label) + '</text>';
+      svg += '<text x="' + x + '" y="' + (h - 6) + '" text-anchor="middle" font-size="9" fill="var(--muted)">' + U.esc(p.label) + '</text>';
     });
-    svg += '<text x="4" y="' + pad + '" font-size="9" fill="#64748b">' + U.money(max) + '</text>';
-    svg += '<text x="4" y="' + (h - pad) + '" font-size="9" fill="#64748b">0</text>';
+    svg += '<text x="4" y="' + pad + '" font-size="9" fill="var(--muted)">' + U.money(max) + '</text>';
+    svg += '<text x="4" y="' + (h - pad) + '" font-size="9" fill="var(--muted)">0</text>';
     svg += '</svg>';
     container.innerHTML = svg;
   }
@@ -227,7 +227,7 @@
         return '<tr><td>' + U.esc(r.day) + '</td><td class="text-right">' + U.money(r.amount) + '</td></tr>';
       }).join('') : U.emptyRow(2, 'No collections in this period.');
       // donut: revenue by vehicle type
-      var vcols = ['#2563eb', '#10b981', '#f59e0b', '#ef4444'];
+      var vcols = ['var(--brand-500)', 'var(--slot-green)', 'var(--slot-amber)', 'var(--slot-red)'];
       var vsegs = types.map(function (r, i) { return { label: r.type_name, value: r.amount, color: vcols[i % vcols.length] }; });
       donutChart(document.getElementById('donutVehicle'), vsegs, U.money(types.reduce(function(s,r){return s+Number(r.amount||0);},0)));
       // line: daily collections
@@ -295,10 +295,10 @@
     try {
       var k = await QS.get('/api/admin/dashboard');
       var segs = [
-        { label: 'Available', value: k.available_slots, color: '#10b981' },
-        { label: 'Reserved', value: k.reserved_slots, color: '#f59e0b' },
-        { label: 'Occupied', value: k.occupied_slots, color: '#ef4444' },
-        { label: 'Maintenance', value: k.maintenance_slots, color: '#94a3b8' },
+        { label: 'Available', value: k.available_slots, color: 'var(--slot-green)' },
+        { label: 'Reserved', value: k.reserved_slots, color: 'var(--slot-amber)' },
+        { label: 'Occupied', value: k.occupied_slots, color: 'var(--slot-red)' },
+        { label: 'Maintenance', value: k.maintenance_slots, color: 'var(--slot-slate)' },
       ];
       donutChart(document.getElementById('donutStatus'), segs, k.occupied_slots + '/' + k.total_slots);
     } catch (err) { /* supplemental */ }

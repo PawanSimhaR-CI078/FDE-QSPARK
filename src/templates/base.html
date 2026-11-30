@@ -91,7 +91,7 @@
       </div>
       <div class="flex items-center gap-3">
         <a href="/wallet" class="nav-ctrl nav-ctrl-wallet{% if page_access is defined and not page_access.get('/wallet', True) %} hidden{% endif %}"><span>₹<span id="navWallet">{{ '%.2f'|format(current_user.wallet_balance or 0) }}</span></span></a>
-        <div id="liveClock" class="nav-ctrl nav-ctrl-clock"><div id="clockTime"></div><div id="clockDate" class="text-muted"></div></div>
+        <div id="liveClock" class="nav-ctrl"><div id="clockTime"></div><div id="clockDate" class="text-muted"></div></div>
         <form method="POST" action="/api/auth/logout" style="display:inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="nav-ctrl nav-ctrl-signout" type="submit">Sign out</button>

@@ -1,10 +1,10 @@
-# Frontend audit — findings and fix plan (draft)
+# Frontend audit — findings and fix plan
 
-Status: draft for approval. No code changes have been made.
+Status: approved. All four chunks implemented; the `Login.png` login-background follow-up is also complete. Results are in `documents/markdown/test-results.md`.
 
 ## Evidence base
 
-Three parallel audits were completed: static template/CSS/JS review, runtime Chromium audit (150 page loads at 320/375/768/1024/1440 with coarse-pointer emulation), and standards/test-gap review. Existing suites were also run: `test_browsers.py` 24 passed, `test_a11y.py` 2 passed, `test_e2e.py` 7 passed. `tests/test_frontend.py` does not exist in this checkout; the documented command fails with exit 1.
+Three parallel audits were completed: static template/CSS/JS review, runtime Chromium audit (150 page loads at 320/375/768/1024/1440 with coarse-pointer emulation), and standards/test-gap review. Existing suites were also run: `test_browsers.py` 24 passed, `test_a11y.py` 3 passed, `test_e2e.py` 7 passed. `tests/test_frontend.py` and `tests/test_frontend_wiring.py` do not exist in this checkout; their stale documentation claims were removed.
 
 Physical iPhone Safari, Android Chrome, real camera, real wallet movement, and real ORDS data were not exercised. WebKit is not Safari.
 
@@ -53,6 +53,7 @@ Tests: coarse-pointer Playwright check for ≥44px targets, ≥8px gaps, tooltip
 - Delete dead classes `flex-shrink-1` (`admin_slots.html:130`) and `nav-ctrl-clock` (`base.html:94`), or give them a real CSS rule.
 - Restore minimal replacement suites for `test_frontend.py` / `test_frontend_wiring.py`, or remove their claims from `AGENTS.md`, `documents/markdown/frontend.md` and `documents/markdown/test-results.md`.
 - Correct stale E2E and page-inventory claims in `documents/markdown/test-results.md` and `documents/markdown/api.md`.
+- Follow-up (30 Nov 2026): replaced the login gradient with `images/Login.png` in `.login-page`, added a preload in `login.html`, and switched the status line to `.login-status`.
 
 ## Approaches
 

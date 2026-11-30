@@ -1,4 +1,14 @@
 /* QSPARK design system. Plain CSS tokens/components; Tailwind utilities handle layout. */
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--canvas);
+  background-image: url("../images/Login.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+.login-page .login-status { color: var(--surface); text-shadow: 0 1px 4px rgba(15, 23, 42, 0.75); }
 :root {
   --brand-50: #eff5ff;
   --brand-100: #dbe8fe;
@@ -14,6 +24,20 @@
   --warning: #d97706;
   --danger: #dc2626;
   --info: #0284c7;
+  --slot-available-bg: #ecfdf5;
+  --slot-available-border: #a7f3d0;
+  --slot-available-text: #065f46;
+  --slot-reserved-bg: #fffbeb;
+  --slot-reserved-border: #fde68a;
+  --slot-reserved-text: #92400e;
+  --slot-occupied-bg: #fef2f2;
+  --slot-occupied-border: #fecaca;
+  --slot-occupied-text: #991b1b;
+  --slot-inactive-bg: #f1f5f9;
+  --slot-green: #10b981;
+  --slot-amber: #f59e0b;
+  --slot-red: #ef4444;
+  --slot-slate: #94a3b8;
   --radius: 10px;
   --radius-lg: 14px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
@@ -230,10 +254,6 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   .page { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
-@media (pointer: coarse) {
-  .nav-item, .nav-ctrl, .bottom-tab { min-height: 44px; }
-}
-
 @media (max-width: 599px) {
   .topbar { padding: 0 0.6rem; gap: 0.4rem; }
   .navbar-title { display: none; }
@@ -356,7 +376,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 .badge-slate { background: #f1f5f9; color: #475569; }
 
 /* ---------- slot map ---------- */
-.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
 .slot {
   min-height: 44px;
   border-radius: 8px;
@@ -1509,4 +1529,10 @@ section[id] { scroll-margin-top: 5rem; }
   .schedule-fields { grid-template-columns: 1fr 1fr !important; }
   .time-range-scale span:nth-child(even) { display: none; }
   .time-range-scale span { font-size: 0.6rem; }
+}
+
+/* Input-method sizing must win over the compact base rules above. */
+@media (pointer: coarse) {
+  .nav-item, .nav-ctrl, .bottom-tab, .btn, .btn-sm, .input, .select { min-height: 44px; }
+  .switch input { inset: -11px -3px; width: auto; height: auto; }
 }

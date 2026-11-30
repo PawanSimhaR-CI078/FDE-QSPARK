@@ -61,7 +61,7 @@ tokens: `.floating-nav*`, `.hero-*`, `.value-proposition-*`, `.features-*`, `.fe
 video-hero/about/contact/footer additions (`.hero-video-section`, `.hero-video`,
 `.hero-overlay`, `.hero-label`, `.about-*`, `.value-*`, `.contact-*`, `.site-footer`,
 `.footer-*`, `.reveal`). Tailwind utilities handle layout only (grid/flex/spacing).
-Never introduce raw hex colours in templates; use the tokens.
+Never introduce raw hex colours in templates; use the tokens. The login page uses `images/Login.png` as a full-viewport background through `.login-page` in `app.css`; `login.html` preloads the image and `.login-status` keeps the status line readable over the darker lower area.
 
 **Typography.** One family everywhere: Plus Jakarta Sans (body and headings) with
 JetBrains Mono for codes, slot numbers and `.mono`. The family is referenced only
@@ -71,11 +71,12 @@ follows; no rule may hardcode a font family.
 
 **CSS coverage rule:** every `class` used in a template must resolve to a rule in
 `app.css` or to a compiled Tailwind utility. A class that resolves to neither renders
-unstyled. `tests/test_frontend_wiring.py` enforces this for every template in the
-project:
+unstyled. There is no automated all-class guard in this checkout; the audit regression
+suite does assert that templates contain no inline hex colours and no deleted dead
+classes:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_frontend_wiring.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q
 ```
 
 ## JavaScript rules
@@ -135,16 +136,16 @@ scanner.
 
 **DOM wiring rule:** every `getElementById()` target in a page's inline script must exist
 in the rendered page. A missing element throws inside the page IIFE and silently kills
-every listener registered after it, which leaves the whole page inert. `tests/test_frontend_wiring.py`
-enforces this for all 18 authenticated pages.
+every listener registered after it, which leaves the whole page inert. There is no
+dedicated wiring-guard suite in this checkout; the browser suites render all 18
+authenticated pages and would surface a null-reference page error.
 
 Manual entry is convenience, not proof of a physical QR.
 
 ## Frontend tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_frontend.py -q          # render + endpoint contracts
-.\.venv\Scripts\python.exe -m pytest tests/test_frontend_wiring.py -q   # inline-script DOM wiring guard
+.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q    # audit regressions: escaping, touch targets, error states, tokens
 .\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q                # Playwright, fake-ORDS live server on 127.0.0.1:5099
 .\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q               # axe-core, fake-ORDS live server on 127.0.0.1:5096
 .\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q           # Chromium/Firefox/WebKit, port 5095

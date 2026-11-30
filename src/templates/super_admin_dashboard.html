@@ -62,7 +62,10 @@
         el.textContent = key === 'net_revenue' ? U.money(d[key])
           : key === 'occupancy_percent' ? d[key] + '%' : d[key];
       });
-    } catch (err) { U.toast(err.message, 'error'); }
+    } catch (err) {
+      document.querySelectorAll('[data-kpi]').forEach(function (el) { el.textContent = '—'; });
+      U.toast(err.message, 'error');
+    }
   }
 
   async function loadSystem() {
@@ -83,7 +86,11 @@
           '<span class="bar-track"><span class="bar-fill" style="width:' + Math.min(100, f.occupancy_percent) + '%"></span></span>' +
           '<span class="text-muted text-right">' + f.occupancy_percent + '%</span></div>';
       }).join('') : '<p class="text-sm text-muted">No floors configured.</p>';
-    } catch (err) { U.toast(err.message, 'error'); }
+    } catch (err) {
+      document.getElementById('heatmapBox').innerHTML =
+        '<p class="text-sm text-red-600">Unable to load floor heatmap: ' + U.esc(err.message) + '</p>';
+      U.toast(err.message, 'error');
+    }
   }
 
   async function loadRevenue() {
@@ -97,7 +104,11 @@
           '<span class="bar-track"><span class="bar-fill" style="width:' + pct + '%"></span></span>' +
           '<span class="text-muted text-right text-xs">' + U.money(x.amount) + '</span></div>';
       }).join('') : '<p class="text-sm text-muted">No revenue collections yet.</p>';
-    } catch (err) { U.toast(err.message, 'error'); }
+    } catch (err) {
+      document.getElementById('revenueBox').innerHTML =
+        '<p class="text-sm text-red-600">Unable to load revenue: ' + U.esc(err.message) + '</p>';
+      U.toast(err.message, 'error');
+    }
   }
 
   async function loadOvertime() {
@@ -108,7 +119,11 @@
         return '<tr><td>' + U.esc(r.day) + '</td><td class="text-right">' + U.esc(r.count) + '</td>' +
           '<td class="text-right">' + U.money(r.amount) + '</td></tr>';
       }).join('') : U.emptyRow(3, 'No overtime charges recorded.');
-    } catch (err) { U.toast(err.message, 'error'); }
+    } catch (err) {
+      document.getElementById('overtimeRows').innerHTML =
+        U.emptyRow(3, 'Unable to load overtime charges: ' + err.message);
+      U.toast(err.message, 'error');
+    }
   }
 
   loadOverview(); loadSystem(); loadHeatmap(); loadRevenue(); loadOvertime();

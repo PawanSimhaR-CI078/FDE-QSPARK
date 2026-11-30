@@ -57,7 +57,7 @@
     document.getElementById('accountBox').innerHTML =
       '<dl class="text-sm" style="display:grid;gap:0.4rem">' +
         '<div class="flex justify-between gap-3"><dt class="text-muted">Username</dt><dd class="mono" style="margin:0">' + U.esc(user.username || '-') + '</dd></div>' +
-        '<div class="flex justify-between gap-3"><dt class="text-muted">Email</dt><dd style="margin:0">' + U.esc(user.email || '-') + '</dd></div>' +
+        '<div class="flex justify-between gap-3"><dt class="text-muted">Email</dt><dd style="margin:0;overflow-wrap:anywhere">' + U.esc(user.email || '-') + '</dd></div>' +
         '<div class="flex justify-between gap-3"><dt class="text-muted">Role</dt><dd style="margin:0">' + U.statusBadge(user.role) + '</dd></div>' +
         '<div class="flex justify-between gap-3"><dt class="text-muted">Account status</dt><dd style="margin:0">' + U.statusBadge(user.account_status) + '</dd></div>' +
         '<div class="flex justify-between gap-3"><dt class="text-muted">Wallet</dt><dd style="margin:0">' + U.money(user.wallet_balance) + '</dd></div>' +

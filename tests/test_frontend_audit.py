@@ -1,5 +1,6 @@
 """Regressions found by the 2026-11-30 frontend audit."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 from tests.browser_support import live_server, sign_in  # noqa: E402
-from tests.conftest import FakeResponse  # noqa: E402
+from tests.conftest import FakeResponse, TEST_PASSWORD  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,7 +55,7 @@ def test_analytics_heatmap_slots_are_not_fake_buttons():
 
 @pytest.fixture(scope="module")
 def live():
-    with live_server(5097) as (url, fake):
+    with live_server(5098) as (url, fake):
         yield url, fake
 
 
@@ -64,6 +65,17 @@ def browser():
         instance = p.chromium.launch()
         yield instance
         instance.close()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_overrides(request):
+    if "live" not in request.fixturenames:
+        yield
+        return
+    _, fake = request.getfixturevalue("live")
+    fake.responses.clear()
+    yield
+    fake.responses.clear()
 
 
 def test_admin_revenue_always_shows_grand_total(live, browser):
@@ -95,6 +107,7 @@ def test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart(live
     page.wait_for_function(
         "document.querySelector('#typeBox .skeleton') === null")
     assert "text-red-600" not in page.locator("#floorBox").inner_html()
+    page.wait_for_selector("#lineDaily svg")
     assert page.locator("#lineDaily svg").count() == 1
     assert not errors, errors
     page.close()
@@ -115,8 +128,7 @@ def test_admin_slots_refresh_does_not_duplicate_vehicle_type_options(live, brows
     page = browser.new_page()
     sign_in(page, url, "admin1")
     page.goto(url + "/admin/slots")
-    page.wait_for_function(
-        "document.querySelectorAll('#typeFilter option').length >= 2")
+    page.wait_for_selector("#typeFilter option:nth-child(3)", state="attached")
     before = page.locator("#typeFilter option").count()
     page.click("#refreshBtn")
     page.wait_for_timeout(300)
@@ -141,4 +153,248 @@ def test_admin_slots_floor_failure_replaces_stale_grid(live, browser):
     page.wait_for_function(
         "document.getElementById('slotGrid').textContent.includes('Unable')")
     assert "data-slot=" not in page.locator("#slotGrid").inner_html()
+    page.close()
+
+
+# --- Chunk 2: touch targets, spacing and overflow ---------------------------
+
+
+def css(name):
+    return (ROOT / "src" / "static" / "css" / name).read_text(encoding="utf-8")
+
+
+def test_coarse_pointer_rule_enlarges_controls():
+    block = css("app.css").split("@media (pointer: coarse) {", 1)[1].split("\n}", 1)[0]
+    for selector in (".btn", ".btn-sm", ".input", ".select"):
+        assert selector in block, selector
+    assert "min-height: 44px" in block
+
+
+def test_permission_switch_has_a_44px_hit_area():
+    block = css("app.css").split("@media (pointer: coarse) {", 1)[1].split("\n}", 1)[0]
+    assert ".switch input" in block
+    assert "inset: -11px -3px" in block
+
+
+def test_slot_grid_gap_meets_touch_spacing():
+    assert ".slot-grid" in css("app.css")
+    grid = [line for line in css("app.css").splitlines() if ".slot-grid" in line][0]
+    assert "gap: 8px" in grid
+
+
+def test_row_action_cells_wrap_with_gap():
+    for name in ("my_bookings.html", "admin_customers.html", "admin_master.html",
+                 "super_admin_infrastructure.html"):
+        text = template(name)
+        assert "text-right whitespace-nowrap" not in text, name
+        assert "flex flex-wrap justify-end gap-2" in text, name
+
+
+def test_long_profile_email_can_wrap():
+    assert "overflow-wrap:anywhere" in template("profile.html")
+
+
+def test_wallet_date_filters_have_no_fixed_32px_height():
+    text = template("wallet.html")
+    assert "height:32px" not in text
+    assert "id=\"dateFrom\"" in text and "id=\"dateTo\"" in text
+
+
+def test_admin_slots_tooltip_is_clamped_to_the_viewport():
+    text = template("admin_slots.html")
+    assert "Math.max(8," in text
+    assert "window.innerWidth - tw - 8" in text
+
+
+def test_login_controls_meet_44px_under_touch(live, browser):
+    url, _ = live
+    context = browser.new_context(viewport={"width": 375, "height": 720},
+                                  has_touch=True, is_mobile=True)
+    page = context.new_page()
+    page.goto(url + "/login")
+    for selector in ("#loginBtn", "#togglePw"):
+        box = page.locator(selector).bounding_box()
+        assert box is not None and box["height"] >= 44, (selector, box)
+    context.close()
+
+
+@pytest.mark.parametrize("username", ("cust1", "admin1", "superadmin"))
+def test_mobile_nav_opens_for_each_role(live, browser, username):
+    url, _ = live
+    context = browser.new_context(viewport={"width": 375, "height": 812})
+    page = context.new_page()
+    sign_in(page, url, username)
+    toggle = page.locator("#navMore")
+    sidebar = page.locator("#sidebar")
+    assert sidebar.evaluate("el => el.getBoundingClientRect().left < 0")
+    toggle.click()
+    assert "is-open" in (sidebar.get_attribute("class") or "")
+    assert toggle.get_attribute("aria-expanded") == "true"
+    page.locator('#sidebar a[href="/wallet"]').click()
+    page.wait_for_load_state("networkidle")
+    assert page.url.endswith("/wallet")
+    assert "is-open" not in (sidebar.get_attribute("class") or "")
+    context.close()
+
+
+def test_slot_tooltip_and_page_fit_at_320px(live, browser):
+    url, fake = live
+    fake.set("GET", "api/admin/floors", FakeResponse({"items": [{
+        "floor_id": 1, "floor_code": "F1", "floor_status": "OPEN",
+        "available_slots": 1, "occupancy_percent": 0,
+    }]}))
+    fake.set("GET", "api/admin/slots", FakeResponse({"items": [{
+        "slot_id": 11, "slot_number": "F1-01", "status": "OCCUPIED",
+        "control_status": "ACTIVE", "vehicle_type": "Car", "floor_code": "F1",
+        "occupant": {"full_name": "A very long customer name for tooltip",
+                     "vehicle_number": "KA01AB1234", "booking_reference": "QS-AUDIT",
+                     "booking_status": "CONFIRMED", "entry_time": "2026-11-30T10:00:00",
+                     "booked_until": "2026-11-30T12:00:00"},
+    }]}))
+    context = browser.new_context(viewport={"width": 320, "height": 640})
+    page = context.new_page()
+    sign_in(page, url, "admin1")
+    page.goto(url + "/admin/slots")
+    page.wait_for_selector("[data-slot]")
+    page.hover("[data-slot]")
+    box = page.locator("#slotTooltip").bounding_box()
+    assert box is not None
+    assert box["x"] >= 0 and box["y"] >= 0
+    assert box["x"] + box["width"] <= 320
+    assert box["y"] + box["height"] <= 640
+    overflow = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert overflow <= 1, overflow
+    context.close()
+
+
+# --- Chunk 3: component error states and fixture coverage --------------------
+
+
+def _force_502(fake, tail, method="GET"):
+    fake.set(method, tail, FakeResponse(
+        {"error": "ORDS unavailable", "code": 502}, status_code=502))
+
+
+def test_dashboard_components_show_their_own_errors(live, browser):
+    url, fake = live
+    for tail in ("api/bookings/my", "api/bookings/wallet/transactions/me",
+                 "api/slots/floors"):
+        _force_502(fake, tail)
+    page = browser.new_page()
+    sign_in(page, url, "cust1")
+    page.goto(url + "/dashboard")
+    page.wait_for_load_state("networkidle")
+    for selector, text in (("#activeList", "Unable to load bookings"),
+                           ("#txBody", "Unable to load wallet activity"),
+                           ("#floorList", "Unable to load floor availability")):
+        page.wait_for_function(
+            "(args) => document.querySelector(args[0]).textContent.includes(args[1])",
+            arg=[selector, text])
+    page.close()
+
+
+def test_admin_dashboard_clears_both_tables_on_booking_error(live, browser):
+    url, fake = live
+    _force_502(fake, "api/admin/bookings")
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.goto(url + "/admin/dashboard")
+    for table_id in ("recentBody", "insideBody"):
+        page.wait_for_function(
+            "(id) => document.getElementById(id).textContent.includes('Unable')",
+            arg=table_id)
+    page.close()
+
+
+def test_admin_master_type_error_state_is_rendered(live, browser):
+    url, fake = live
+    _force_502(fake, "api/admin/vehicle-types")
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.goto(url + "/admin/master")
+    page.wait_for_function(
+        "document.getElementById('typeRows').textContent.includes('Unable')")
+    page.close()
+
+
+def test_super_admin_dashboard_shows_component_errors(live, browser):
+    url, fake = live
+    for tail in ("api/super-admin/analytics/floor-heatmap",
+                 "api/super-admin/analytics/revenue",
+                 "api/super-admin/analytics/overtime"):
+        _force_502(fake, tail)
+    page = browser.new_page()
+    sign_in(page, url, "superadmin")
+    page.goto(url + "/super-admin/dashboard")
+    for selector in ("#heatmapBox", "#revenueBox", "#overtimeRows"):
+        page.wait_for_function(
+            "(sel) => document.querySelector(sel).textContent.includes('Unable')",
+            arg=selector)
+    page.close()
+
+
+def test_profile_save_error_is_visible(live, browser):
+    url, fake = live
+    _force_502(fake, "api/auth/me", method="PATCH")
+    page = browser.new_page()
+    sign_in(page, url, "cust1")
+    page.goto(url + "/profile")
+    page.wait_for_selector("#profileError", state="hidden")
+    page.fill("#fullName", "Audited Customer")
+    page.fill("#phone", "9876543210")
+    page.click("#saveBtn")
+    page.wait_for_selector("#profileError:not(.hidden)")
+    assert "ORDS unavailable" in page.text_content("#profileError")
+    page.close()
+
+
+def test_browser_fixture_renders_seeded_rows(live, browser):
+    url, _ = live
+    for username, path, reference in (
+        ("cust1", "/bookings/my", "QS-SEED-1"),
+        ("admin1", "/admin/bookings", "QS-SEED-2"),
+    ):
+        page = browser.new_page()
+        sign_in(page, url, username)
+        page.goto(url + path)
+        page.get_by_text(reference).wait_for()
+        page.close()
+
+
+# --- Chunk 4: design tokens and dead code ------------------------------------
+
+
+def test_templates_have_no_inline_hex_colours():
+    pattern = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+    offenders = {}
+    for path in (ROOT / "src" / "templates").glob("*.html"):
+        found = pattern.findall(path.read_text(encoding="utf-8"))
+        if found:
+            offenders[path.name] = found
+    assert not offenders, offenders
+
+
+def test_dead_css_classes_are_removed():
+    assert "flex-shrink-1" not in template("admin_slots.html")
+    assert "nav-ctrl-clock" not in template("base.html")
+
+
+def test_step_up_dialog_submits_on_enter(live, browser):
+    url, fake = live
+    fake.set("PATCH", "api/system/super-admin/system/status",
+             FakeResponse({"system_status": "OFFLINE"}))
+    page = browser.new_page()
+    sign_in(page, url, "superadmin")
+    page.goto(url + "/super-admin/system")
+    page.wait_for_load_state("networkidle")
+    page.click("#toggleBtn")
+    page.wait_for_selector("#stepUpDialog[open]")
+    page.fill("#stepUpWord", "OFFLINE")
+    page.fill("#stepUpPassword", TEST_PASSWORD)
+    page.press("#stepUpPassword", "Enter")
+    page.wait_for_function("!document.getElementById('stepUpDialog').open")
+    page.wait_for_timeout(800)
+    page.wait_for_function(
+        "document.getElementById('statusBadge').textContent === 'OFFLINE'")
     page.close()

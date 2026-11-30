@@ -96,12 +96,12 @@
         '<td>' + U.statusBadge(u.role) + '</td>' +
         '<td>' + U.statusBadge(u.account_status) + '</td>' +
         '<td class="text-right">' + U.money(u.wallet_balance) + '</td>' +
-        '<td class="text-right whitespace-nowrap">' +
-          '<button class="btn btn-secondary btn-sm" data-edit="' + u.user_id + '">Edit</button> ' +
-          (u.role === 'CUSTOMER' || {{ 'true' if user.role == 'SUPER_ADMIN' else 'false' }} ? '<button class="btn btn-secondary btn-sm" data-wallet="' + u.user_id + '">Wallet</button> ' : '') +
-          '<button class="btn btn-secondary btn-sm" data-status="' + u.user_id + '" data-status-to="' + (u.account_status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE') + '">' + (u.account_status === 'ACTIVE' ? 'Block' : 'Activate') + '</button> ' +
+        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+          '<button class="btn btn-secondary btn-sm" data-edit="' + u.user_id + '">Edit</button>' +
+          (u.role === 'CUSTOMER' || {{ 'true' if user.role == 'SUPER_ADMIN' else 'false' }} ? '<button class="btn btn-secondary btn-sm" data-wallet="' + u.user_id + '">Wallet</button>' : '') +
+          '<button class="btn btn-secondary btn-sm" data-status="' + u.user_id + '" data-status-to="' + (u.account_status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE') + '">' + (u.account_status === 'ACTIVE' ? 'Block' : 'Activate') + '</button>' +
           (u.account_status === 'ACTIVE' ? '<button class="btn btn-danger btn-sm" data-deactivate="' + u.user_id + '">Deactivate</button>' : '') +
-        '</td></tr>';
+        '</div></td></tr>';
     }).join('') : U.emptyRow(7, 'No users match these filters.');
   }
 

@@ -84,14 +84,14 @@
           '<td class="text-right">' + f.total_slots + '</td>' +
           '<td class="text-right">' + f.available_slots + '</td>' +
           '<td class="text-right">' + f.occupied_slots + '</td>' +
-          '<td class="text-right whitespace-nowrap">' +
+          '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
             '<select class="select" data-floor-status="' + f.floor_id + '" style="min-width:130px;display:inline-block" aria-label="Floor status">' +
               ['OPEN', 'CLOSED', 'MAINTENANCE', 'INACTIVE'].map(function (s) {
                 return '<option value="' + s + '"' + (s === f.floor_status ? ' selected' : '') + '>' + s + '</option>';
               }).join('') +
-            '</select> ' +
+            '</select>' +
             (f.floor_status !== 'INACTIVE' ? '<button class="btn btn-danger btn-sm" data-floor-off="' + f.floor_id + '">Deactivate</button>' : '') +
-          '</td></tr>';
+          '</div></td></tr>';
       }).join('') : U.emptyRow(6, 'No floors configured. Add the first floor to start.');
 
       var sel = document.getElementById('floorSelect');
@@ -131,15 +131,15 @@
           '<td>' + U.esc(s.vehicle_type) + '</td>' +
           '<td><span class="badge badge-slate">' + U.esc(s.control_status) + '</span></td>' +
           '<td>' + U.statusBadge(s.status) + '</td>' +
-          '<td class="text-right whitespace-nowrap">' +
+          '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
             (s.status === 'OCCUPIED'
               ? '<span class="text-xs text-amber-700">Vehicle inside</span>'
               : '<select class="select" data-slot-status="' + s.slot_id + '" style="min-width:140px;display:inline-block" aria-label="Slot state">' +
                   '<option value="">' + U.esc(s.control_status) + '</option>' +
                   options.map(function (o) { return '<option value="' + o + '">→ ' + o + '</option>'; }).join('') +
-                '</select> ' +
+                '</select>' +
                 '<button class="btn btn-danger btn-sm" data-slot-off="' + s.slot_id + '">Remove</button>') +
-          '</td></tr>';
+          '</div></td></tr>';
       }).join('') : U.emptyRow(5, 'This floor has no slots yet.');
     } catch (err) {
       document.getElementById('slotRows').innerHTML = U.emptyRow(5, err.message);

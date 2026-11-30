@@ -58,3 +58,31 @@ def test_all_authenticated_pages_have_no_accessibility_violations(base_url, brow
                     f"({len(violation['nodes'])} nodes)")
         context.close()
     assert not failures, "axe violations:\n" + "\n".join(failures)
+
+
+def test_open_dialogs_have_no_accessibility_violations(base_url, browser):
+    axe = Axe()
+    failures = []
+    cases = (
+        ("cust1", "/bookings/my"),
+        ("admin1", "/admin/customers"),
+        ("admin1", "/admin/master"),
+        ("superadmin", "/super-admin/infrastructure"),
+        ("superadmin", "/super-admin/system"),
+    )
+    for username, path in cases:
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = context.new_page()
+        sign_in(page, base_url, username)
+        page.goto(base_url + path)
+        _violations(axe, page)
+        ids = page.locator("dialog").evaluate_all("els => els.map(e => e.id).filter(Boolean)")
+        for dialog_id in ids:
+            page.evaluate("id => document.getElementById(id).showModal()", dialog_id)
+            for violation in _violations(axe, page):
+                failures.append(
+                    f"{username} {path} #{dialog_id}: [{violation['impact']}] "
+                    f"{violation['id']} ({len(violation['nodes'])} nodes)")
+            page.evaluate("id => document.getElementById(id).close()", dialog_id)
+        context.close()
+    assert not failures, "open-dialog axe violations:\n" + "\n".join(failures)

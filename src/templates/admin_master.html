@@ -74,7 +74,11 @@
           '<td class="text-right">' + U.money(t.overstay_rate) + '</td>' +
           '<td>' + U.statusBadge(t.is_active ? 'ACTIVE' : 'INACTIVE') + '</td></tr>';
       }).join('') : U.emptyRow(4, 'No vehicle types configured.');
-    } catch (err) { U.toast(err.message, 'error'); }
+    } catch (err) {
+      document.getElementById('typeRows').innerHTML =
+        U.emptyRow(4, 'Unable to load vehicle types: ' + err.message);
+      U.toast(err.message, 'error');
+    }
   }
 
   function renderRules() {
@@ -85,10 +89,10 @@
         '<td class="text-right">' + U.esc(r.refund_percent) + '%</td>' +
         '<td class="text-right">' + U.esc(r.penalty_percent) + '%</td>' +
         '<td>' + U.statusBadge(r.is_active ? 'ACTIVE' : 'INACTIVE') + '</td>' +
-        '<td class="text-right whitespace-nowrap">' +
-          '<button class="btn btn-secondary btn-sm" data-edit="' + r.rule_id + '">Edit</button> ' +
+        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+          '<button class="btn btn-secondary btn-sm" data-edit="' + r.rule_id + '">Edit</button>' +
           (r.is_active ? '<button class="btn btn-danger btn-sm" data-off="' + r.rule_id + '">Deactivate</button>' : '') +
-        '</td></tr>';
+        '</div></td></tr>';
     }).join('') : U.emptyRow(6, 'No cancellation rules configured. Refunds fall back to zero.');
   }
 

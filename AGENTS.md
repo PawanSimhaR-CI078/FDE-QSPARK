@@ -114,8 +114,8 @@ Stack in use: Jinja2 templates, compiled Tailwind CSS (standalone binary; no CDN
 .\.venv\Scripts\python.exe -m pytest tests/test_financial.py -q   # atomicity, duplicates, reconciliation
 .\.venv\Scripts\python.exe -m pytest tests/test_booking_safety.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_qr_flow.py -q
-.\.venv\Scripts\python.exe -m pytest tests/test_frontend.py -q
-.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q      # Playwright, temp DB, port 5099
+.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q # audit regressions: escaping, touch, error states, tokens
+.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q      # Playwright, fake-ORDS live server, port 5099
 .\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q     # axe-core, every page, port 5096
 .\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q # Chromium/Firefox/WebKit, port 5095
 ```

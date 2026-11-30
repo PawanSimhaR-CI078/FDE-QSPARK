@@ -108,7 +108,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] Deployment, backup and restore guide (`markdown/deployment.md`); `requirements.txt` and `.env.example` updated.
 - [x] **Password rotation for exposed privileged accounts** (`admin1` ADMIN and `superadmin` SUPER_ADMIN): old credentials rejected, new credentials verified; customer accounts unaffected; audit events recorded; schema unchanged.
 - [x] QR scanner camera lifecycle: preview independent of QR-decoder availability, `BarcodeDetector` feature-detected, per-error camera messages, tracks stopped on exit (`src/templates/qr_scan.html`).
-- [x] Frontend DOM wiring guard: `tests/test_frontend_wiring.py` fails if an inline script references an element the page never renders (26 tests).
+- [x] Historical DOM-wiring guard item resolved: `tests/test_frontend_wiring.py` is absent in this checkout. Browser suites render all authenticated pages and `tests/test_frontend_audit.py` keeps the surviving static checks.
 - [ ] Physical QR scanning on a real camera device — input method not confirmed by the user. Live scan on 27 Nov 2026 produced `ENTRY granted` and `OCCUPIED` for `QSP-20261127-072104932009-613DE730` (slot B1-12); whether the camera decoder or manual reference was used is unrecorded, and the EXIT scan is not yet verified.
 - [x] Q8 QR decoder scope confirmed 27 Nov 2026 (user-delegated): keep native `BarcodeDetector` → local `jsQR` → manual reference chain already in the code. Docs corrected, no code change.
 - [ ] Safari/real mobile browser verification — not performed (WebKit only).
@@ -120,7 +120,7 @@ Legend: `[x]` implemented and verified by the command in `test-results.md`; `[~]
 - [x] `GET /landing` route + `src/templates/landing.html`; `GET /` redirects there for signed-out visitors.
 - [x] Sign-in links resolve to the real `login_page` endpoint (the page 500s otherwise).
 - [x] Landing stylesheet added to `src/static/css/app.css` (hero, floating nav, features, value proposition, timeline, architecture, roles, tech stack, FAQ, final CTA, mobile menu dialog).
-- [x] Every class used by `landing.html` resolves to a rule — enforced by `tests/test_frontend_wiring.py`.
+- [x] Historical class-resolution item resolved: `tests/test_frontend_wiring.py` is absent. `tests/test_frontend_audit.py` now asserts no inline hex colours and no deleted dead classes.
 - [x] Hero image note resolved: it was stale. `landing.html` uses `videos/Landing.webm` plus the existing `logo-dark.webp`, `logo-light.webp` and `QR-LandingPage.webp`; all referenced assets are present. No `parking-hero.webp` reference exists.
 - [x] Landing page included in the axe-core audit and responsive overflow check; both pass (`tests/test_a11y.py`, `tests/test_browsers.py`).
 

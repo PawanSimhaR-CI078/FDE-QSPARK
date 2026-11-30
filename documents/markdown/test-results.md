@@ -12,9 +12,7 @@ Only commands actually executed (Windows, `.\.venv\Scripts\python.exe`) are reco
 | `.\.venv\Scripts\python.exe -m pytest tests/test_booking_safety.py -q` | **9 passed** (31 s) |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_system.py -q` | **38 passed** (2 min 10 s) |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_qr_flow.py -q` | **9 passed** (27 s) |
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend.py -q` | **32 passed** (1 min 43 s) |
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_wiring.py -q` | **28 passed** (3 min 20 s) — new suite, see below |
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend.py tests/test_frontend_wiring.py -q` | **58 passed** (2 min 53 s) |
+| ~~`tests/test_frontend.py`~~ | Historical claim only — file is absent in this checkout; see 30 Nov 2026 section below |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q` | **4 passed** (24 s) |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q` | **3 passed** (1 min 03 s) — Chromium, Firefox, WebKit |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q` | **skipped** in this environment — no Playwright browser binaries installed; not a test failure |
@@ -71,7 +69,7 @@ Not yet verified: full money-flow write vertical through Flask (hold → confirm
 | Command | Result |
 |---|---|
 | `.\.venv\Scripts\python.exe -m pytest -q` | 74 passed (4 min 07 s) |
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend.py -q` | 32 passed |
+| ~~`tests/test_frontend.py`~~ | Historical claim only — file is absent in this checkout |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q` | 4 passed |
 
 The 74-test baseline is unchanged behaviourally; all of those tests still pass. The suite grew because of the new security, financial, allocation, QR, accessibility and cross-browser files.
@@ -79,12 +77,12 @@ The 74-test baseline is unchanged behaviourally; all of those tests still pass. 
 ## Suites
 
 - `tests/test_system.py` + existing backend modules — schema (11 tables, mandatory audit columns), auth, booking, wallet, QR/events, reports, system toggle.
-- `tests/test_frontend.py` — page routes per role, anonymous redirects, 403 on wrong role, static assets, HTML 404, profile PATCH validation, admin contracts, occupancy live state, Super Admin analytics/DB whitelist (no `password_hash`)/CRUD/system/CSV (32 tests).
+- ~~`tests/test_frontend.py`~~ — historical description only; the file is absent in this checkout. Frontend route contracts are covered by the full suite and the browser suites; audit regressions live in `tests/test_frontend_audit.py`.
 - `tests/test_security.py` — CSRF missing/invalid/valid on login, hold, Admin slot PATCH and Super Admin floor POST; HTML logout form token; GET needs no token; security headers; cookie flags; `MAX_CONTENT_LENGTH`; production `SECRET_KEY` guard; no CDN reference and compiled CSS served (13 tests).
 - `tests/test_financial.py` — balanced ledger/revenue postings; rollback when the Super Admin credit fails mid-transaction; insufficient funds leaves `HELD`; duplicate confirm charges once; overtime charged once and completes the booking; unaffordable overtime blocks exit without charging; concurrent confirms produce one `200` and one `409`; concurrent adjustments lose no updates; reconciliation invariants after mixed activity (9 tests).
 - `tests/test_booking_safety.py` — inactive floor/slot, `ADMIN_RESERVED`, maintenance rejected at hold; confirm revalidates closed floor, out-of-service slot and overlapping bookings; active session cannot be cancelled; occupied slot cannot be released by Admin or re-stated by Super Admin; overlapping holds serialise to one `201` (9 tests).
 - `tests/test_qr_flow.py` — unauthenticated scan, unknown reference, HELD/cancelled/expired booking rejected, foreign customer 403, second scan = EXIT, third = 409 with no extra ledger rows, slot returns to `ACTIVE`, QR generation only for confirmed bookings (9 tests).
-- `tests/test_frontend_wiring.py` — parses the rendered HTML of all 18 authenticated pages and asserts every `getElementById()` target in the inline scripts exists in the page; scans every template for `class` attributes and asserts each class resolves to a rule in `app.css` or the compiled Tailwind output; QR scanner checks that the log panel is rendered, that `log()` is null-guarded and mirrors to `console.log`, that `BarcodeDetector` is feature-detected with `typeof window.BarcodeDetector === 'function'` before construction, that the preview is wired to the stream before the decoder is set up, that the stream is never stopped because of a missing decoder, that the manual reference form is intact, and that `NotAllowedError` / `NotFoundError` / `NotReadableError` are each handled; asserts the landing-page stylesheet layer is present (28 tests).
+- ~~`tests/test_frontend_wiring.py`~~ — historical description only; the file is absent in this checkout. `tests/test_frontend_audit.py` now enforces the surviving audit invariants: escaped interpolations, no inline hex colours, no dead classes, touch-target sizing, explicit error states and step-up dialog submit.
 - `tests/test_a11y.py` — axe-core on all 18 authenticated pages (Customer, Admin, Super Admin); asserts zero violations.
 - `tests/test_browsers.py` — Chromium, Firefox and WebKit: login for all three roles, dashboard title, booking vehicle picker, 320 px and 1440 px `/dashboard` with ≤1 px horizontal overflow, no uncaught page errors.
 - `tests/test_e2e.py` — full browser workflows on Chromium: customer booking → wallet → cancel; Admin walk-in/slot/QR/analytics; Super Admin admin+wallet+floor+CSV+DB view+system toggle; responsive admin table.
@@ -111,14 +109,14 @@ Initial axe audit found serious `color-contrast` on `.page-subtitle`, `link-in-t
 
 ## Refresh notes (15 Nov 2026)
 
-No automated test suite exists in the repository (`tests/` directory is absent), so no pytest runs were executed during this refresh. The changes in this refresh (slot hover tooltip, floor status bars, analytics heat maps, donut/line charts, revenue report fix, comprehensive DB/API reference) were verified manually via browser inspection against the running dev server (`http://127.0.0.1:5000`) and via the Flask test client for endpoint responses. DB integrity check (`PRAGMA integrity_check`) returned `ok` and `PRAGMA foreign_key_check` returned no violations.
+Historical note (15 Nov 2026): at that time no automated test suite existed in the repository (`tests/` directory was absent), so no pytest runs were executed during that refresh. The changes in that refresh (slot hover tooltip, floor status bars, analytics heat maps, donut/line charts, revenue report fix, comprehensive DB/API reference) were verified manually via browser inspection against the running dev server (`http://127.0.0.1:5000`) and via the Flask test client for endpoint responses. DB integrity check (`PRAGMA integrity_check`) returned `ok` and `PRAGMA foreign_key_check` returned no violations. Automated suites were added later; see the 30 Nov 2026 frontend-audit section below.
 
 ---
 
 ## Page-access RBAC (17 Nov 2026)
 
-No pytest suite exists in the repository (`tests/` is absent), so verification used a purpose-written
-self-check plus a live server smoke test. Both were executed.
+Historical note (17 Nov 2026): at that time no pytest suite existed in the repository (`tests/` was absent), so verification used a purpose-written
+self-check plus a live server smoke test. Both were executed. Automated suites were added later; see the 30 Nov 2026 frontend-audit section below.
 
 | Command | Result |
 |---|---|
@@ -186,7 +184,7 @@ list once the handler was corrected. Two separate defects:
 1. The deployed handler for pi/admin/slots was bound to qspark_r_floors. Re-running
    `oracle/08b_ords_reads.sql` restored the qspark_r_slots binding.
 2. qspark_json(CLOB) passed the whole body to HTP.p, which raises ORA-06502 above ~32 KB and
-   surfaces as an ORDS user-defined resource error (555). The loor_id=1 filter (64 rows) fitted
+   surfaces as an ORDS user-defined resource error (555). The loor_id=1 filter (64 rows) fitted
    under the limit, so it hid the bug. oracle/08a_ords_helpers.sql now writes the CLOB in 32000-byte
    chunks with DBMS_LOB.SUBSTR; this affects every list endpoint, not just slots.
 
@@ -350,7 +348,7 @@ downloaded status pill uses a drawn check glyph.
 | `QSTicket.download` PNG | `QSP-UX-CHECK.png`, 110,308 bytes, completed, 0 console errors |
 | Jinja parse (base, landing, booking, confirm, my_bookings) | PASS |
 
-Not verified: automatic screen-brightness boost (no browser API); actual gate scanner readability of the enlarged QR; no automated test suite exists in this checkout.
+Not verified: automatic screen-brightness boost (no browser API); actual gate scanner readability of the enlarged QR. At the time of that check no automated suite existed in this checkout; suites were added later (see 30 Nov 2026 frontend-audit section).
 
 ## OIC INT07 multiverb endpoint (23 Nov 2026, manual Postman + SQL Developer)
 
@@ -950,3 +948,27 @@ At 320px, the Super Admin → Admins & users action buttons were emitted as adja
 | `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k admin_users_actions_and_email_fit` (red) | `3 failed, 21 deselected in 17.31s` (`minGap` 0 in all three engines) |
 | `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k admin_users_actions_and_email_fit` (green) | `3 passed, 21 deselected in 11.65s` |
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `212 passed in 188.31s (0:03:08)` |
+
+## Frontend audit execution (30 Nov 2026)
+
+All four approved chunks were implemented in place. Focused regressions were written first (RED), then the production templates/CSS were changed (GREEN). `tests/test_frontend.py` and `tests/test_frontend_wiring.py` do not exist in this checkout, so their historical claims above are struck through; the surviving audit regressions live in `tests/test_frontend_audit.py`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line` | **31 passed in 48.20s** |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_a11y.py -q --tb=line` | **3 passed in 68.68s** (18 pages plus open-dialog scan) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q --tb=line` | **7 passed in 17.33s** |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q --tb=line` | **24 passed in 480.69s** (Chromium, Firefox, WebKit) |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line` | **244 passed in 596.22s (0:09:56)** |
+
+### Login background follow-up (30 Nov 2026)
+
+`images/Login.png` replaced the old login gradient. No Tailwind rebuild was needed because no Tailwind utility class changed; the background rule and `.login-status` live in `app.css`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py tests/test_a11y.py tests/test_e2e.py -q --tb=line` | **41 passed in 134.92s (0:02:14)** |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | **244 passed in 253.52s (0:04:13)** |
+| Live server check after restart | `curl http://localhost:5000/login` → `HTTP_STATUS=200`; `Login.png` → `200`; computed `.login-page` background → `url("http://127.0.0.1:5000/static/images/Login.png")`, `cover`, `50% 50%`; `.login-status` → `rgb(255, 255, 255)`; preload present; page errors `[]` |
+
+Not verified: physical camera QR scanning, actual wallet movement, iPhone Safari, Android Chrome, human-eye ticket sign-off, real ORDS credentials/data, and the OIC INT01 fault handler. WebKit is not Safari. Chunk 3 added seeded rows plus forced 502 responses to `tests/browser_support.py`, explicit component error states to five templates, an open-dialog axe scan, and a step-up dialog Enter-submit regression; booking-slider cross-engine parametrization already existed in `tests/test_booking_slider.py`.

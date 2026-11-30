@@ -89,10 +89,10 @@
         '<td class="whitespace-nowrap text-xs">' + U.dateTime(b.booked_from) + '<br><span class="text-muted">→ ' + U.dateTime(b.booked_until) + '</span></td>' +
         '<td>' + U.statusBadge(b.booking_status) + '</td>' +
         '<td class="text-right">' + U.money(b.estimated_amount) + '</td>' +
-        '<td class="text-right whitespace-nowrap">' +
-          '<button class="btn btn-secondary btn-sm" data-detail="' + U.esc(b.booking_reference) + '">Details</button> ' +
+        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+          '<button class="btn btn-secondary btn-sm" data-detail="' + U.esc(b.booking_reference) + '">Details</button>' +
           (canCancel(b) ? '<button class="btn btn-danger btn-sm" data-cancel="' + U.esc(b.booking_reference) + '">Cancel</button>' : '') +
-        '</td></tr>';
+        '</div></td></tr>';
     }).join('');
   }
 
