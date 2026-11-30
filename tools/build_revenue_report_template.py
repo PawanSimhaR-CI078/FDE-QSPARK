@@ -2,8 +2,12 @@
 
 from pathlib import Path
 
+from lxml import etree
 from docx import Document
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.opc.packuri import PackURI
+from docx.opc.part import Part
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -84,6 +88,9 @@ def _table(doc, headers, widths=None, aligns=None):
     table = doc.add_table(rows=1, cols=len(headers))
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
+    if widths:
+        for column, width in zip(table.columns, widths):
+            column.width = Inches(width)
     _borders(table)
     for index, (cell, header) in enumerate(zip(table.rows[0].cells, headers)):
         _shade(cell, ACCENT)
@@ -135,8 +142,48 @@ def _kpi_cells(table, items):
         _paragraph(cell, value, size=17, bold=True, color=ACCENT, after=0)
 
 
+def _embed_inter(doc):
+    """Embed Inter so Word renders it even where the font is not installed."""
+    fonts = ROOT / "src" / "static" / "fonts"
+    font_table = next(p for p in doc.part.package.parts
+                      if str(p.partname) == "/word/fontTable.xml")
+    root = etree.fromstring(font_table.blob)
+    element = etree.SubElement(root, qn("w:font"))
+    element.set(qn("w:name"), FONT)
+    for filename, tag in (("Inter-Regular.ttf", "embedRegular"),
+                          ("Inter-SemiBold.ttf", "embedBold")):
+        part = Part(PackURI("/word/fonts/" + filename), "application/x-font-ttf",
+                    (fonts / filename).read_bytes(), doc.part.package)
+        rid = font_table.relate_to(part, RT.FONT)
+        embed = etree.SubElement(element, qn("w:" + tag))
+        embed.set(qn("r:id"), rid)
+    font_table._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8",
+                                      standalone=True)
+    settings = next(p for p in doc.part.package.parts
+                    if str(p.partname) == "/word/settings.xml")
+    config = etree.fromstring(settings.blob)
+    config.append(etree.Element(qn("w:embedTrueTypeFonts")))
+    settings._blob = etree.tostring(config, xml_declaration=True, encoding="UTF-8",
+                                    standalone=True)
+
+
+def _sans_theme(doc):
+    """Word substitutes the theme font when Inter is absent; keep that fallback sans."""
+    import re
+    for rel in doc.part.rels.values():
+        if "theme" not in rel.reltype:
+            continue
+        part = rel.target_part
+        theme = re.sub(
+            r'(<a:(?:majorFont|minorFont)>.*?<a:latin typeface=")[^"]+(")',
+            r"\g<1>Arial\g<2>", part.blob.decode("utf-8"), count=2, flags=re.S)
+        part._blob = theme.encode("utf-8")
+
+
 def build():
     doc = Document()
+    _sans_theme(doc)
+    _embed_inter(doc)
     section = doc.sections[0]
     section.top_margin = Inches(0.55)
     section.bottom_margin = Inches(0.55)
