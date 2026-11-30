@@ -427,7 +427,9 @@ Every page route below requires a signed-in session. Unknown roles receive `erro
 | `/super-admin/analytics` | `super_admin_analytics.html` | SUPER_ADMIN |
 | `/super-admin/system` | `super_admin_system.html` | SUPER_ADMIN |
 
-`GET /health` and `GET /` (redirect to `/landing` when signed out, `/dashboard` when signed in) are also public. HTML 404/500/400 render `error.html`; API paths receive JSON errors.
+`GET /health` and `GET /` (redirect to `/landing` when signed out, or to the first enabled RBAC landing path when signed in) are also public. With the current landing order that server fallback is `/booking` when Booking is enabled; the login form's AJAX handler separately sends CUSTOMER to `/dashboard`, ADMIN to `/admin/dashboard` and SUPER_ADMIN to `/super-admin/dashboard`. HTML 404/500/400 render `error.html`; API paths receive JSON errors.
+
+**Requested post-login change (not yet implemented):** every role should land on `/dashboard`, whose heading already renders `Welcome back, <name>`. Design: `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`. Do not treat this paragraph as the current contract until the code and tests are updated.
 
 ## HTTP status codes used
 - 200 OK, 201 Created, 400 Bad Request (validation or CSRF), 401 Unauthenticated, 402 Payment Required,

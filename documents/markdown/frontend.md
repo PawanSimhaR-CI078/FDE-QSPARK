@@ -63,6 +63,8 @@ video-hero/about/contact/footer additions (`.hero-video-section`, `.hero-video`,
 `.footer-*`, `.reveal`). Tailwind utilities handle layout only (grid/flex/spacing).
 Never introduce raw hex colours in templates; use the tokens. The login page uses `images/Login.webp` as a full-viewport background through `.login-page` in `app.css`; `login.html` preloads the image and `.login-status` keeps the status line readable over the darker lower area. Signed-in pages inherit the same image through `body.app-page` with a light canvas overlay; `background-attachment` is `fixed` on desktop and `scroll` at 768px and below.
 
+Current login success redirect is role-based in `login.html`: `/dashboard` for CUSTOMER, `/admin/dashboard` for ADMIN and `/super-admin/dashboard` for SUPER_ADMIN. Requested but not yet implemented: all roles should navigate to `/dashboard`, which already shows `Welcome back, <name>`; see `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`.
+
 **Typography.** One family everywhere: Plus Jakarta Sans (body and headings) with
 JetBrains Mono for codes, slot numbers and `.mono`. The family is referenced only
 through `--font-sans`, `--font-heading` and `--font-mono` in `:root`, and fetched by the
