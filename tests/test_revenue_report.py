@@ -206,7 +206,43 @@ def test_generate_revenue_report_uses_one_filtered_dataset_and_verified_metrics(
     assert len(document.inline_shapes) == 1
 
     xml = document.part.blob.decode("utf-8")
-    assert xml.count('w:type="page"') >= 2
+    assert xml.count('w:type="page"') == 1
+
+
+def test_docx_uses_branded_header_logo_and_one_body_chart(populated_report_client):
+    payload, _ = _generator()(
+        "2026-11-01", "2026-11-30", client=populated_report_client)
+    document = Document(BytesIO(payload))
+
+    header_xml = document.sections[0].header.part.blob.decode("utf-8")
+    footer_xml = document.sections[0].footer.part.blob.decode("utf-8")
+    assert "a:blip" in header_xml, "QSPARK logo missing from DOCX header"
+    assert "Revenue Collection Report" in document.sections[0].header.paragraphs[0].text \
+        or "Revenue Collection Report" in header_xml
+    assert "PAGE" in footer_xml, "footer page-number field missing"
+    assert len(document.inline_shapes) == 1, "body must contain only the daily chart"
+
+
+def test_docx_layout_has_one_page_break_and_redesigned_labels(populated_report_client):
+    payload, _ = _generator()(client=populated_report_client)
+    document = Document(BytesIO(payload))
+    text = docx_text(document)
+
+    for expected in (
+        "Gross Collections", "Refund Reversals", "Net Revenue", "Completed Bookings",
+        "Other statuses", "Bookings with collections", "Collected amount",
+        "Highest collection day", "Highest net revenue floor",
+        "Most-used vehicle type", "Highest floor contribution",
+        "Management observations",
+    ):
+        assert expected in text, expected
+    assert document.part.blob.decode("utf-8").count('w:type="page"') == 1
+
+
+def _generator():
+    module = __import__("src.services.report_generator",
+                        fromlist=["generate_revenue_report"])
+    return module.generate_revenue_report
 
 
 def test_generate_revenue_report_handles_empty_data_gracefully():

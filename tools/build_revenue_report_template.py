@@ -3,107 +3,246 @@
 from pathlib import Path
 
 from docx import Document
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "src" / "templates" / "revenue_report_template.docx"
 
+ACCENT = "2563EB"
+NAVY = "1E293B"
+BODY = "475569"
+PALE_BLUE = "EFF6FF"
+PALE_GRAY = "F8FAFC"
+BORDER = "D8E0EA"
+FONT = "Inter"
 
-def add_dynamic_table(doc, headers, variable, columns):
+
+def _font(run, size, bold=False, color=BODY):
+    run.font.name = FONT
+    run.font.size = Pt(size)
+    run.font.bold = bold
+    run.font.color.rgb = RGBColor.from_string(color)
+    rpr = run._element.get_or_add_rPr()
+    rfonts = rpr.rFonts
+    if rfonts is None:
+        rfonts = OxmlElement("w:rFonts")
+        rpr.insert(0, rfonts)
+    for attr in ("ascii", "hAnsi", "eastAsia"):
+        rfonts.set(qn(f"w:{attr}"), FONT)
+    rfonts.set(qn("w:cs"), "Arial")
+
+
+def _paragraph(container, text="", size=9.5, bold=False, color=BODY,
+               align=None, after=4, before=0):
+    paragraph = container.add_paragraph()
+    if text:
+        _font(paragraph.add_run(text), size, bold, color)
+    paragraph.paragraph_format.space_after = Pt(after)
+    paragraph.paragraph_format.space_before = Pt(before)
+    paragraph.paragraph_format.line_spacing = 1.05
+    if align is not None:
+        paragraph.alignment = align
+    return paragraph
+
+
+def _cell_text(cell, text, size=8.5, bold=False, color=BODY, align=None):
+    paragraph = cell.paragraphs[0]
+    paragraph.text = ""
+    _font(paragraph.add_run(text), size, bold, color)
+    paragraph.paragraph_format.space_after = Pt(1)
+    if align is not None:
+        paragraph.alignment = align
+    cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+
+
+def _shade(cell, fill):
+    tcpr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), fill)
+    tcpr.append(shd)
+
+
+def _borders(table):
+    tblpr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        element = OxmlElement(f"w:{edge}")
+        element.set(qn("w:val"), "single" if edge in ("top", "bottom", "insideH") else "nil")
+        element.set(qn("w:sz"), "4")
+        element.set(qn("w:color"), BORDER)
+        borders.append(element)
+    tblpr.append(borders)
+
+
+def _table(doc, headers, widths=None, aligns=None):
     table = doc.add_table(rows=1, cols=len(headers))
-    table.style = "Light Grid Accent 1"
-    for cell, header in zip(table.rows[0].cells, headers):
-        cell.text = header
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    _borders(table)
+    for index, (cell, header) in enumerate(zip(table.rows[0].cells, headers)):
+        _shade(cell, ACCENT)
+        _cell_text(cell, header, size=8.5, bold=True, color="FFFFFF",
+                   align=(aligns[index] if aligns else None))
+        if widths:
+            cell.width = Inches(widths[index])
+    return table
 
-    start = table.add_row().cells
-    start[0].text = "{%tr for r in " + variable + " %}"
+
+def add_dynamic_table(doc, headers, variable, columns, widths=None, aligns=None):
+    table = _table(doc, headers, widths, aligns)
+    tag_row = table.add_row().cells
+    tag_row[0].text = "{%tr for r in " + variable + " %}"
     body = table.add_row().cells
-    for cell, key in zip(body, columns):
-        cell.text = "{{r." + key + "}}"
+    for index, (cell, key) in enumerate(zip(body, columns)):
+        _cell_text(cell, "{{r." + key + "}}", align=(aligns[index] if aligns else None))
+        if widths:
+            cell.width = Inches(widths[index])
+        if index % 2:
+            _shade(cell, PALE_GRAY)
     table.add_row().cells[0].text = "{%tr endfor %}"
     return table
+
+
+def _field(paragraph, instruction):
+    run = paragraph.add_run()
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = f" {instruction} "
+    separate = OxmlElement("w:fldChar")
+    separate.set(qn("w:fldCharType"), "separate")
+    placeholder = OxmlElement("w:t")
+    placeholder.text = "1"
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    for element in (begin, instr, separate, placeholder, end):
+        run._r.append(element)
+    _font(run, 8, color=BODY)
+
+
+def _kpi_cells(table, items):
+    for cell, (label, value) in zip(table._cells, items):
+        _shade(cell, PALE_BLUE)
+        cell.text = ""
+        _paragraph(cell, label, size=8, bold=True, color=BODY, after=2)
+        _paragraph(cell, value, size=17, bold=True, color=ACCENT, after=0)
 
 
 def build():
     doc = Document()
     section = doc.sections[0]
-    section.header.paragraphs[0].text = "QSPARK · Revenue Collection Report"
-    section.footer.paragraphs[0].text = "QSPARK confidential · Generated from ORDS data"
+    section.top_margin = Inches(0.55)
+    section.bottom_margin = Inches(0.55)
+    section.left_margin = Inches(0.7)
+    section.right_margin = Inches(0.7)
 
-    title = doc.add_paragraph("QSPARK Revenue Collection Report", style="Title")
-    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    period = doc.add_paragraph("{{report_period}}")
-    period.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    meta = doc.add_paragraph("Generated {{generated_at}} by {{generated_by}}")
-    meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    normal = doc.styles["Normal"]
+    normal.font.name = FONT
+    normal.font.size = Pt(9.5)
+    normal.font.color.rgb = RGBColor.from_string(BODY)
 
-    doc.add_heading("1. Executive summary", level=1)
-    kpi = doc.add_table(rows=1, cols=2)
-    kpi.style = "Light List Accent 1"
-    kpi.cell(0, 0).text = "Metric"
-    kpi.cell(0, 1).text = "Value"
-    for label, value in (
-        ("Gross collections", "{{gross_revenue}}"),
-        ("Refund reversals", "{{total_refunds}}"),
-        ("Net revenue", "{{net_revenue}}"),
-        ("Average per completed booking", "{{avg_revenue_per_booking}}"),
-    ):
-        row = kpi.add_row().cells
-        row[0].text = label
-        row[1].text = value
-    doc.add_paragraph("{{executive_summary}}")
+    header = section.header.paragraphs[0]
+    header.text = ""
+    header.add_run("{{header_logo}}")
+    header.add_run("\t")
+    _font(header.add_run("QSPARK  |  Revenue Collection Report"), 9, bold=True, color=NAVY)
+    header.paragraph_format.space_after = Pt(0)
 
-    doc.add_page_break()
-    doc.add_heading("2. Booking and collection breakdown", level=1)
+    footer = section.footer.paragraphs[0]
+    footer.text = ""
+    _font(footer.add_run("QSPARK confidential · Generated from ORDS data    Page "),
+          8, color=BODY)
+    _field(footer, "PAGE")
+    _font(footer.add_run(" of "), 8, color=BODY)
+    _field(footer, "NUMPAGES")
 
-    doc.add_heading("Booking status", level=2)
-    stats = doc.add_table(rows=1, cols=2)
-    stats.style = "Light List Accent 1"
-    stats.cell(0, 0).text = "Status"
-    stats.cell(0, 1).text = "Bookings"
+    _paragraph(doc, "Revenue Collection Report", size=18, bold=True, color=NAVY,
+               align=WD_ALIGN_PARAGRAPH.LEFT, after=2, before=4)
+    _paragraph(doc, "{{report_period}}", size=10, bold=True, color=ACCENT, after=1)
+    _paragraph(doc, "Generated {{generated_at}} by {{generated_by}}", size=8, after=8)
+
+    _paragraph(doc, "1 · Revenue overview", size=12, bold=True, color=NAVY, after=4)
+    kpi = _table(doc, ["", ""], widths=[3.43, 3.43])
+    kpi.add_row()
+    _kpi_cells(kpi, [
+        ("Gross Collections", "{{gross_revenue}}"),
+        ("Refund Reversals", "{{total_refunds}}"),
+        ("Net Revenue", "{{net_revenue}}"),
+        ("Completed Bookings", "{{completed_bookings}}"),
+    ])
+    _paragraph(doc, "Average per completed booking: {{avg_revenue_per_booking}}",
+               size=8.5, after=8)
+
+    _paragraph(doc, "Booking status summary", size=10, bold=True, color=NAVY, after=3)
+    status = _table(doc, ["Status", "Bookings"], widths=[4.83, 2.03],
+                    aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT])
     for label, value in (
         ("Total bookings", "{{total_bookings}}"),
         ("Completed", "{{completed_bookings}}"),
         ("Cancelled", "{{cancelled_bookings}}"),
         ("Pending (HELD + CONFIRMED)", "{{pending_bookings}}"),
+        ("Other statuses", "{{other_bookings}}"),
     ):
-        row = stats.add_row().cells
-        row[0].text = label
-        row[1].text = value
+        cells = status.add_row().cells
+        _cell_text(cells[0], label)
+        _cell_text(cells[1], value, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
-    doc.add_heading("Collections by type", level=2)
+    _paragraph(doc, "Collections by type", size=10, bold=True, color=NAVY,
+               after=3, before=7)
     add_dynamic_table(
-        doc,
-        ["Collection type", "Count", "Amount"],
-        "collection_rows",
-        ["type", "count", "amount"],
+        doc, ["Collection type", "Count", "Amount"], "collection_rows",
+        ["type", "count", "amount"], widths=[3.63, 1.43, 1.8],
+        aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT],
     )
-
-    doc.add_heading("Revenue by floor (gross and net)", level=2)
-    add_dynamic_table(
-        doc,
-        ["Floor", "Bookings", "Gross", "Net"],
-        "floor_rows",
-        ["floor", "bookings", "gross", "net"],
-    )
-
-    doc.add_heading("Vehicle-type collection activity (gross)", level=2)
-    add_dynamic_table(
-        doc,
-        ["Vehicle type", "Collections", "Gross amount", "Bookings"],
-        "vehicle_rows",
-        ["type", "collections", "gross", "bookings"],
-    )
+    _paragraph(doc, "{{executive_summary}}", size=8.5, after=0, before=6)
 
     doc.add_page_break()
-    doc.add_heading("3. Daily trend and observations", level=1)
-    doc.add_paragraph("{{daily_chart}}")
-    doc.add_paragraph("{{highest_day}}")
-    doc.add_paragraph("{{highest_floor}}")
-    doc.add_paragraph("{{most_used_vehicle}}")
-    doc.add_paragraph("{{contribution_text}}")
-    doc.add_heading("Observations", level=2)
-    doc.add_paragraph("{{observations}}")
+
+    _paragraph(doc, "2 · Revenue analytics", size=12, bold=True, color=NAVY, after=4)
+
+    _paragraph(doc, "Floor-wise revenue", size=10, bold=True, color=NAVY, after=3)
+    add_dynamic_table(
+        doc, ["Floor", "{{column_labels.floor_bookings}}", "Gross", "Net"],
+        "floor_rows", ["floor", "bookings", "gross", "net"],
+        widths=[1.43, 2.03, 1.7, 1.7],
+        aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT,
+                WD_ALIGN_PARAGRAPH.RIGHT],
+    )
+
+    _paragraph(doc, "Vehicle-type collections", size=10, bold=True, color=NAVY,
+               after=3, before=7)
+    add_dynamic_table(
+        doc, ["Vehicle type", "{{column_labels.vehicle_amount}}", "Bookings"],
+        "vehicle_rows", ["type", "collected_amount", "bookings"],
+        widths=[3.03, 2.2, 1.63],
+        aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT],
+    )
+
+    _paragraph(doc, "Daily collections", size=10, bold=True, color=NAVY,
+               after=2, before=7)
+    _paragraph(doc, "{{daily_chart}}", align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
+
+    insights = _table(doc, ["", ""], widths=[3.43, 3.43])
+    insights.add_row()
+    for cell, index in zip(insights._cells, range(4)):
+        _shade(cell, PALE_BLUE)
+        cell.text = ""
+        _paragraph(cell, "{{insights[" + str(index) + "].label}}",
+                   size=8, bold=True, color=BODY, after=2)
+        _paragraph(cell, "{{insights[" + str(index) + "].value}}",
+                   size=12, bold=True, color=NAVY, after=0)
+
+    _paragraph(doc, "Management observations", size=10, bold=True, color=NAVY,
+               after=3, before=7)
+    _paragraph(doc, "{{observations}}", size=8.5, after=2)
+    _paragraph(doc, "{{contribution_text}}", size=8.5, after=0)
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     doc.save(OUTPUT)

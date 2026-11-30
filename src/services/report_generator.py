@@ -275,7 +275,9 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     template = DocxTemplate(_TEMPLATE)
     context = dict(data)
     context["daily_chart"] = InlineImage(
-        template, BytesIO(data["daily_chart_png"]), width=Inches(6.2))
+        template, BytesIO(data["daily_chart_png"]), width=Inches(6.6))
+    context["header_logo"] = InlineImage(
+        template, BytesIO(data["logo_png"]), width=Inches(1.5))
     context["observations"] = " ".join(data["observations"])
     template.render(context, jinja_env=Environment(autoescape=True))
     stream = BytesIO()
