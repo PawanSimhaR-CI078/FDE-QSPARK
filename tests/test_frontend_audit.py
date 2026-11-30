@@ -94,10 +94,12 @@ def test_admin_revenue_always_shows_grand_total(live, browser):
     page.close()
 
 
-def test_super_admin_analytics_exposes_docx_revenue_download():
+def test_super_admin_analytics_exposes_both_revenue_downloads():
     text = template("super_admin_analytics.html")
     assert 'data-download="/api/admin/reports/revenue-download"' in text
-    assert "Download DOCX" in text
+    assert 'data-download="/api/admin/reports/revenue-download.pdf"' in text
+    assert "Download Word (.docx)" in text
+    assert "Download PDF" in text
     assert "QS.download" in text
     assert "aria-busy" in text
 

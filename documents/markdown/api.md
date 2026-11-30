@@ -265,11 +265,13 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 - 200: `{revenue_summary:[{collection_type, count, total_amount}]}`
 
 ### GET /api/admin/reports/revenue-download
+### GET /api/admin/reports/revenue-download.pdf
 - Roles: SUPER_ADMIN
 - Query: `date_from, date_to` (`YYYY-MM-DD`, optional). Defaults to the current calendar month (first day to today). Malformed dates and reversed ranges return 400.
-- Builds a predefined three-page DOCX from the same ORDS-backed date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made.
-- 200: Word document attachment with MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
-- 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails.
+- Both formats are rendered from one shared, ORDS-backed dataset built with the same date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made. The report is two pages for normal data (a third is allowed only for genuine overflow).
+- 200 DOCX: MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
+- 200 PDF: MIME type `application/pdf`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.pdf`. Rendered locally with ReportLab and bundled Inter fonts; no external conversion service.
+- 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails or the PDF renderer cannot start.
 
 ### GET /api/admin/reports/occupancy-csv
 ### GET /api/admin/reports/revenue-csv

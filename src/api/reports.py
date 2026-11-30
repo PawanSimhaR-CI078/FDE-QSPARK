@@ -8,8 +8,10 @@ from flask import Blueprint, current_app, jsonify, make_response, request, send_
 from src.core.security import get_current_user, require_admin, require_role
 from src.services.ords import actor_from_session, ords_get, ords_response
 from src.services.report_generator import (
-    ReportDataError, generate_revenue_report, parse_report_dates,
+    ReportDataError, generate_revenue_pdf, generate_revenue_report,
+    parse_report_dates,
 )
+from src.services.pdf_report import ReportRenderError
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/api/admin/reports")
 
@@ -68,6 +70,34 @@ def revenue_download():
         io.BytesIO(payload),
         mimetype=("application/vnd.openxmlformats-officedocument"
                   ".wordprocessingml.document"),
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@reports_bp.get("/revenue-download.pdf")
+@require_role("SUPER_ADMIN")
+def revenue_download_pdf():
+    """Generate the same Revenue Collection Report as a PDF download."""
+    try:
+        date_from, date_to = parse_report_dates(
+            request.args.get("date_from"), request.args.get("date_to"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc), "code": 400}), 400
+
+    actor_user_id, actor_role = actor_from_session()
+    user = get_current_user() or {}
+    try:
+        payload, filename = generate_revenue_pdf(
+            date_from, date_to, actor_user_id=actor_user_id, actor_role=actor_role,
+            generated_by=user.get("full_name") or user.get("username") or "QSPARK",
+        )
+    except (ReportDataError, ReportRenderError) as exc:
+        return jsonify({"error": str(exc), "code": 502}), 502
+
+    return send_file(
+        io.BytesIO(payload),
+        mimetype="application/pdf",
         as_attachment=True,
         download_name=filename,
     )

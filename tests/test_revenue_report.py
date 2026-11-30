@@ -374,6 +374,60 @@ def test_revenue_download_returns_a_docx_attachment(client, login, configured_re
         assert call["params"]["actor_role"] == "SUPER_ADMIN"
 
 
+def test_revenue_pdf_download_returns_pdf_attachment(client, login, configured_report_ords):
+    login(client, username="Test Admin")
+
+    response = client.get(
+        "/api/admin/reports/revenue-download.pdf"
+        "?date_from=2026-11-01&date_to=2026-11-30")
+
+    assert response.status_code == 200
+    assert response.mimetype == "application/pdf"
+    assert "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.pdf" in response.headers[
+        "Content-Disposition"]
+    assert response.data.startswith(b"%PDF")
+    for call in configured_report_ords.calls:
+        assert call["params"]["date_from"] == "2026-11-01"
+        assert call["params"]["date_to"] == "2026-11-30"
+        assert call["params"]["actor_user_id"] == 1
+        assert call["params"]["actor_role"] == "SUPER_ADMIN"
+
+
+def test_revenue_pdf_download_rejects_invalid_dates(client, login, configured_report_ords):
+    login(client, username="Test Admin")
+    response = client.get(
+        "/api/admin/reports/revenue-download.pdf"
+        "?date_from=2026-12-01&date_to=2026-11-01")
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+    assert configured_report_ords.calls == []
+
+
+def test_revenue_pdf_download_requires_super_admin(client, login):
+    url = ("/api/admin/reports/revenue-download.pdf"
+           "?date_from=2026-11-01&date_to=2026-11-30")
+    assert client.get(url).status_code == 401
+    login(client, role="CUSTOMER", user_id=2, username="customer")
+    assert client.get(url).status_code == 403
+    login(client, role="ADMIN", user_id=3, username="admin")
+    assert client.get(url).status_code == 403
+
+
+def test_revenue_pdf_download_reports_render_failure(
+        client, login, configured_report_ords, monkeypatch):
+    from src.services.pdf_report import ReportRenderError
+    monkeypatch.setattr(
+        "src.api.reports.generate_revenue_pdf",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ReportRenderError("font boom")),
+    )
+    login(client, username="Test Admin")
+    response = client.get(
+        "/api/admin/reports/revenue-download.pdf"
+        "?date_from=2026-11-01&date_to=2026-11-30")
+    assert response.status_code == 502
+    assert "font boom" in response.get_json()["error"]
+
+
 def test_revenue_download_defaults_to_current_calendar_month(
         client, login, configured_report_ords):
     from datetime import date

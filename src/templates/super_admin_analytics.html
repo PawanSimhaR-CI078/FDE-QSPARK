@@ -123,8 +123,11 @@
     </div>
     <div class="rounded-lg border p-3" style="border-color:var(--border)">
       <h3 class="text-sm font-semibold mb-1">Report 3 — Revenue collection</h3>
-      <p class="text-xs text-muted mb-3">Three-page Word summary with collections, bookings, floor and vehicle analysis for the selected dates.</p>
-      <button class="btn btn-secondary btn-sm" type="button" data-download="/api/admin/reports/revenue-download" data-name-from-response="1">Download DOCX</button>
+      <p class="text-xs text-muted mb-3">Two-page summary with collections, bookings, floor and vehicle analysis for the selected dates.</p>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-secondary btn-sm" type="button" data-download="/api/admin/reports/revenue-download" data-name-from-response="1">Download Word (.docx)</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-download="/api/admin/reports/revenue-download.pdf" data-name-from-response="1">Download PDF</button>
+      </div>
     </div>
   </div>
 </section>
