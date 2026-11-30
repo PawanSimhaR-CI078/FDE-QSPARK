@@ -214,6 +214,7 @@ def test_mobile_card_header_filters_keep_control_height(base_url, engine):
                 };
             }""")
 
+            assert metrics["controls"] and min(metrics["controls"]) >= 44
             assert metrics["controls"] and max(metrics["controls"]) <= 56
             assert metrics["fields"] and max(metrics["fields"]) <= 80
             assert metrics["form"] < 450
@@ -249,10 +250,14 @@ def test_mobile_stacked_tables_use_two_columns(base_url, engine):
             metrics = page.evaluate("""() => {
                 const row = document.querySelector('.table-wrap tbody tr:last-child');
                 const cells = Array.from(row.querySelectorAll('td'));
+                const head = document.querySelector('.table-wrap table thead');
+                const headStyle = getComputedStyle(head);
                 return {
                     display: getComputedStyle(row).display,
                     columns: getComputedStyle(row).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length,
                     labels: cells.map(td => getComputedStyle(td, '::before').content),
+                    labelDisplays: cells.map(td => getComputedStyle(td, '::before').display),
+                    thead: {display: headStyle.display, visibility: headStyle.visibility, hidden: head.getAttribute('aria-hidden')},
                     height: Math.round(row.getBoundingClientRect().height)
                 };
             }""")
@@ -260,6 +265,10 @@ def test_mobile_stacked_tables_use_two_columns(base_url, engine):
             assert metrics["display"] == "grid"
             assert metrics["columns"] == 2
             assert metrics["labels"] and all(label not in ("", "none") for label in metrics["labels"])
+            assert all(display != "none" for display in metrics["labelDisplays"])
+            assert metrics["thead"]["display"] != "none"
+            assert metrics["thead"]["visibility"] != "hidden"
+            assert metrics["thead"]["hidden"] != "true"
             assert metrics["height"] < 6 * 46
             context.close()
         finally:
@@ -283,11 +292,14 @@ def test_mobile_stats_use_two_columns(base_url, engine):
                     .gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length,
                 heights: Array.from(document.querySelectorAll('.grid-stats .stat'))
                     .map(e => Math.round(e.getBoundingClientRect().height)),
+                overflow: Array.from(document.querySelectorAll('.grid-stats .stat, .grid-stats .stat-label, .grid-stats .stat-value'))
+                    .map(e => e.scrollWidth - e.clientWidth),
                 width: document.documentElement.scrollWidth
             })""")
 
             assert metrics["columns"] == 2
             assert metrics["heights"] and max(metrics["heights"]) <= 110
+            assert metrics["overflow"] and max(metrics["overflow"]) <= 1
             assert metrics["width"] <= 320
             context.close()
         finally:

@@ -241,7 +241,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   .nav-ctrl { padding: 0 8px; font-size: 0.78rem; }
   .grid-pair { grid-template-columns: 1fr; }
   /* Inline min-widths are desktop sizing; filters must wrap on narrow screens. */
-  .card-header > .input, .card-header > .select { min-width: 0 !important; flex: 1 1 140px; }
+  .card-header > .input, .card-header > .select, .card-header > div > .input, .card-header > div > .select { min-width: 0 !important; flex: 1 1 140px; }
   .card-header > form > .field { min-width: 0; flex: 1 1 140px; }
 }
 
@@ -311,6 +311,9 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   font-family: inherit;
 }
 .textarea { min-height: 84px; resize: vertical; }
+@media (max-width: 599px) {
+  .input, .select { min-height: 44px; }
+}
 .input:disabled, .select:disabled { background: #f1f5f9; color: var(--muted); }
 .input:user-invalid, .select:user-invalid, .textarea:user-invalid { border-color: var(--danger); background: #fef2f2; }
 .hint { font-size: 0.75rem; color: var(--muted); }
@@ -338,7 +341,7 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 @container (max-width: 560px) {
   .table, .table thead, .table tbody, .table tr, .table th, .table td { display: block; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem; margin-bottom: 0.65rem; padding: 0.35rem 0.55rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  .table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.65rem; padding: 0.35rem 0.55rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
   .table td { min-width: 0; border: 0; padding: 0.35rem 0.2rem; white-space: normal; }
   .table td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 }
