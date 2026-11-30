@@ -189,3 +189,35 @@ def test_mobile_tables_are_stacked_cards(base_url, engine):
             context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_card_header_filters_keep_control_height(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 320, "height": 812})
+            page = context.new_page()
+            sign_in(page, base_url, "admin1")
+            page.goto(base_url + "/admin/bookings")
+            page.wait_for_selector("#filterForm .input")
+            page.wait_for_load_state("networkidle")
+
+            metrics = page.evaluate("""() => {
+                const heights = selector => Array.from(document.querySelectorAll(selector))
+                    .map(e => Math.round(e.getBoundingClientRect().height));
+                return {
+                    controls: heights('#filterForm .input, #filterForm .select'),
+                    fields: heights('#filterForm .field'),
+                    form: Math.round(document.querySelector('#filterForm').getBoundingClientRect().height),
+                    width: document.documentElement.scrollWidth
+                };
+            }""")
+
+            assert metrics["controls"] and max(metrics["controls"]) <= 56
+            assert metrics["fields"] and max(metrics["fields"]) <= 80
+            assert metrics["form"] < 450
+            assert metrics["width"] <= 320
+            context.close()
+        finally:
+            browser.close()

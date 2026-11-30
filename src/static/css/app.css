@@ -241,7 +241,8 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   .nav-ctrl { padding: 0 8px; font-size: 0.78rem; }
   .grid-pair { grid-template-columns: 1fr; }
   /* Inline min-widths are desktop sizing; filters must wrap on narrow screens. */
-  .card-header .input, .card-header .select { min-width: 0 !important; flex: 1 1 140px; }
+  .card-header > .input, .card-header > .select { min-width: 0 !important; flex: 1 1 140px; }
+  .card-header > form > .field { min-width: 0; flex: 1 1 140px; }
   .card-body, .card-header { padding-left: 0.85rem; padding-right: 0.85rem; }
 }
 
