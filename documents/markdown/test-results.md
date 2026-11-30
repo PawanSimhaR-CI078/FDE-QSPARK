@@ -1073,3 +1073,20 @@ User reported that the Daily collections and Floor occupancy heatmap tables look
 | `.\.venv\Scripts\python.exe -m pytest -q` | `269 passed in 250.67s (0:04:10)` |
 
 A throwaway Playwright check (`qspark_center_check.py`, fake-ORDS server on port 5099, Super Admin session) evaluated computed styles on the two named tables: Daily collections cells/header `['center', 'center']`, Floor occupancy heatmap cells/header `['center', 'center', 'center', 'center', 'center']`. Tailwind was rebuilt with `tools/tailwindcss.exe`; `tailwind.css` was byte-identical because both utilities already existed. Physical-device and human visual sign-off were not performed.
+
+## Revenue report dark ticket-style header refinement (30 Nov 2026)
+
+Follow-up to the approved redesign: both formats now use the same dark `#0F172A` band as the parking-pass header, with the light `logo-dark.webp` variant, white title, period and generated metadata. The body remains white/pale blue, KPI labels no longer overlap their values in the PDF, and a visible `basis_note` records that collection/summary rows use the collection date while floor, vehicle and daily analytics use the booking start date. No ORDS handler, schema, wallet, booking or financial calculation changed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q -k "dark_ticket_brand_band or builder"` (RED) | `3 failed, 1 passed, 19 deselected` — no dark DOCX header table, no navy PDF band, no `basis_note` |
+| `.\.venv\Scripts\python.exe tools\build_revenue_report_template.py` | rebuilt `src/templates/revenue_report_template.docx` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` | `23 passed in 9.47s` |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | `271 passed in 528.81s (0:08:48)` |
+
+Fresh generation against live ORDS for `2026-11-01`–`2026-11-30` recorded `18` calls, all `HTTP 200`, every call carrying only the selected date pair plus its status filter. Both formats contain gross `₹7,669.57`, refund reversals `₹225.00`, net `₹7,444.57`, `61` bookings, the corrected `Bookings with collections` / `Collected amount` labels and the new basis note (`documents/samples/acceptance/redesign_verification.json`).
+
+Both PDF pages and the Word COM render of both DOCX pages were rasterised and inspected structurally (this model cannot display raster input). PDF: A4 `595×842 pt`, navy band `(0,0)–(595,78)` on both pages, logo `(45,22)–(152,52)` (aspect `3.57`, matching the source `816×229`), chart `(45,359)–(550,523)`, body ends at `y=548` / `695`, no overlapping text spans after raising card leading to `18`. DOCX: Word 16.0 reported `PAGES=2`, `WORDS=206`, `TABLES=6`, `INLINE_SHAPES=1`, `SECTIONS=1`; band `(50,48)–(562,105)` on both pages, logo `(56,62)–(153,89)` (aspect `3.59`), chart `(68,340)–(543,495)`, body ends at `y=554` / `669`, no overlapping text spans. Header text on both pages is white/light on navy, and body background samples are white/pale blue.
+
+Browser check (`qspark_redesign_browser.py`, throwaway Flask server on port 5098, injected Super Admin session): button labels `['Download Word (.docx)', 'Download PDF']`; both clicks returned `200` with filenames `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` / `.pdf`, `469,899` / `118,929` bytes, page errors `[]`; DOCX reopened with the dark header band, header logo and all financial/basis probes; PDF reopened as two pages. Unauthorized access returned anonymous `401`, CUSTOMER `403`, ADMIN `403` for both endpoints.

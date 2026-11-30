@@ -1,5 +1,6 @@
 """Revenue Collection Report endpoint and generator tests."""
 
+import re
 from io import BytesIO
 
 import pytest
@@ -76,7 +77,13 @@ def populated_report_client():
 
 
 def docx_text(document):
-    parts = [p.text for p in document.paragraphs]
+    parts = []
+    for section in document.sections:
+        parts.extend(p.text for p in section.header.paragraphs)
+        for table in section.header.tables:
+            for row in table.rows:
+                parts.extend(cell.text for cell in row.cells)
+    parts.extend(p.text for p in document.paragraphs)
     for table in document.tables:
         for row in table.rows:
             parts.extend(cell.text for cell in row.cells)
@@ -103,7 +110,7 @@ def test_shared_builder_exposes_one_data_dict_for_both_formats(populated_report_
         "completed_bookings", "cancelled_bookings", "pending_bookings",
         "other_bookings", "total_bookings", "executive_summary", "collection_rows",
         "floor_rows", "vehicle_rows", "insights", "observations", "daily_points",
-        "daily_chart_png", "logo_png", "column_labels",
+        "daily_chart_png", "logo_png", "column_labels", "basis_note",
     }
     assert expected_keys <= set(data), expected_keys - set(data)
     assert data["gross_revenue"] == "₹150.00"
@@ -114,6 +121,8 @@ def test_shared_builder_exposes_one_data_dict_for_both_formats(populated_report_
     ]
     assert data["daily_chart_png"].startswith(b"\x89PNG")
     assert data["logo_png"].startswith(b"\x89PNG")
+    assert "collection date" in data["basis_note"]
+    assert "booking start date" in data["basis_note"]
 
 
 def test_status_residual_and_table_labels_reconcile_to_api_total():
@@ -238,6 +247,47 @@ def test_docx_layout_has_one_page_break_and_redesigned_labels(populated_report_c
     ):
         assert expected in text, expected
     assert document.part.blob.decode("utf-8").count('w:type="page"') == 1
+
+
+def test_docx_header_has_dark_ticket_brand_band(populated_report_client):
+    payload, _ = _generator()(
+        "2026-11-01", "2026-11-30", generated_by="Test Admin",
+        client=populated_report_client)
+    document = Document(BytesIO(payload))
+    header = document.sections[0].header
+
+    assert header.tables, "dark brand band table missing from DOCX header"
+    band = header.tables[0]
+    assert 'w:fill="0F172A"' in band.rows[0].cells[0]._tc.xml
+    header_xml = header.part.blob.decode("utf-8")
+    assert "a:blip" in header_xml, "logo must sit inside the dark band"
+    band_text = "\n".join(cell.text for row in band.rows for cell in row.cells)
+    for expected in ("Revenue Collection Report", "2026-11-01", "2026-11-30",
+                     "Test Admin"):
+        assert expected in band_text, expected
+    assert "collection date" in docx_text(document)
+    assert "booking start date" in docx_text(document)
+    assert document.paragraphs[0].text == "1 · Revenue overview"
+
+
+def test_pdf_header_has_dark_ticket_brand_band_on_both_pages(populated_report_client):
+    payload, _ = _pdf_exporter()(
+        "2026-11-01", "2026-11-30", generated_by="Test Admin",
+        actor_user_id=7, actor_role="SUPER_ADMIN", client=populated_report_client)
+    reader = PdfReader(BytesIO(payload))
+    assert len(reader.pages) == 2
+    report_text = ""
+    for page in reader.pages:
+        content = page.get_contents().get_data()
+        assert re.search(rb"0?\.0588\d*\s+0?\.0901\d*\s+0?\.1647\d*\s+rg", content), \
+            "navy band fill missing"
+        text = page.extract_text() or ""
+        report_text += text
+        for expected in ("Revenue Collection Report", "2026-11-01",
+                         "2026-11-30", "Test Admin"):
+            assert expected in text, expected
+    for expected in ("collection date", "booking start date"):
+        assert expected in report_text, expected
 
 
 def _generator():

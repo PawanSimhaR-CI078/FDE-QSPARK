@@ -65,9 +65,10 @@ When a dataset is empty, the report shows explicit “No data for the selected p
 
 ## Report layout
 
-- Page 1: logo, title, collection period, generated-at/by, four KPI cards (`gross_revenue`, `total_refunds`, `net_revenue`, `completed_bookings`), `avg_revenue_per_booking`, booking status summary (including `other_bookings`), `collection_rows`, `executive_summary`.
+- Both pages start with the dark `#0F172A` ticket-style brand band: `logo-dark.webp` (the same light-on-dark variant used by the parking pass) at left, white report title, period, generated-at/by and a blue hairline. The body stays white/pale blue.
+- Page 1: four KPI cards (`gross_revenue`, `total_refunds`, `net_revenue`, `completed_bookings`), `avg_revenue_per_booking`, booking status summary (including `other_bookings`), `collection_rows`, `executive_summary` card and `basis_note`.
 - Page 2: `floor_rows`, `vehicle_rows`, `daily_chart` (Pillow PNG via `InlineImage`), four `insights`, `observations`, `contribution_text`.
-- One deliberate page break divides the two pages; a third page is allowed only for genuine overflow. The header logo and footer `PAGE`/`NUMPAGES` fields repeat on every page. The PDF uses the same sections and values with ReportLab and Inter TTFs.
+- One deliberate page break divides the two pages; a third page is allowed only for genuine overflow. The brand band and footer `PAGE`/`NUMPAGES` fields repeat on every page. The PDF uses the same sections and values with ReportLab and Inter TTFs.
 
 Rebuild the template after changing its structure:
 
@@ -81,7 +82,7 @@ Rebuild the template after changing its structure:
 
 ### Redesign artifacts (30 Nov 2026)
 
-The redesigned two-page DOCX and PDF in `documents/samples/acceptance/` were generated from live ORDS data for `2026-11-01`–`2026-11-30`: gross `₹7,669.57`, refunds `₹225.00`, net `₹7,444.57`, `61` bookings. Both buttons were clicked in Chromium; both downloads returned `200`, and Word 16.0 rendered the DOCX as two pages. `documents/samples/acceptance/redesign_verification.json` records the per-format content probes. See `documents/markdown/test-results.md` for commands, results and limitations.
+The redesigned two-page DOCX and PDF in `documents/samples/acceptance/` were generated from live ORDS data for `2026-11-01`–`2026-11-30`: gross `₹7,669.57`, refunds `₹225.00`, net `₹7,444.57`, `61` bookings. Both carry the dark ticket-style brand band on every page. Both buttons were clicked in Chromium; both downloads returned `200`, and Word 16.0 rendered the DOCX as two pages. `documents/samples/acceptance/redesign_verification.json` records the per-format content probes. See `documents/markdown/test-results.md` for commands, results and limitations.
 
 ### Earlier acceptance artifacts — pre-redesign (30 Nov 2026)
 

@@ -15,6 +15,7 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
@@ -24,12 +25,17 @@ from reportlab.platypus import (
 
 _FONTS = Path(__file__).resolve().parents[2] / "src" / "static" / "fonts"
 _ACCENT = colors.HexColor("#2563EB")
+_BRAND = colors.HexColor("#0F172A")
+_BRAND_META = colors.HexColor("#BFDBFE")
+_BRAND_SUBTLE = colors.HexColor("#CBD5E1")
 _NAVY = colors.HexColor("#1E293B")
 _BODY = colors.HexColor("#475569")
 _PALE_BLUE = colors.HexColor("#EFF6FF")
 _PALE_GRAY = colors.HexColor("#F8FAFC")
 _BORDER = colors.HexColor("#D8E0EA")
 _MARGIN = 1.6 * cm
+_HEADER_HEIGHT = 78
+_TOP_MARGIN = _HEADER_HEIGHT + 18
 _registered = False
 
 
@@ -52,18 +58,14 @@ def _register_fonts():
 
 def _styles():
     return {
-        "title": ParagraphStyle("title", fontName="Inter-SemiBold", fontSize=18,
-                                textColor=_NAVY, spaceAfter=4, leading=21),
-        "period": ParagraphStyle("period", fontName="Inter-SemiBold", fontSize=10,
-                                 textColor=_ACCENT, spaceAfter=2, leading=13),
-        "meta": ParagraphStyle("meta", fontName="Inter", fontSize=8,
-                               textColor=_BODY, spaceAfter=8, leading=10),
         "h1": ParagraphStyle("h1", fontName="Inter-SemiBold", fontSize=12,
                              textColor=_NAVY, spaceAfter=6, leading=15),
         "h2": ParagraphStyle("h2", fontName="Inter-SemiBold", fontSize=9.5,
                              textColor=_NAVY, spaceAfter=3, spaceBefore=7, leading=12),
         "body": ParagraphStyle("body", fontName="Inter", fontSize=8.5,
                                textColor=_BODY, leading=11, spaceAfter=2),
+        "note": ParagraphStyle("note", fontName="Inter", fontSize=7,
+                               textColor=_BODY, leading=9, spaceAfter=2),
         "cell": ParagraphStyle("cell", fontName="Inter", fontSize=8,
                                textColor=_BODY, leading=10),
         "cell_right": ParagraphStyle("cell_right", fontName="Inter", fontSize=8,
@@ -74,7 +76,7 @@ def _styles():
                                        fontSize=8, textColor=colors.white, leading=10,
                                        alignment=TA_RIGHT),
         "card_label": ParagraphStyle("card_label", fontName="Inter-SemiBold", fontSize=8,
-                                     textColor=_BODY, leading=10),
+                                     textColor=_BODY, leading=18),
     }
 
 
@@ -93,10 +95,10 @@ def _table(rows, widths, styles, right_columns=()):
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _PALE_GRAY]),
         ("GRID", (0, 0), (-1, -1), 0.4, _BORDER),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
     ]
     return Table(data, colWidths=widths, style=TableStyle(commands), repeatRows=1)
 
@@ -111,25 +113,41 @@ def _footer(canvas, document, total_pages):
     canvas.restoreState()
 
 
+def _brand_header(canvas, data, logo):
+    top = A4[1]
+    canvas.saveState()
+    canvas.setFillColor(_BRAND)
+    canvas.rect(0, top - _HEADER_HEIGHT, A4[0], _HEADER_HEIGHT, stroke=0, fill=1)
+
+    image_width, image_height = logo.getSize()
+    scale = min(112 / image_width, 30 / image_height)
+    canvas.drawImage(logo, _MARGIN, top - 52,
+                     width=image_width * scale, height=image_height * scale,
+                     preserveAspectRatio=True, anchor="l")
+
+    text_x = _MARGIN + 125
+    canvas.setFillColor(colors.white)
+    canvas.setFont("Inter-SemiBold", 15)
+    canvas.drawString(text_x, top - 29, "QSPARK  |  Revenue Collection Report")
+    canvas.setFillColor(_BRAND_META)
+    canvas.setFont("Inter", 8)
+    canvas.drawString(text_x, top - 47, data["report_period"])
+    canvas.setFillColor(_BRAND_SUBTLE)
+    canvas.setFont("Inter", 7.5)
+    canvas.drawString(text_x, top - 61,
+                      "Generated " + data["generated_at"] + " by " + data["generated_by"])
+    canvas.setFillColor(_ACCENT)
+    canvas.rect(text_x, top - 70, 42, 2, stroke=0, fill=1)
+    canvas.restoreState()
+
+
 def render_pdf(data):
     """Render one data dict to a two-page (or longer) PDF byte string."""
     _register_fonts()
     styles = _styles()
     width = A4[0] - 2 * _MARGIN
     story = []
-    logo = Image(BytesIO(data["logo_png"]), width=110, height=31)
-
-    header = Table([[logo, Paragraph("QSPARK  |  Revenue Collection Report",
-                                     styles["title"])]],
-                   colWidths=[120, width - 120],
-                   style=TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                     ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
-    story.extend([header,
-                  Paragraph(escape(data["report_period"]), styles["period"]),
-                  Paragraph("Generated " + escape(data["generated_at"]) + " by "
-                            + escape(data["generated_by"]), styles["meta"]),
-                  Paragraph("1 · Revenue overview", styles["h1"])])
+    story.append(Paragraph("1 · Revenue overview", styles["h1"]))
 
     kpis = [
         ("Gross Collections", data["gross_revenue"]),
@@ -154,8 +172,8 @@ def render_pdf(data):
             ("BOX", (0, 0), (-1, -1), 0.4, _BORDER),
             ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.white),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 7),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 10),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
             ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ])))
     story.append(Paragraph("Average per completed booking: "
@@ -182,8 +200,23 @@ def render_pdf(data):
         _table(collection_rows, [width * 0.53, width * 0.17, width * 0.30],
                styles, right_columns=(1, 2)),
     ]))
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(escape(data["executive_summary"]), styles["body"]))
+    summary = [[
+        Paragraph("Executive summary", styles["h2"]),
+        Paragraph(escape(data["executive_summary"]), styles["body"]),
+        Paragraph(escape(data["basis_note"]), styles["note"]),
+    ]]
+    story.append(Spacer(1, 8))
+    story.append(Table(
+        summary, colWidths=[width],
+        style=TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), _PALE_BLUE),
+            ("BOX", (0, 0), (-1, -1), 0.4, _BORDER),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 8),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ("LEFTPADDING", (0, 0), (-1, -1), 10),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ])))
 
     story.append(PageBreak())
     story.append(Paragraph("2 · Revenue analytics", styles["h1"]))
@@ -242,14 +275,18 @@ def render_pdf(data):
 
     def build(total_pages):
         buffer = BytesIO()
+
+        def decorate(canvas, doc):
+            _brand_header(canvas, data, ImageReader(BytesIO(data["logo_png"])))
+            _footer(canvas, doc, total_pages)
+
         document = SimpleDocTemplate(
             buffer, pagesize=A4, leftMargin=_MARGIN, rightMargin=_MARGIN,
-            topMargin=_MARGIN, bottomMargin=_MARGIN,
+            topMargin=_TOP_MARGIN, bottomMargin=_MARGIN,
             title="QSPARK Revenue Collection Report",
         )
         document.build(deepcopy(story),
-                       onFirstPage=lambda canvas, doc: _footer(canvas, doc, total_pages),
-                       onLaterPages=lambda canvas, doc: _footer(canvas, doc, total_pages))
+                       onFirstPage=decorate, onLaterPages=decorate)
         return buffer.getvalue()
 
     try:

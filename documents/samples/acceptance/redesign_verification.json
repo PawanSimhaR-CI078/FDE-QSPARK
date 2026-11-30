@@ -19,6 +19,8 @@
     "\u20b9225.00": true,
     "\u20b97,444.57": true,
     "61": true,
+    "collection date": true,
+    "booking start date": true,
     "Page 1 of 2": false,
     "Page 2 of 2": false
   },
@@ -42,6 +44,8 @@
     "\u20b9225.00": true,
     "\u20b97,444.57": true,
     "61": true,
+    "collection date": true,
+    "booking start date": true,
     "Page 1 of 2": true,
     "Page 2 of 2": true
   }

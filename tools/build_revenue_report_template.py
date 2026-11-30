@@ -17,8 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "src" / "templates" / "revenue_report_template.docx"
 
 ACCENT = "2563EB"
+BRAND = "0F172A"
 NAVY = "1E293B"
 BODY = "475569"
+BRAND_TITLE = "FFFFFF"
+BRAND_META = "BFDBFE"
+BRAND_SUBTLE = "CBD5E1"
 PALE_BLUE = "EFF6FF"
 PALE_GRAY = "F8FAFC"
 BORDER = "D8E0EA"
@@ -53,7 +57,23 @@ def _paragraph(container, text="", size=9.5, bold=False, color=BODY,
     return paragraph
 
 
+def _cell_padding(cell):
+    tcpr = cell._tc.get_or_add_tcPr()
+    margins = tcpr.first_child_found_in("w:tcMar")
+    if margins is None:
+        margins = OxmlElement("w:tcMar")
+        tcpr.append(margins)
+    for edge in ("top", "bottom"):
+        element = margins.find(qn(f"w:{edge}"))
+        if element is None:
+            element = OxmlElement(f"w:{edge}")
+            margins.append(element)
+        element.set(qn("w:w"), "60")
+        element.set(qn("w:type"), "dxa")
+
+
 def _cell_text(cell, text, size=8.5, bold=False, color=BODY, align=None):
+    _cell_padding(cell)
     paragraph = cell.paragraphs[0]
     paragraph.text = ""
     _font(paragraph.add_run(text), size, bold, color)
@@ -137,6 +157,7 @@ def _field(paragraph, instruction):
 def _kpi_cells(table, items):
     for cell, (label, value) in zip(table._cells, items):
         _shade(cell, PALE_BLUE)
+        _cell_padding(cell)
         cell.text = ""
         _paragraph(cell, label, size=8, bold=True, color=BODY, after=2)
         _paragraph(cell, value, size=17, bold=True, color=ACCENT, after=0)
@@ -180,12 +201,44 @@ def _sans_theme(doc):
         part._blob = theme.encode("utf-8")
 
 
+def _header_band(header, width):
+    intro = header.paragraphs[0]
+    intro.text = ""
+    intro.paragraph_format.space_after = Pt(0)
+    intro.paragraph_format.space_before = Pt(0)
+
+    band = header.add_table(rows=1, cols=2, width=Inches(width))
+    band.alignment = WD_TABLE_ALIGNMENT.CENTER
+    band.autofit = False
+    band.rows[0].height = Inches(0.72)
+    sizes = (1.55, width - 1.55)
+    for column, size in zip(band.columns, sizes):
+        column.width = Inches(size)
+    for cell, size in zip(band.rows[0].cells, sizes):
+        cell.width = Inches(size)
+        _shade(cell, BRAND)
+        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+
+    logo = band.rows[0].cells[0].paragraphs[0]
+    logo.text = ""
+    logo.add_run("{{header_logo}}")
+    logo.paragraph_format.space_after = Pt(0)
+
+    meta = band.rows[0].cells[1]
+    _cell_text(meta, "QSPARK  |  Revenue Collection Report", size=14,
+               bold=True, color=BRAND_TITLE)
+    _paragraph(meta, "{{report_period}}", size=8.5, bold=True,
+               color=BRAND_META, after=0)
+    _paragraph(meta, "Generated {{generated_at}} by {{generated_by}}", size=7.5,
+               color=BRAND_SUBTLE, after=0)
+
+
 def build():
     doc = Document()
     _sans_theme(doc)
     _embed_inter(doc)
     section = doc.sections[0]
-    section.top_margin = Inches(0.55)
+    section.top_margin = Inches(0.95)
     section.bottom_margin = Inches(0.55)
     section.left_margin = Inches(0.7)
     section.right_margin = Inches(0.7)
@@ -195,12 +248,7 @@ def build():
     normal.font.size = Pt(9.5)
     normal.font.color.rgb = RGBColor.from_string(BODY)
 
-    header = section.header.paragraphs[0]
-    header.text = ""
-    header.add_run("{{header_logo}}")
-    header.add_run("\t")
-    _font(header.add_run("QSPARK  |  Revenue Collection Report"), 9, bold=True, color=NAVY)
-    header.paragraph_format.space_after = Pt(0)
+    _header_band(section.header, 7.1)
 
     footer = section.footer.paragraphs[0]
     footer.text = ""
@@ -209,11 +257,6 @@ def build():
     _field(footer, "PAGE")
     _font(footer.add_run(" of "), 8, color=BODY)
     _field(footer, "NUMPAGES")
-
-    _paragraph(doc, "Revenue Collection Report", size=18, bold=True, color=NAVY,
-               align=WD_ALIGN_PARAGRAPH.LEFT, after=2, before=4)
-    _paragraph(doc, "{{report_period}}", size=10, bold=True, color=ACCENT, after=1)
-    _paragraph(doc, "Generated {{generated_at}} by {{generated_by}}", size=8, after=8)
 
     _paragraph(doc, "1 · Revenue overview", size=12, bold=True, color=NAVY, after=4)
     kpi = _table(doc, ["", ""], widths=[3.43, 3.43])
@@ -248,7 +291,12 @@ def build():
         ["type", "count", "amount"], widths=[3.63, 1.43, 1.8],
         aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT],
     )
-    _paragraph(doc, "{{executive_summary}}", size=8.5, after=0, before=6)
+    summary = _table(doc, [""], widths=[6.86])
+    summary_cell = summary.rows[0].cells[0]
+    _shade(summary_cell, PALE_BLUE)
+    _cell_text(summary_cell, "Executive summary", size=9.5, bold=True, color=NAVY)
+    _paragraph(summary_cell, "{{executive_summary}}", size=8.5, after=0, before=2)
+    _paragraph(summary_cell, "{{basis_note}}", size=7, after=0, before=2)
 
     doc.add_page_break()
 
@@ -280,6 +328,7 @@ def build():
     insights.add_row()
     for cell, index in zip(insights._cells, range(4)):
         _shade(cell, PALE_BLUE)
+        _cell_padding(cell)
         cell.text = ""
         _paragraph(cell, "{{insights[" + str(index) + "].label}}",
                    size=8, bold=True, color=BODY, after=2)

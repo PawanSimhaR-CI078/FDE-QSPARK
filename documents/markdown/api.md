@@ -268,7 +268,7 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 ### GET /api/admin/reports/revenue-download.pdf
 - Roles: SUPER_ADMIN
 - Query: `date_from, date_to` (`YYYY-MM-DD`, optional). Defaults to the current calendar month (first day to today). Malformed dates and reversed ranges return 400.
-- Both formats are rendered from one shared, ORDS-backed dataset built with the same date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made. The report is two pages for normal data (a third is allowed only for genuine overflow).
+- Both formats are rendered from one shared, ORDS-backed dataset built with the same date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made. The report is two pages for normal data (a third is allowed only for genuine overflow), with the same dark branded header on both formats and a visible note that collection/summary rows use `created_at` while floor, vehicle and daily analytics use `booked_from`.
 - 200 DOCX: MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
 - 200 PDF: MIME type `application/pdf`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.pdf`. Rendered locally with ReportLab and bundled Inter fonts; no external conversion service.
 - 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails or the PDF renderer cannot start.

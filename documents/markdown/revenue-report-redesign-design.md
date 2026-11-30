@@ -23,7 +23,7 @@ Data corrections supported by the actual ORDS handlers/responses:
 
 Two balanced pages for normal data; a third page only when dynamic rows overflow. One explicit break between overview and analytics; no forced break before insights or observations.
 
-**Page 1 — Revenue overview:** actual `logo-dark.webp` in the header, report title, collection period, generated at/by. Four KPI cards (gross, refunds, net, completed bookings) as a 2×2 shaded table with large accent figures. Booking-status table (including the residual row) and collections-by-type table. Short management summary.
+**Page 1 — Revenue overview:** a full-width (PDF) / margin-width (DOCX) `#0F172A` band matching the parking-pass header, with the light `logo-dark.webp`, white title, period and generated metadata on every page; the body stays white/pale blue. Four KPI cards (gross, refunds, net, completed bookings) with labels above large accent figures. Booking-status table (including the residual row), collections-by-type table, executive-summary card and the one-line `basis_note`.
 
 **Page 2 — Revenue analytics:** floor-wise table, vehicle-type table, large daily revenue chart (full text width), four insight cards (highest collection day, highest net floor, most-used vehicle, highest floor contribution), short observations.
 

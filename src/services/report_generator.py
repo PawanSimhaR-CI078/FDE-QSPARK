@@ -221,6 +221,10 @@ def build_revenue_report_data(date_from=None, date_to=None, *, actor_user_id=Non
         "date_from": start,
         "date_to": end,
         "report_period": f"Collection period: {start} to {end}",
+        "basis_note": (
+            "Collection and summary rows use the collection date; floor, vehicle "
+            "and daily analytics use the booking start date."
+        ),
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "generated_by": generated_by or "QSPARK",
         "gross_revenue": _money(gross),
@@ -278,7 +282,7 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     context["daily_chart"] = InlineImage(
         template, BytesIO(data["daily_chart_png"]), width=Inches(6.6))
     context["header_logo"] = InlineImage(
-        template, BytesIO(data["logo_png"]), width=Inches(1.5))
+        template, BytesIO(data["logo_png"]), width=Inches(1.35))
     context["observations"] = " ".join(data["observations"])
     template.render(context, jinja_env=Environment(autoescape=True))
     stream = BytesIO()
