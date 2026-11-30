@@ -16,6 +16,7 @@ from jinja2 import Environment
 from PIL import Image, ImageDraw, ImageFont
 
 from src.services.ords import ords_get
+from src.services.pdf_report import ReportRenderError, render_pdf
 
 _ROOT = Path(__file__).resolve().parents[2]
 _TEMPLATE = _ROOT / "src" / "templates" / "revenue_report_template.docx"
@@ -284,3 +285,14 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     template.save(stream)
     filename = f"QSPARK_Revenue_Report_{data['date_from']}_to_{data['date_to']}.docx"
     return stream.getvalue(), filename
+
+
+def generate_revenue_pdf(date_from=None, date_to=None, *, actor_user_id=None,
+                         actor_role=None, generated_by="", client=None):
+    """Build the PDF report from the same data object as the DOCX."""
+    data = build_revenue_report_data(
+        date_from, date_to, actor_user_id=actor_user_id, actor_role=actor_role,
+        generated_by=generated_by, client=client,
+    )
+    filename = f"QSPARK_Revenue_Report_{data['date_from']}_to_{data['date_to']}.pdf"
+    return render_pdf(data), filename

@@ -4,6 +4,7 @@ from io import BytesIO
 
 import pytest
 from docx import Document
+from pypdf import PdfReader
 
 from tests.conftest import FakeResponse
 
@@ -243,6 +244,56 @@ def _generator():
     module = __import__("src.services.report_generator",
                         fromlist=["generate_revenue_report"])
     return module.generate_revenue_report
+
+
+def _pdf_exporter():
+    module = __import__("src.services.report_generator",
+                        fromlist=["generate_revenue_pdf"])
+    exporter = getattr(module, "generate_revenue_pdf", None)
+    assert exporter is not None, "generate_revenue_pdf is missing"
+    return exporter
+
+
+def test_pdf_uses_shared_data_and_renders_two_pages(populated_report_client):
+    payload, filename = _pdf_exporter()(
+        "2026-11-01", "2026-11-30", actor_user_id=7, actor_role="SUPER_ADMIN",
+        generated_by="Test Admin", client=populated_report_client)
+
+    assert filename == "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.pdf"
+    assert payload.startswith(b"%PDF")
+    reader = PdfReader(BytesIO(payload))
+    assert len(reader.pages) == 2
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    for expected in (
+        "2026-11-01", "2026-11-30", "Gross Collections", "Completed Bookings",
+        "Bookings with collections", "Collected amount", "Highest collection day",
+        "Highest net revenue floor", "Most-used vehicle type",
+        "Highest floor contribution", "F1 contributes 76.9%", "Test Admin",
+        "Page 1 of 2",
+    ):
+        assert expected in text, expected
+
+
+def test_pdf_handles_empty_data():
+    client = FakeReportClient(
+        responses={
+            "api/admin/reports/revenue": {"floor_revenue": [], "grand_total": 0},
+            "api/admin/reports/revenue-summary": {"revenue_summary": []},
+            "api/super-admin/analytics/overview": {},
+            "api/super-admin/analytics/revenue": {
+                "by_floor": [], "by_vehicle_type": [], "by_day": [],
+            },
+        },
+        status_totals={},
+        booking_items=[],
+    )
+    payload, _ = _pdf_exporter()(client=client)
+    reader = PdfReader(BytesIO(payload))
+    assert len(reader.pages) == 2
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    for expected in ("No collection data for the selected period",
+                     "No floor revenue", "N/A"):
+        assert expected in text, expected
 
 
 def test_generate_revenue_report_handles_empty_data_gracefully():
