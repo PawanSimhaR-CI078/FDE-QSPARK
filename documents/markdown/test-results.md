@@ -922,3 +922,15 @@ Three browser regressions were added to `tests/test_browsers.py`: filter/field/f
 | `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `209 passed in 165.38s (0:02:45)` |
 
 Measured in a temporary Playwright server at 320px: `/admin/bookings` went from page height 1171 to 862, card 904 to 596, card header 759 to 443, field 164 to 68, and filter inputs/selects 140 to 44; `/admin/dashboard` `.grid-stats` now has `136px 136px` tracks with 86px stats; `/admin/analytics` page height went from 1998 to 1915 and its detail tables render as labelled two-column cards; `/admin/master` fits the 812px viewport. No page measured wider than 320px. These are automated Chromium measurements; iPhone Safari and Android Chrome remain external checks.
+
+## Admin & users row spacing (30 Nov 2026)
+
+All local commits were pushed before this change: `git push` reported `429496f..9fbb72e  main -> main`; `git status --porcelain` was empty.
+
+At 320px, the Super Admin → Admins & users action buttons were emitted as adjacent inline elements separated only by a space, so their measured gap was 0px in Chromium, Firefox and WebKit. A long contact email had no wrap opportunity and could extend past its cell and the stacked card border. A new `tests/test_browsers.py` regression injects one ACTIVE admin with a long email and asserts at least 8px between every pair of action buttons, plus no email/cell/row/document overflow.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k admin_users_actions_and_email_fit` (red) | `3 failed, 21 deselected in 17.31s` (`minGap` 0 in all three engines) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k admin_users_actions_and_email_fit` (green) | `3 passed, 21 deselected in 11.65s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `212 passed in 188.31s (0:03:08)` |

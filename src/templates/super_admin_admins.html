@@ -110,20 +110,22 @@
       var isSuper = a.role === 'SUPER_ADMIN';
       return '<tr>' +
         '<td><div class="font-semibold">' + U.esc(a.full_name) + '</div><div class="text-xs text-muted mono">' + U.esc(a.admin_id || '—') + (isSuper ? ' · super admin' : '') + '</div></td>' +
-        '<td class="text-xs">' + U.esc(a.phone || '—') + '<div class="text-muted">' + U.esc(a.email || '') + '</div></td>' +
+        '<td class="text-xs">' + U.esc(a.phone || '—') + '<div class="text-muted break-all">' + U.esc(a.email || '') + '</div></td>' +
         '<td class="mono">' + U.esc(a.username) + '</td>' +
         '<td>' + U.statusBadge(a.account_status) + '</td>' +
         '<td class="text-right">' + U.money(a.wallet_balance) + '</td>' +
-        '<td class="text-right whitespace-nowrap">' +
-          (isSuper ? '<span class="text-xs text-muted">Protected</span>' :
-            '<button class="btn btn-secondary btn-sm" data-edit="' + a.user_id + '">Edit</button> ' +
-            '<button class="btn btn-secondary btn-sm" data-wallet="' + a.user_id + '">Wallet</button> ' +
-            (a.account_status === 'ACTIVE'
-              ? '<button class="btn btn-danger btn-sm" data-block="' + a.user_id + '">Block</button>'
-              : a.account_status === 'BLOCKED'
-                ? '<button class="btn btn-secondary btn-sm" data-unblock="' + a.user_id + '">Unblock</button>'
-                : '')) +
-          (a.account_status !== 'DELETED' && !isSuper ? ' <button class="btn btn-danger btn-sm" data-off="' + a.user_id + '">Deactivate</button>' : '') +
+        '<td class="text-right">' +
+          '<div class="flex flex-wrap justify-end gap-2">' +
+            (isSuper ? '<span class="text-xs text-muted">Protected</span>' :
+              '<button class="btn btn-secondary btn-sm" data-edit="' + a.user_id + '">Edit</button>' +
+              '<button class="btn btn-secondary btn-sm" data-wallet="' + a.user_id + '">Wallet</button>' +
+              (a.account_status === 'ACTIVE'
+                ? '<button class="btn btn-danger btn-sm" data-block="' + a.user_id + '">Block</button>'
+                : a.account_status === 'BLOCKED'
+                  ? '<button class="btn btn-secondary btn-sm" data-unblock="' + a.user_id + '">Unblock</button>'
+                  : '')) +
+            (a.account_status !== 'DELETED' && !isSuper ? '<button class="btn btn-danger btn-sm" data-off="' + a.user_id + '">Deactivate</button>' : '') +
+          '</div>' +
         '</td></tr>';
     }).join('') : U.emptyRow(6, 'No staff accounts match these filters.');
   }

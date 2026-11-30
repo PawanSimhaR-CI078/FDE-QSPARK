@@ -7,6 +7,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 from tests.browser_support import LANDING, live_server, sign_in  # noqa: E402
+from tests.conftest import FakeResponse  # noqa: E402
 
 ENGINES = ["chromium", "firefox", "webkit"]
 
@@ -304,3 +305,60 @@ def test_mobile_stats_use_two_columns(base_url, engine):
             context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_admin_users_actions_and_email_fit(engine):
+    with live_server(5093) as (url, fake):
+        fake.set("GET", "api/super-admin/admins", FakeResponse({"items": [{
+            "user_id": 7, "admin_id": "ADM-007", "full_name": "Long Email Admin",
+            "phone": "9876543210",
+            "email": "verylongemailaddress.for.qspark.parking.management@example.com",
+            "username": "longadmin", "role": "ADMIN", "account_status": "ACTIVE",
+            "wallet_balance": 100.0,
+        }]}))
+        with sync_playwright() as p:
+            browser = getattr(p, engine).launch()
+            try:
+                context = browser.new_context(viewport={"width": 320, "height": 812})
+                page = context.new_page()
+                sign_in(page, url, "superadmin")
+                page.goto(url + "/super-admin/admins")
+                page.wait_for_selector("#rows .btn")
+                page.wait_for_load_state("networkidle")
+
+                metrics = page.evaluate("""() => {
+                    const row = document.querySelector('#rows tr');
+                    const contact = row.children[1];
+                    const email = contact.querySelector('div:last-child');
+                    const boxes = Array.from(row.querySelectorAll('td:last-child .btn'))
+                        .map(b => b.getBoundingClientRect());
+                    let minGap = Infinity;
+                    for (let i = 0; i < boxes.length; i++) {
+                        for (let j = i + 1; j < boxes.length; j++) {
+                            const a = boxes[i], b = boxes[j];
+                            const dx = Math.max(0, Math.max(a.left - b.right, b.left - a.right));
+                            const dy = Math.max(0, Math.max(a.top - b.bottom, b.top - a.bottom));
+                            minGap = Math.min(minGap, Math.hypot(dx, dy));
+                        }
+                    }
+                    return {
+                        buttons: boxes.length,
+                        minGap: Math.round(minGap),
+                        emailOverflow: email.scrollWidth - email.clientWidth,
+                        contactOverflow: contact.scrollWidth - contact.clientWidth,
+                        rowOverflow: row.scrollWidth - row.clientWidth,
+                        docOverflow: document.documentElement.scrollWidth -
+                            document.documentElement.clientWidth
+                    };
+                }""")
+
+                assert metrics["buttons"] >= 4
+                assert metrics["minGap"] >= 8
+                assert metrics["emailOverflow"] <= 1
+                assert metrics["contactOverflow"] <= 1
+                assert metrics["rowOverflow"] <= 1
+                assert metrics["docOverflow"] <= 1
+                context.close()
+            finally:
+                browser.close()
