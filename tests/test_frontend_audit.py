@@ -398,3 +398,40 @@ def test_step_up_dialog_submits_on_enter(live, browser):
     page.wait_for_function(
         "document.getElementById('statusBadge').textContent === 'OFFLINE'")
     page.close()
+
+
+def test_shared_login_webp_background(live, browser):
+    url, _ = live
+    page = browser.new_page()
+    page.goto(url + "/login")
+    login_bg = page.locator(".login-page").evaluate(
+        "el => getComputedStyle(el).backgroundImage")
+    assert "Login.webp" in login_bg
+
+    sign_in(page, url, "cust1")
+    body = page.locator("body")
+    assert "app-page" in (body.get_attribute("class") or "")
+    style = body.evaluate("""el => {
+        const s = getComputedStyle(el);
+        return {
+            image: s.backgroundImage,
+            attachment: s.backgroundAttachment,
+            size: s.backgroundSize,
+            position: s.backgroundPosition
+        };
+    }""")
+    assert "Login.webp" in style["image"]
+    assert "linear-gradient" in style["image"]
+    assert all(v == "fixed" for v in style["attachment"].split(", "))
+    assert all(v == "cover" for v in style["size"].split(", "))
+    assert all(v == "50% 50%" for v in style["position"].split(", "))
+    assert page.request.get(url + "/static/images/Login.webp").status == 200
+    page.close()
+
+    mobile = browser.new_context(viewport={"width": 375, "height": 720})
+    mobile_page = mobile.new_page()
+    sign_in(mobile_page, url, "cust1")
+    mobile_attachment = mobile_page.locator("body").evaluate(
+        "el => getComputedStyle(el).backgroundAttachment")
+    assert all(v == "scroll" for v in mobile_attachment.split(", "))
+    mobile.close()

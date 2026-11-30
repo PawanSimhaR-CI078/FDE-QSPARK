@@ -13,9 +13,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block bodyclass %}{% endblock %}">
-<a class="skip-link" href="#main">Skip to main content</a>
 {% set current_user = user if user is defined and user else none %}
+<body class="{% if current_user %}app-page {% endif %}{% block bodyclass %}{% endblock %}">
+<a class="skip-link" href="#main">Skip to main content</a>
 {% macro nav(href, label, key, icon='circle') -%}
   {%- if page_access is not defined or page_access.get(href, True) -%}
   <a class="nav-item" href="{{ href }}" title="{{ label }}" {% if request.path == href or (key and (request.path == key or request.path.startswith(key ~ '/'))) %}aria-current="page"{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><span class="nav-label">{{ label }}</span></a>

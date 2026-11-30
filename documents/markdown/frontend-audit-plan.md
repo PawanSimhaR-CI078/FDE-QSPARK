@@ -1,6 +1,6 @@
 # Frontend audit — findings and fix plan
 
-Status: approved. All four chunks implemented; the `Login.png` login-background follow-up is also complete. Results are in `documents/markdown/test-results.md`.
+Status: approved. All four chunks implemented; the `Login.webp` background follow-up is also complete, including signed-in pages. Results are in `documents/markdown/test-results.md`.
 
 ## Evidence base
 
@@ -53,7 +53,7 @@ Tests: coarse-pointer Playwright check for ≥44px targets, ≥8px gaps, tooltip
 - Delete dead classes `flex-shrink-1` (`admin_slots.html:130`) and `nav-ctrl-clock` (`base.html:94`), or give them a real CSS rule.
 - Restore minimal replacement suites for `test_frontend.py` / `test_frontend_wiring.py`, or remove their claims from `AGENTS.md`, `documents/markdown/frontend.md` and `documents/markdown/test-results.md`.
 - Correct stale E2E and page-inventory claims in `documents/markdown/test-results.md` and `documents/markdown/api.md`.
-- Follow-up (30 Nov 2026): replaced the login gradient with `images/Login.png` in `.login-page`, added a preload in `login.html`, and switched the status line to `.login-status`.
+- Follow-up (30 Nov 2026): replaced the login gradient with `images/Login.webp` in `.login-page`, added a preload in `login.html`, switched the status line to `.login-status`, and applied the same image with a light overlay to every signed-in page through `body.app-page`.
 
 ## Approaches
 

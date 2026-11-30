@@ -963,12 +963,25 @@ All four approved chunks were implemented in place. Focused regressions were wri
 
 ### Login background follow-up (30 Nov 2026)
 
-`images/Login.png` replaced the old login gradient. No Tailwind rebuild was needed because no Tailwind utility class changed; the background rule and `.login-status` live in `app.css`.
+`images/Login.webp` replaced the old login gradient. No Tailwind rebuild was needed because no Tailwind utility class changed; the background rule and `.login-status` live in `app.css`.
 
 | Command | Result |
 |---|---|
 | `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py tests/test_a11y.py tests/test_e2e.py -q --tb=line` | **41 passed in 134.92s (0:02:14)** |
 | `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | **244 passed in 253.52s (0:04:13)** |
-| Live server check after restart | `curl http://localhost:5000/login` → `HTTP_STATUS=200`; `Login.png` → `200`; computed `.login-page` background → `url("http://127.0.0.1:5000/static/images/Login.png")`, `cover`, `50% 50%`; `.login-status` → `rgb(255, 255, 255)`; preload present; page errors `[]` |
+| Live server check after restart | `curl http://localhost:5000/login` → `HTTP_STATUS=200`; `Login.webp` → `200`; computed `.login-page` background → `url("http://127.0.0.1:5000/static/images/Login.webp")`, `cover`, `50% 50%`; `.login-status` → `rgb(255, 255, 255)`; preload present; page errors `[]` |
 
 Not verified: physical camera QR scanning, actual wallet movement, iPhone Safari, Android Chrome, human-eye ticket sign-off, real ORDS credentials/data, and the OIC INT01 fault handler. WebKit is not Safari. Chunk 3 added seeded rows plus forced 502 responses to `tests/browser_support.py`, explicit component error states to five templates, an open-dialog axe scan, and a step-up dialog Enter-submit regression; booking-slider cross-engine parametrization already existed in `tests/test_booking_slider.py`.
+
+### Shared authenticated-page background follow-up (30 Nov 2026)
+
+The supplied `Login.webp` replaced the removed `Login.png` on `/login` and is now the background for every signed-in page through `body.app-page`. A light canvas-coloured overlay keeps page text readable. Attachment is `fixed` on desktop and `scroll` at 768px and below. No Tailwind rebuild was needed because no utility class changed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` | **RED** before implementation (`Login.webp` absent), then **32 passed in 25.68s**; current tree has 33 tests after separate revenue-report work added one |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py tests/test_a11y.py tests/test_e2e.py -q --tb=line -p no:cacheprovider` | **43 passed in 80.05s (0:01:20)** in the current tree |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | First current-tree run: **1 failed, 254 passed in 320.88s (0:05:20)** — unrelated revenue chart test timed out waiting for `#lineDaily svg`; the same test passed alone in 4.43s; immediate full rerun **255 passed in 262.87s (0:04:22)** |
+| Live server at `127.0.0.1:5000` | `/login` → `200`; `Login.webp` → `200`; computed `.login-page` background → `url("http://127.0.0.1:5000/static/images/Login.webp")`, `cover`, `50% 50%`; preload → `/static/images/Login.webp`; page errors `[]` |
+
+The new regression checks the computed background on `/login` and a signed-in customer dashboard, including the overlay and both attachment modes. It does not open all 18 authenticated routes individually; they all inherit `base.html`.

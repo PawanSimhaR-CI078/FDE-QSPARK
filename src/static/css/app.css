@@ -3,12 +3,21 @@
   min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--canvas);
-  background-image: url("../images/Login.png");
+  background-image: url("../images/Login.webp");
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
 }
 .login-page .login-status { color: var(--surface); text-shadow: 0 1px 4px rgba(15, 23, 42, 0.75); }
+body.app-page {
+  background-color: var(--canvas);
+  background-image: linear-gradient(rgba(246, 248, 251, 0.86), rgba(246, 248, 251, 0.86)), url("../images/Login.webp");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+@media (max-width: 768px) { body.app-page { background-attachment: scroll; } }
 :root {
   --brand-50: #eff5ff;
   --brand-100: #dbe8fe;

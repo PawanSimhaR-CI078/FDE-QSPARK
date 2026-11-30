@@ -61,7 +61,7 @@ tokens: `.floating-nav*`, `.hero-*`, `.value-proposition-*`, `.features-*`, `.fe
 video-hero/about/contact/footer additions (`.hero-video-section`, `.hero-video`,
 `.hero-overlay`, `.hero-label`, `.about-*`, `.value-*`, `.contact-*`, `.site-footer`,
 `.footer-*`, `.reveal`). Tailwind utilities handle layout only (grid/flex/spacing).
-Never introduce raw hex colours in templates; use the tokens. The login page uses `images/Login.png` as a full-viewport background through `.login-page` in `app.css`; `login.html` preloads the image and `.login-status` keeps the status line readable over the darker lower area.
+Never introduce raw hex colours in templates; use the tokens. The login page uses `images/Login.webp` as a full-viewport background through `.login-page` in `app.css`; `login.html` preloads the image and `.login-status` keeps the status line readable over the darker lower area. Signed-in pages inherit the same image through `body.app-page` with a light canvas overlay; `background-attachment` is `fixed` on desktop and `scroll` at 768px and below.
 
 **Typography.** One family everywhere: Plus Jakarta Sans (body and headings) with
 JetBrains Mono for codes, slot numbers and `.mono`. The family is referenced only
