@@ -121,6 +121,11 @@
       <p class="text-xs text-muted mb-3">Completed bookings with gross and net revenue per floor, filtered by the dates above.</p>
       <button class="btn btn-secondary btn-sm" type="button" data-download="/api/super-admin/reports/revenue.csv" data-name="qspark-revenue.csv">Download CSV</button>
     </div>
+    <div class="rounded-lg border p-3" style="border-color:var(--border)">
+      <h3 class="text-sm font-semibold mb-1">Report 3 — Revenue collection</h3>
+      <p class="text-xs text-muted mb-3">Three-page Word summary with collections, bookings, floor and vehicle analysis for the selected dates.</p>
+      <button class="btn btn-secondary btn-sm" type="button" data-download="/api/admin/reports/revenue-download" data-name-from-response="1">Download DOCX</button>
+    </div>
   </div>
 </section>
 {% endblock %}
@@ -321,18 +326,26 @@
   document.querySelectorAll('[data-download]').forEach(function (btn) {
     btn.addEventListener('click', async function () {
       U.setBusy(btn, true, 'Preparing…');
+      btn.setAttribute('aria-busy', 'true');
       try {
         var res = await QS.download(btn.dataset.download + query());
+        var name = btn.dataset.name;
+        var disposition = res.headers.get('Content-Disposition') || '';
+        var matched = disposition.match(/filename="?([^";]+)"?/);
+        if (btn.dataset.nameFromResponse && matched) name = matched[1];
         var blob = await res.blob();
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
-        a.href = url; a.download = btn.dataset.name;
+        a.href = url; a.download = name;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
         U.toast('Download started.', 'success');
       } catch (err) {
         U.toast(err.message || 'Download failed.', 'error');
-      } finally { U.setBusy(btn, false); }
+      } finally {
+        btn.removeAttribute('aria-busy');
+        U.setBusy(btn, false);
+      }
     });
   });
 

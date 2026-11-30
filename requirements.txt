@@ -5,6 +5,7 @@ python-dotenv>=1.0.0
 waitress>=3.0.0
 qrcode[pil]>=7.4.0
 Pillow>=10.0.0
+docxtpl>=0.20.0
 
 # Test and quality tooling
 pytest>=8.0.0

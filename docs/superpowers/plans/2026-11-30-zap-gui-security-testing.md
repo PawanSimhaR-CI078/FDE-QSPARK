@@ -2,17 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Run a repeatable, low-risk OWASP ZAP 2.17.1 GUI assessment of the running QSPARK app at `http://127.0.0.1:5000`, covering the public surface and all three roles, and record only findings actually observed.
+**Goal:** Run a low-risk assessment with the already-running OWASP ZAP 2.17.0 desktop GUI against the live QSPARK app at `http://127.0.0.1:5000`, covering the public surface and all three roles with passive and manual-safe checks only, and record only findings actually observed.
 
 **Architecture:** Proxy a browser through the ZAP desktop MITM proxy, explore each role so ZAP passively observes real traffic, run a spider-only baseline-equivalent scan for the unauthenticated surface, then do targeted manual request manipulation. No active scan against the live Oracle schema; ZAP runs in Protected mode with write endpoints excluded. Artifacts go to `reports/zap/`; results go to `documents/markdown/test-results.md`.
 
-**Tech Stack:** OWASP ZAP desktop 2.17.1 (Java 21 installed), Chrome/Firefox launched from ZAP Quick Start, QSPARK Flask app on `127.0.0.1:5000`, Jinja2/JSON APIs with session cookies and Flask-WTF CSRF.
+**Tech Stack:** already-running OWASP ZAP desktop 2.17.0 with system Java 21.0.12.1 (no install performed), Chrome/Firefox launched from ZAP Quick Start, QSPARK Flask app on `127.0.0.1:5000`, Jinja2/JSON APIs with session cookies and Flask-WTF CSRF.
 
 **Spec:** `documents/markdown/project-spec.md`, `documents/markdown/technical-spec.md`, `AGENTS.md`; ZAP facts verified at zaproxy.org and GitHub on 30 Nov 2026.
 
 ## Global Constraints
 
-- ZAP: latest stable is **2.17.1** (security release: JRE fix for CVE-2026-114938, signed Windows/macOS builds). Installed desktop currently reports **2.17.0** — upgrade before testing.
+- ZAP: latest stable is **2.17.1**, but the user explicitly declined a download. Use the already-installed, already-running **2.17.0** desktop (`javaw.exe -classpath zap-2.17.0.jar org.zaproxy.zap.ZAP`) with system Java **21.0.12.1**. The 2.17.1 security fix concerns the JRE bundled with macOS releases; this Windows install uses the patched system JRE. Record this as an accepted deviation.
 - Target: `http://127.0.0.1:5000` (verified live: `/login` returns the QSPARK sign-in page, system status Online).
 - Never run destructive or active scans against the live Oracle `NOV_2026_BATCH` schema; use a disposable instance or exclude all state-changing URLs.
 - CSRF is mandatory: every `POST/PUT/PATCH/DELETE` requires `X-CSRFToken`; missing token must return HTTP 400 with `csrf: true`.
@@ -43,15 +43,22 @@
 
 - [ ] **Step 1: Confirm the target instance**
 
-Open `http://127.0.0.1:5000/login` in the browser. Expected: QSPARK sign-in page and "System status: Online". Ask the user whether this instance is connected to the live Oracle schema or a disposable/test schema. If live, do not run any active scan; continue with passive and manual checks only.
+Open `http://127.0.0.1:5000/login` in the browser. Expected: QSPARK sign-in page and "System status: Online". User confirmed on 30 Nov 2026 that this instance is connected to the **live Oracle schema**; therefore do not run any active scan, no spider that submits forms, and no request that mutates bookings, wallets, floors, slots, system status or page-access. Continue with passive observation and manual safe checks only.
 
 - [ ] **Step 2: Confirm ZAP version and Java**
 
-Check `"C:\Program Files\ZAP\Zed Attack Proxy\ZAP.exe"` version. Expected: 2.17.0 initially — upgrade to 2.17.1 from `https://www.zaproxy.org/download/` (Windows 64 installer, verify the published SHA-256 on the 2.17.1 release page) before scanning. Expected Java: 21.0.12.1 (meets the Java 17+ requirement).
+Confirm the running ZAP instance without downloading anything:
+
+```powershell
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'zaproxy.zap.ZAP' } | Select-Object ProcessId,Name,CommandLine
+java -version
+```
+
+Expected: `javaw.exe` with `-classpath "zap-2.17.0.jar" org.zaproxy.zap.ZAP`, and Java 21.0.12.1 (meets Java 17+). Do not install 2.17.1 — the user declined the download.
 
 - [ ] **Step 3: Record preconditions**
 
-Append to `documents/markdown/test-results.md`: date, app URL, target schema status, ZAP version after upgrade, Java version, and the three role usernames (usernames only, never passwords).
+Append to `documents/markdown/test-results.md`: date, app URL, target schema status (live Oracle schema — active scan prohibited), ZAP version observed (2.17.0, no upgrade), Java version, and the three role usernames (usernames only, never passwords).
 
 ### Task 1: ZAP desktop setup
 
@@ -59,12 +66,12 @@ Append to `documents/markdown/test-results.md`: date, app URL, target schema sta
 - No repository files. ZAP settings are local to the desktop app.
 
 **Interfaces:**
-- Consumes: ZAP 2.17.1 installed; app URL from Task 0.
+- Consumes: already-running ZAP 2.17.0 desktop; app URL from Task 0.
 - Produces: ZAP proxy at `127.0.0.1:8080`, browser sessions routed through ZAP, session file stored outside the repo at `C:\Users\PawanSimha\AppData\Local\Temp\opencode\zap-qspark.session`.
 
 - [ ] **Step 1: Start a clean session**
 
-Launch ZAP, choose File → New Session, save it to the temp path above. Expected: empty Sites tree.
+In the already-running ZAP desktop, choose File → New Session and save it to the temp path above. Do not close the user's current ZAP window. Expected: empty Sites tree.
 
 - [ ] **Step 2: Set the proxy**
 
@@ -178,7 +185,7 @@ Append a summary to `documents/markdown/test-results.md`: scans run (baseline-eq
 
 - [ ] **Step 2: Record unverified areas**
 
-Record that no active scan was run against live data, the official Docker baseline script was not run (Docker absent), camera QR decoding and real mobile/Safari were not part of this assessment.
+Record that no active scan was run against live data, no ZAP upgrade was performed (user declined the download; 2.17.0 was used), the official Docker baseline script was not run (Docker absent), and camera QR decoding and real mobile/Safari were not part of this assessment.
 
 - [ ] **Step 3: Commit evidence**
 

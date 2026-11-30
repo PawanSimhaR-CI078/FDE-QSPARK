@@ -256,18 +256,25 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 
 ### GET /api/admin/reports/revenue
 - Query: `date_from, date_to`
-- Only `COMPLETED` bookings, grouped by floor. `total_revenue` = sum of `revenue_collections.amount`; `net_revenue` = same with `REFUND_REVERSAL` subtracted; `grand_total` = sum of per-floor `total_revenue`. Date filter uses `DATE(bookings.booked_from)`.
+- Revenue collections grouped by floor. `total_revenue` = sum of `revenue_collections.amount`; `net_revenue` = same with `REFUND_REVERSAL` negated; `grand_total` = sum of all collection amounts including reversals. Date filter uses `revenue_collections.created_at`; there is no booking-status filter in this handler.
 - 200: `{floor_revenue:[{floor_code, booking_count, total_revenue, net_revenue}], grand_total, date_from, date_to}`
 
 ### GET /api/admin/reports/revenue-summary
 - Roles: SUPER_ADMIN
-- Groups `revenue_collections` by `collection_type`; date filter uses `DATE(created_at)`
+- Groups `revenue_collections` by `collection_type`; date filter uses `DATE(created_at)`. `REFUND_REVERSAL.total_amount` is positive and is subtracted from gross collections to get net revenue.
 - 200: `{revenue_summary:[{collection_type, count, total_amount}]}`
+
+### GET /api/admin/reports/revenue-download
+- Roles: SUPER_ADMIN
+- Query: `date_from, date_to` (`YYYY-MM-DD`, optional). Defaults to the current calendar month (first day to today). Malformed dates and reversed ranges return 400.
+- Builds a predefined three-page DOCX from the same ORDS-backed date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made.
+- 200: Word document attachment with MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
+- 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails.
 
 ### GET /api/admin/reports/occupancy-csv
 ### GET /api/admin/reports/revenue-csv
 - Roles: SUPER_ADMIN
-- 200: `text/csv` attachment (occupancy: floor totals; revenue: grouped by floor and `collection_type`, completed bookings only)
+- 200: `text/csv` attachment (occupancy: floor totals; revenue: floor rows from `/api/admin/reports/revenue`)
 
 ---
 

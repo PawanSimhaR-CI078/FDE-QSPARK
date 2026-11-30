@@ -94,6 +94,14 @@ def test_admin_revenue_always_shows_grand_total(live, browser):
     page.close()
 
 
+def test_super_admin_analytics_exposes_docx_revenue_download():
+    text = template("super_admin_analytics.html")
+    assert 'data-download="/api/admin/reports/revenue-download"' in text
+    assert "Download DOCX" in text
+    assert "QS.download" in text
+    assert "aria-busy" in text
+
+
 def test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart(live, browser):
     url, fake = live
     fake.set("GET", "api/super-admin/analytics/revenue", FakeResponse({
@@ -434,4 +442,37 @@ def test_shared_login_webp_background(live, browser):
     mobile_attachment = mobile_page.locator("body").evaluate(
         "el => getComputedStyle(el).backgroundAttachment")
     assert all(v == "scroll" for v in mobile_attachment.split(", "))
+    mobile.close()
+
+
+def test_sidebar_close_control_is_left_chevron_and_works(live, browser):
+    url, _ = live
+    desktop = browser.new_context(viewport={"width": 1366, "height": 768})
+    page = desktop.new_page()
+    sign_in(page, url, "superadmin")
+    assert page.locator("#sidebarClose").is_hidden()
+    collapse = page.locator("#sidebarCollapse")
+    assert collapse.is_visible()
+    assert "chevron_left" in collapse.inner_text()
+    collapse.click()
+    assert page.locator("#sidebar").evaluate(
+        "el => el.classList.contains('is-collapsed')")
+    page.locator("#sidebarBrand").hover()
+    collapse.click()
+    assert not page.locator("#sidebar").evaluate(
+        "el => el.classList.contains('is-collapsed')")
+    desktop.close()
+
+    mobile = browser.new_context(viewport={"width": 390, "height": 844})
+    mobile_page = mobile.new_page()
+    sign_in(mobile_page, url, "cust1")
+    mobile_page.locator("#navMore").click()
+    assert mobile_page.locator("#sidebar").evaluate(
+        "el => el.classList.contains('is-open')")
+    close = mobile_page.locator("#sidebarClose")
+    assert close.is_visible()
+    assert "chevron_left" in close.inner_text()
+    close.click()
+    assert not mobile_page.locator("#sidebar").evaluate(
+        "el => el.classList.contains('is-open')")
     mobile.close()

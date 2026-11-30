@@ -1,0 +1,239 @@
+"""Revenue Collection Report endpoint and generator tests."""
+
+from io import BytesIO
+
+import pytest
+from docx import Document
+
+from tests.conftest import FakeResponse
+
+
+BOOKING_ITEMS = [
+    {"booking_reference": "QSP-1", "vehicle_type": "Car"},
+    {"booking_reference": "QSP-2", "vehicle_type": "Car"},
+    {"booking_reference": "QSP-3", "vehicle_type": "Car"},
+    {"booking_reference": "QSP-4", "vehicle_type": "Bike"},
+    {"booking_reference": "QSP-5", "vehicle_type": "Bike"},
+]
+
+
+class FakeReportClient:
+    def __init__(self, responses, status_totals, booking_items=None):
+        self.responses = responses
+        self.status_totals = status_totals
+        self.booking_items = booking_items if booking_items is not None else BOOKING_ITEMS
+        self.calls = []
+
+    def __call__(self, path, params=None, actor_user_id=None, actor_role=None):
+        self.calls.append({
+            "path": path,
+            "params": dict(params or {}),
+            "actor_user_id": actor_user_id,
+            "actor_role": actor_role,
+        })
+        if path == "api/admin/bookings" and params and params.get("status"):
+            return 200, {"items": [], "total": self.status_totals.get(params["status"], 0)}
+        if path == "api/admin/bookings":
+            return 200, {"items": self.booking_items, "total": len(self.booking_items)}
+        return 200, self.responses[path]
+
+
+@pytest.fixture
+def populated_report_client():
+    return FakeReportClient(
+        responses={
+            "api/admin/reports/revenue": {
+                "floor_revenue": [
+                    {"floor_code": "F1", "booking_count": 2,
+                     "total_revenue": 120.0, "net_revenue": 100.0},
+                    {"floor_code": "F2", "booking_count": 1,
+                     "total_revenue": 30.0, "net_revenue": 30.0},
+                ],
+                "grand_total": 150.0,
+            },
+            "api/admin/reports/revenue-summary": {
+                "revenue_summary": [
+                    {"collection_type": "BOOKING_CHARGE", "count": 3, "total_amount": 130.0},
+                    {"collection_type": "OVERTIME_CHARGE", "count": 1, "total_amount": 20.0},
+                    {"collection_type": "REFUND_REVERSAL", "count": 1, "total_amount": 20.0},
+                ],
+            },
+            "api/super-admin/analytics/overview": {
+                "total_customers": 12, "total_slots": 20, "occupancy_percent": 35,
+            },
+            "api/super-admin/analytics/revenue": {
+                "by_floor": [{"floor_code": "F1", "amount": 120.0},
+                             {"floor_code": "F2", "amount": 30.0}],
+                "by_vehicle_type": [{"type_name": "Car", "amount": 100.0},
+                                    {"type_name": "Bike", "amount": 50.0}],
+                "by_day": [{"day": "2026-11-01", "amount": 80.0},
+                           {"day": "2026-11-02", "amount": 70.0}],
+            },
+        },
+        status_totals={"COMPLETED": 3, "CANCELLED": 1, "HELD": 1, "CONFIRMED": 1},
+    )
+
+
+def docx_text(document):
+    parts = [p.text for p in document.paragraphs]
+    for table in document.tables:
+        for row in table.rows:
+            parts.extend(cell.text for cell in row.cells)
+    return "\n".join(parts)
+
+
+def test_generate_revenue_report_uses_one_filtered_dataset_and_verified_metrics(
+        populated_report_client):
+    from src.services.report_generator import generate_revenue_report
+
+    payload, filename = generate_revenue_report(
+        "2026-11-01", "2026-11-30", actor_user_id=7, actor_role="SUPER_ADMIN",
+        generated_by="Test Admin", client=populated_report_client,
+    )
+
+    assert filename == "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx"
+    assert payload.startswith(b"PK")
+
+    calls = populated_report_client.calls
+    assert {call["path"] for call in calls} == {
+        "api/admin/reports/revenue",
+        "api/admin/reports/revenue-summary",
+        "api/super-admin/analytics/overview",
+        "api/super-admin/analytics/revenue",
+        "api/admin/bookings",
+    }
+    for call in calls:
+        assert call["params"]["date_from"] == "2026-11-01"
+        assert call["params"]["date_to"] == "2026-11-30"
+        assert call["actor_user_id"] == 7
+        assert call["actor_role"] == "SUPER_ADMIN"
+
+    document = Document(BytesIO(payload))
+    text = docx_text(document)
+    for expected in (
+        "₹150.00", "₹20.00", "₹130.00", "₹43.33",
+        "3", "1", "2", "Car", "F1 contributes 76.9%",
+        "2026-11-01", "Test Admin",
+    ):
+        assert expected in text, expected
+    assert "{{" not in text and "{%" not in text
+    assert len(document.inline_shapes) == 1
+
+    xml = document.part.blob.decode("utf-8")
+    assert xml.count('w:type="page"') >= 2
+
+
+def test_generate_revenue_report_handles_empty_data_gracefully():
+    from src.services.report_generator import generate_revenue_report
+
+    empty_client = FakeReportClient(
+        responses={
+            "api/admin/reports/revenue": {"floor_revenue": [], "grand_total": 0},
+            "api/admin/reports/revenue-summary": {"revenue_summary": []},
+            "api/super-admin/analytics/overview": {},
+            "api/super-admin/analytics/revenue": {
+                "by_floor": [], "by_vehicle_type": [], "by_day": [],
+            },
+        },
+        status_totals={},
+        booking_items=[],
+    )
+
+    payload, _ = generate_revenue_report(
+        "2026-11-01", "2026-11-30", client=empty_client,
+    )
+
+    text = docx_text(Document(BytesIO(payload)))
+    for expected in (
+        "No collection data for the selected period",
+        "No floor revenue for the selected period",
+        "No vehicle activity for the selected period",
+        "No collection or booking activity was recorded for the selected period",
+        "N/A",
+    ):
+        assert expected in text, expected
+    assert "{{" not in text and "{%" not in text
+
+
+def test_generate_revenue_report_rejects_ords_business_errors():
+    from src.services.report_generator import ReportDataError, generate_revenue_report
+
+    def broken_client(path, params=None, actor_user_id=None, actor_role=None):
+        return 200, {"code": 404, "error": "User not found in system"}
+
+    with pytest.raises(ReportDataError):
+        generate_revenue_report("2026-11-01", "2026-11-30", client=broken_client)
+
+
+@pytest.fixture
+def configured_report_ords(fake_transport, populated_report_client):
+    for path, payload in populated_report_client.responses.items():
+        fake_transport.set("GET", path, FakeResponse(payload))
+    fake_transport.set("GET", "api/admin/bookings", [
+        FakeResponse({"items": BOOKING_ITEMS, "total": len(BOOKING_ITEMS)}),
+        FakeResponse({"items": [], "total": 3}),
+        FakeResponse({"items": [], "total": 1}),
+        FakeResponse({"items": [], "total": 1}),
+        FakeResponse({"items": [], "total": 1}),
+    ])
+    return fake_transport
+
+
+def test_revenue_download_returns_a_docx_attachment(client, login, configured_report_ords):
+    login(client, username="Test Admin")
+
+    response = client.get(
+        "/api/admin/reports/revenue-download?date_from=2026-11-01&date_to=2026-11-30")
+
+    assert response.status_code == 200
+    assert response.mimetype == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    assert "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx" in response.headers[
+        "Content-Disposition"]
+    assert response.data.startswith(b"PK")
+    assert "Net revenue" in docx_text(Document(BytesIO(response.data)))
+
+    calls = configured_report_ords.calls_to("api/admin/bookings")
+    assert len(calls) == 5
+    assert calls[1]["params"]["status"] == "COMPLETED"
+    for call in configured_report_ords.calls:
+        assert call["params"]["actor_user_id"] == 1
+        assert call["params"]["actor_role"] == "SUPER_ADMIN"
+
+
+def test_revenue_download_defaults_to_current_calendar_month(
+        client, login, configured_report_ords):
+    from datetime import date
+
+    login(client)
+    response = client.get("/api/admin/reports/revenue-download")
+
+    assert response.status_code == 200
+    today = date.today()
+    first_call = configured_report_ords.calls[0]
+    assert first_call["params"]["date_from"] == today.replace(day=1).isoformat()
+    assert first_call["params"]["date_to"] == today.isoformat()
+
+
+@pytest.fixture
+def report_client(client, login):
+    login(client)
+    return client
+
+
+@pytest.mark.parametrize("query", [
+    "?date_from=not-a-date&date_to=2026-11-30",
+    "?date_from=2026-11-30&date_to=not-a-date",
+    "?date_from=2026-11-30&date_to=2026-11-01",
+])
+def test_revenue_download_rejects_invalid_dates(report_client, query):
+    response = report_client.get("/api/admin/reports/revenue-download" + query)
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+
+
+def test_revenue_download_requires_super_admin(client, login):
+    assert client.get("/api/admin/reports/revenue-download").status_code == 401
+
+    login(client, role="ADMIN")
+    assert client.get("/api/admin/reports/revenue-download").status_code == 403

@@ -979,9 +979,62 @@ The supplied `Login.webp` replaced the removed `Login.png` on `/login` and is no
 
 | Command | Result |
 |---|---|
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` | **RED** before implementation (`Login.webp` absent), then **32 passed in 25.68s**; current tree has 33 tests after separate revenue-report work added one |
-| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py tests/test_a11y.py tests/test_e2e.py -q --tb=line -p no:cacheprovider` | **43 passed in 80.05s (0:01:20)** in the current tree |
-| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | First current-tree run: **1 failed, 254 passed in 320.88s (0:05:20)** — unrelated revenue chart test timed out waiting for `#lineDaily svg`; the same test passed alone in 4.43s; immediate full rerun **255 passed in 262.87s (0:04:22)** |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` | **RED** before implementation (`Login.webp` absent), then **32 passed in 25.68s**; 33 tests at that point after separate revenue-report work added one; 34 after the sidebar regression |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py tests/test_a11y.py tests/test_e2e.py -q --tb=line -p no:cacheprovider` | **43 passed in 80.05s (0:01:20)** at that point |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | First run in that tree: **1 failed, 254 passed in 320.88s (0:05:20)** — unrelated revenue chart test timed out waiting for `#lineDaily svg`; the same test passed alone in 4.43s; immediate full rerun **255 passed in 262.87s (0:04:22)** |
 | Live server at `127.0.0.1:5000` | `/login` → `200`; `Login.webp` → `200`; computed `.login-page` background → `url("http://127.0.0.1:5000/static/images/Login.webp")`, `cover`, `50% 50%`; preload → `/static/images/Login.webp`; page errors `[]` |
 
 The new regression checks the computed background on `/login` and a signed-in customer dashboard, including the overlay and both attachment modes. It does not open all 18 authenticated routes individually; they all inherit `base.html`.
+
+### Sidebar close-control follow-up (30 Nov 2026)
+
+Root cause: `.btn { display: inline-flex; }` is defined after `.sidebar-mobile-close { display: none; }`, so the mobile `close` button was visible on laptop widths too, where its `is-open` handler has no visual effect. The glyph is now `chevron_left`; the button is scoped so it stays hidden at ≥1024px and visible only in the drawer, and the collapsed hover expand arrow is suppressed inside the drawer media query. No Tailwind rebuild was needed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_sidebar_close_control_is_left_chevron_and_works -q --tb=short -p no:cacheprovider` | **RED** before fix (`#sidebarClose` visible at 1366px), then **1 passed in 4.27s** after the fix and hover-based re-expand step |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` | **34 passed in 26.88s** |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | **256 passed in 245.80s (0:04:05)** |
+| Live server at `127.0.0.1:5000` | `/login` → `200`; `/static/css/app.css` → `200` and contains the scoped `.sidebar .sidebar-mobile-close` rule |
+
+The regression checks a 1366px laptop: the dead close button is hidden and the collapse control shows `chevron_left` and toggles `is-collapsed`. It also checks a 390px drawer: the `chevron_left` close button closes `is-open`. Hover is needed to reveal the expand arrow after collapsing, which is unchanged behaviour.
+
+## Revenue Collection Report DOCX (30 Nov 2026)
+
+Added `GET /api/admin/reports/revenue-download`, a docxtpl-backed three-page report, a Super Admin Analytics download button, and a static frontend regression. No Oracle schema, ORDS handler, wallet or booking code was changed. See `documents/markdown/revenue-report.md`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` | `9 passed in 0.77s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_super_admin_analytics_exposes_docx_revenue_download -q` | `1 passed in 0.42s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py tests/test_frontend_audit.py tests/test_super_admin_guard.py tests/test_audit_log.py -q` | `66 passed in 29.98s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q` | `33 passed in 28.70s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py tests/test_e2e.py tests/test_frontend_audit.py -q` | `64 passed in 198.06s (0:03:18)` |
+| `.\.venv\Scripts\python.exe -m pytest -q` (first attempt) | `1 failed, 254 passed in 303.38s` — `test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart` timed out waiting for `#lineDaily svg` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_super_admin_revenue_without_vehicle_type_still_renders_daily_chart -q` | `1 passed in 3.02s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` (clean rerun) | `255 passed in 272.95s (0:04:32)` |
+
+The one full-suite failure did not reproduce in isolation, in the full frontend-audit suite, or in the combined browser/e2e/audit suite. Each browser test starts a fresh fake-ORDS server with fresh responses, so there is no shared-state explanation; the timeout is treated as a load-related flake, not a verified report regression.
+
+A synthetic sample was written to `documents/samples/QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` from `tests/test_revenue_report.py` fixtures. `python-docx` read it back as `paragraphs 20 tables 5 images 1`. It is a layout sample only and contains no real financial data.
+
+### Final acceptance verification (30 Nov 2026)
+
+Real ORDS data was used; no fake financial values were added. Verification scripts were temporary files under `C:\Users\PawanSimha\AppData\Local\Temp\opencode`; generated evidence is in `documents/samples/acceptance/`.
+
+| Check | Command / method | Result |
+|---|---|---|
+| Real-data generation and date-filter capture | `qspark_real_report_verify.py` with `.env` loaded and range `2026-11-01`–`2026-11-30` | `9` ORDS calls, all `HTTP 200`, all with exactly one date pair `('2026-11-01', '2026-11-30')`; 4 status calls also carried only their `status` extra param. Report bytes `43938`. |
+| Reconciliation against source responses | `qspark_reconcile.py` | `PASS` for identical filters, KPI table, booking-status table, 3 collection rows, 4 floor rows, 2 vehicle rows, and `7444.57 = 7669.57 - 225.00`. |
+| Word-compatible render | Microsoft Word 16.0 COM via `qspark_word_render.ps1` / `qspark_word_layout.ps1` | `PAGES=3`, `MANUAL_PAGE_BREAKS=2`, `TABLES=5`, `INLINE_SHAPES=1`; margins 72/72/90/90 pt; header `QSPARK · Revenue Collection Report`; footer `QSPARK confidential · Generated from ORDS data`. Page 1 holds KPIs, page 2 all four tables, page 3 the chart and observations. |
+| Browser download | `qspark_browser_acceptance.py`, real Flask app on `localhost:5097`, signed session injected because the real password is not stored in the repo | Page rendered as SUPER_ADMIN, dates applied via `#dateFrom` / `#dateTo`, request `GET /api/admin/reports/revenue-download?date_from=2026-11-01&date_to=2026-11-30` returned `200`; filename `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx`, `43938` bytes, page errors `[]`. Download opened in Word COM: `PAGES=3`, `TABLES=5`, `INLINE_SHAPES=1`. |
+| Unauthorized access | Flask test client in the same browser-acceptance run | no session `401`, CUSTOMER `403`, ADMIN `403`. |
+| Empty real-data presentation | `qspark_real_empty.py` against real ORDS range `2026-10-01`–`2026-10-31` | Report contains `No collection data`, `No floor revenue`, `No vehicle activity`, `N/A`, and `No collection or booking activity`; Word COM still reports `PAGES=3`. |
+
+Artifacts: `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx`, matching PDF, and `2026-10-01_to_2026-10-31_empty.docx/pdf`. The report button is labelled `Download DOCX`, not `Download Revenue Report`; it is the revenue report control defined in the approved plan.
+
+#### Local 404 on port 5000 (30 Nov 2026)
+
+The `localhost:5000` server returned `404` for the download URL. Fresh app route map contained `/api/admin/reports/revenue-download`, while the live process started at `15:03:55` with `debug=False, use_reloader=False`, before `src/api/reports.py` was modified at `15:07:17`. Root cause: stale Python process with the old URL map, not a missing route.
+
+Restarted the local server as a detached process; the first restart attempt was killed by the launcher shell's 120-second timeout, so it was relaunched independently via `Start-Process`. Verification after restart: anonymous request `401` instead of `404`; Super Admin request with `date_from=2026-11-01&date_to=2026-11-30` returned `200`, DOCX MIME type, `43,937` bytes and the selected dates; Playwright click on port 5000 produced filename `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` with response `200` and no page errors.

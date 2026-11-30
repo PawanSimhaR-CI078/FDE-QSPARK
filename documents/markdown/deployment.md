@@ -26,7 +26,7 @@ python -m venv .venv
 
 On Linux use `.venv/bin/python` in place of `.venv\Scripts\python.exe`.
 
-`requirements.txt` includes Flask, Flask-WTF, waitress, qrcode/Pillow, requests, and the test tooling (pytest, playwright, axe-playwright-python).
+`requirements.txt` includes Flask, Flask-WTF, waitress, qrcode/Pillow, docxtpl (revenue DOCX report), requests, and the test tooling (pytest, playwright, axe-playwright-python).
 
 ## 3. Configure
 
