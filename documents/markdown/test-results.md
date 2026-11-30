@@ -1038,3 +1038,25 @@ Artifacts: `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_202
 The `localhost:5000` server returned `404` for the download URL. Fresh app route map contained `/api/admin/reports/revenue-download`, while the live process started at `15:03:55` with `debug=False, use_reloader=False`, before `src/api/reports.py` was modified at `15:07:17`. Root cause: stale Python process with the old URL map, not a missing route.
 
 Restarted the local server as a detached process; the first restart attempt was killed by the launcher shell's 120-second timeout, so it was relaunched independently via `Start-Process`. Verification after restart: anonymous request `401` instead of `404`; Super Admin request with `date_from=2026-11-01&date_to=2026-11-30` returned `200`, DOCX MIME type, `43,937` bytes and the selected dates; Playwright click on port 5000 produced filename `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` with response `200` and no page errors.
+
+## Revenue report redesign — DOCX + PDF (30 Nov 2026)
+
+Approved design `documents/markdown/revenue-report-redesign-design.md`, plan `docs/superpowers/plans/2026-11-30-revenue-report-redesign.md`, feature branch `revenue-report-redesign`. One `build_revenue_report_data()` result feeds both renderers; no ORDS handler, schema, wallet or booking rule changed. ReportLab renders the PDF locally; Inter 400/600 TTFs are bundled under `src/static/fonts` and embedded in the DOCX so Word does not substitute a serif font.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` (Task 1 RED) | `4 failed, 9 passed` — missing shared builder |
+| same after Task 1 | `13 passed in 0.87s` |
+| same after Task 2 (DOCX layout tests) | `15 passed in 0.97s` |
+| same after Task 3 (PDF tests) | `17 passed in 1.55s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py tests/test_frontend_audit.py::test_super_admin_analytics_exposes_both_revenue_downloads -q` after Task 4 | `22 passed in 2.31s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` after the table-width/font-embedding fix | `21 passed in 6.54s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `268 passed in 248.26s (0:04:08)` |
+
+Real-data verification used the live ORDS configuration from `.env`, range `2026-11-01`–`2026-11-30`, and no invented values. `qspark_redesign_generate.py` recorded `18` calls (9 per format), all `HTTP 200`, all with exactly one date pair `('2026-11-01', '2026-11-30')`; the PDF and DOCX were generated from independent calls to the same builder. Source values reconciled to the rendered files: gross `₹7,669.57`, refunds `₹225.00`, net `₹7,444.57`, `61` bookings (Completed `4`, Cancelled `13`, Held+Confirmed `42`, residual Other `2` = expired). The corrected tables show `Bookings with collections` (floor sums `67`, a collection-based `COUNT(DISTINCT booking_id)`) and one `Collected amount` per vehicle row (`4-Wheeler ₹4,167.26`, `2-Wheeler ₹2,542.31`).
+
+Both files were rendered to page images (`pymupdf`) and inspected structurally because this model cannot display raster input: every text span, image rectangle, font and drawing was extracted with coordinates from both PDFs and from the Word COM render of the DOCX. Results: ReportLab PDF `2` pages (A4 595×842 pt) with the logo at `(45,54)` on page 1 and the 1600×520 daily chart at `(45,276)–(550,440)` on page 2; Word COM `PAGES=2`, `TABLES=6`, `INLINE_SHAPES=1`, logo in both headers, chart on page 2, footer fields evaluated to `Page 1 of 2` / `Page 2 of 2`. Text stayed inside margins (`x` 50.4–557.4 pt) after fixing the DOCX table grid; fonts in the Word render are the embedded Inter subset (`___WRD_EMBED_SUB_46`) instead of Cambria. All currency, status, insight, observation and date probes were present in both formats (`documents/samples/acceptance/redesign_verification.json`).
+
+Browser check (`qspark_redesign_browser.py`, throwaway Flask server on port 5098, injected Super Admin session): button labels `['Download Word (.docx)', 'Download PDF']`; both clicks returned `200` with filenames `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` / `.pdf`, `469,389` / `144,552` bytes, page errors `[]`; DOCX reopened as `17` paragraphs, `6` tables, `1` image with the expected currency probes; PDF opened as `2` pages with `Page 2 of 2`. Unauthorized access: anonymous `401`, CUSTOMER `403`, ADMIN `403` for both endpoints. The live `localhost:5000` server was restarted before this check so the new route and template were loaded.
+
+Artifacts: redesigned `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` and `.pdf` replace the earlier three-page samples; `redesign_verification.json` records the per-format probes. Not verified: human-eye sign-off of the raster pages (this model cannot view images), physical-device downloads, and iPhone Safari / Android Chrome. WebKit is not Safari.
