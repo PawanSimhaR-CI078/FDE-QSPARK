@@ -69,3 +69,18 @@ def test_super_admin_system_page_reads_live_controls(base_url, browser):
         "!document.getElementById('auditRows').textContent.includes('Loading')")
     assert not errors, errors
     page.close()
+
+
+def test_admin_configuration_tables_stay_tabular_at_desktop_width(base_url, browser):
+    page = browser.new_page(viewport={"width": 1000, "height": 700})
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    sign_in(page, base_url, "admin1")
+    page.goto(base_url + "/admin/master")
+    page.wait_for_function(
+        "!document.getElementById('typeRows').textContent.includes('Loading')")
+    displays = page.eval_on_selector_all(
+        ".table-wrap .table", "els => els.map(el => getComputedStyle(el).display)")
+    assert displays == ["table", "table"], displays
+    assert not errors, errors
+    page.close()

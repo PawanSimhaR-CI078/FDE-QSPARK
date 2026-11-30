@@ -885,3 +885,21 @@ Three tests were added before the renderer change: merged label with no floor va
 | `.\\.venv\\Scripts\\python.exe -m pytest -q -p no:cacheprovider` | `199 passed in 141.71s (0:02:21)` |
 
 Regenerated `src/static/images/ticket-sample.png`: 2160×3000 RGBA, 194,650 bytes. Header red-pixel centre is 90.33 logical px and green-pixel centre is 90.33 logical px; QR placement and payload were not changed. Human-eye review and physical-device download behaviour remain external to this environment.
+
+## Admin Configuration layout fix (30 Nov 2026)
+
+The Configuration page put the rates and cancellation-rules cards in `.grid-2`. At a 1000px viewport each card was only ~468px wide, so `.table-wrap`'s `@container (max-width: 560px)` changed both tables into stacked card lists even on a laptop; the six-column rules table became a long, cramped stack. The page now uses one full-width column, so both tables stay tabular at laptop widths while the narrow-screen labelled-card behaviour remains intact for every other table.
+
+`tests/test_e2e.py` gained an ADMIN-role check that signs in as `admin1`, opens `/admin/master` at 1000×700 and requires both tables to compute `display: table`. It failed before the template change with `['block', 'block']`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q -p no:cacheprovider -k admin_configuration_tables` (red) | `1 failed, 6 deselected in 6.38s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_e2e.py -q -p no:cacheprovider -k admin_configuration_tables` (green) | `1 passed, 6 deselected in 2.62s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `200 passed in 155.74s (0:02:35)` |
+
+Live browser verification after restarting the `127.0.0.1:5000` server: grid `952.667px`, both `.table-wrap` widths 951px, both tables `display: table`, `thead` `table-header-group`, no console errors. The app server was restarted so the cached Jinja template was reloaded.
+
+## Physical camera QR test status (30 Nov 2026)
+
+The earlier `run.py` process was cancelled, so the server was checked before recording status: `Get-NetTCPConnection -State Listen -LocalPort 5000` showed `127.0.0.1:5000`, and `curl http://localhost:5000/login` returned `HTTP_STATUS=200`. This is a localhost-only bind, not LAN/HTTPS; a phone cannot reach it and `getUserMedia` needs a secure context. The physical camera QR test remains **Pending**: phone on LAN/HTTPS, camera permission, fresh booking QR, ENTRY and EXIT scan responses, and wallet balance before/after still have to be supplied by the user. No camera scan result or wallet movement is claimed here.
