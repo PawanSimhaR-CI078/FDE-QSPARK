@@ -1,5 +1,6 @@
 """Regressions found by the 2026-11-30 frontend audit."""
 
+import json
 import re
 from pathlib import Path
 
@@ -491,3 +492,42 @@ def test_sidebar_close_control_is_left_chevron_and_works(live, browser):
     assert not mobile_page.locator("#sidebar").evaluate(
         "el => el.classList.contains('is-open')")
     mobile.close()
+
+
+def test_admin_dashboard_floor_bar_covers_inactive_slots_in_business_order(live, browser):
+    url, _ = live
+    floors = [
+        {"floor_code": "B1", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 44, "reserved_slots": 16, "occupied_slots": 2,
+         "maintenance_slots": 1},
+        {"floor_code": "B2", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 59, "reserved_slots": 5, "occupied_slots": 0,
+         "maintenance_slots": 0},
+        {"floor_code": "B3", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 53, "reserved_slots": 11, "occupied_slots": 0,
+         "maintenance_slots": 0},
+        {"floor_code": "B4", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 53, "reserved_slots": 11, "occupied_slots": 0,
+         "maintenance_slots": 0},
+    ]
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.route("**/api/admin/floors", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"items": floors})))
+    page.goto(url + "/admin/dashboard")
+    page.wait_for_function(
+        "document.querySelectorAll('#floorBox .bar-track').length === 4")
+
+    state = page.locator("#floorBox").evaluate("""el => ({
+        labels: Array.from(el.querySelectorAll('.bar-track')).map(
+            t => t.previousElementSibling.querySelector('span').textContent.trim().split(' ')[0]),
+        widths: Array.from(el.querySelectorAll('.bar-track')[0].querySelectorAll('span'))
+            .map(s => parseFloat(s.style.width)),
+        legend: el.textContent
+    })""")
+    assert state["labels"] == ["B1", "B2", "B3", "B4"]
+    assert len(state["widths"]) == 5
+    assert state["widths"][-1] > 0
+    assert abs(sum(state["widths"]) - 100) < 0.1
+    assert "Inactive/other" in state["legend"]
+    page.close()

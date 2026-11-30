@@ -78,27 +78,27 @@
         '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-green);vertical-align:middle"></span> Available</span>' +
         '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-amber);vertical-align:middle"></span> Reserved</span>' +
         '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-red);vertical-align:middle"></span> Occupied</span>' +
-        '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-slate);vertical-align:middle"></span> Maintenance</span></div>';
+        '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-slate);vertical-align:middle"></span> Maintenance</span>' +
+        '<span><span class="inline-block w-3 h-3 rounded" style="background:var(--slot-inactive);vertical-align:middle"></span> Inactive/other</span></div>';
       var rows = items.map(function (f) {
         var total = Number(f.total_slots || 0) || 1;
         var avail = Number(f.available_slots || 0);
         var resv = Number(f.reserved_slots || 0);
         var occ = Number(f.occupied_slots || 0);
         var maint = Number(f.maintenance_slots || 0);
-        var aPct = Math.round(100 * avail / total);
-        var rPct = Math.round(100 * resv / total);
-        var oPct = Math.round(100 * occ / total);
-        var mPct = Math.round(100 * maint / total);
+        var other = Math.max(total - (avail + resv + occ + maint), 0);
+        var pct = function (n) { return (100 * n / total).toFixed(2); };
         return '<div class="mb-3">' +
           '<div class="flex items-center justify-between text-sm mb-1">' +
             '<span class="font-semibold">' + U.esc(f.floor_code) + ' ' + U.statusBadge(f.floor_status) + '</span>' +
             '<span class="text-muted text-xs">' + avail + ' avail | ' + resv + ' res | ' + occ + ' occ | ' + maint + ' maint / ' + f.total_slots + '</span>' +
           '</div>' +
           '<div class="bar-track" style="height:14px;display:flex;overflow:hidden;border-radius:999px;">' +
-            '<span style="width:' + aPct + '%;background:var(--slot-green);display:block"></span>' +
-            '<span style="width:' + rPct + '%;background:var(--slot-amber);display:block"></span>' +
-            '<span style="width:' + oPct + '%;background:var(--slot-red);display:block"></span>' +
-            '<span style="width:' + mPct + '%;background:var(--slot-slate);display:block"></span>' +
+            '<span style="width:' + pct(avail) + '%;background:var(--slot-green);display:block"></span>' +
+            '<span style="width:' + pct(resv) + '%;background:var(--slot-amber);display:block"></span>' +
+            '<span style="width:' + pct(occ) + '%;background:var(--slot-red);display:block"></span>' +
+            '<span style="width:' + pct(maint) + '%;background:var(--slot-slate);display:block"></span>' +
+            '<span style="width:' + pct(other) + '%;background:var(--slot-inactive);display:block"></span>' +
           '</div></div>';
       }).join('');
       document.getElementById('floorBox').innerHTML = legend + rows;

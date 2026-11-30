@@ -47,6 +47,7 @@ body.app-page {
   --slot-amber: #f59e0b;
   --slot-red: #ef4444;
   --slot-slate: #94a3b8;
+  --slot-inactive: #cbd5e1;
   --radius: 10px;
   --radius-lg: 14px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
