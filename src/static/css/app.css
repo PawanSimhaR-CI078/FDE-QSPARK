@@ -243,7 +243,6 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   /* Inline min-widths are desktop sizing; filters must wrap on narrow screens. */
   .card-header > .input, .card-header > .select { min-width: 0 !important; flex: 1 1 140px; }
   .card-header > form > .field { min-width: 0; flex: 1 1 140px; }
-  .card-body, .card-header { padding-left: 0.85rem; padding-right: 0.85rem; }
 }
 
 /* ---------- cards & grids ---------- */
@@ -259,6 +258,11 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: var(--shadow-sm); }
 .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
 .stat-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 599px) {
+  .card-body, .card-header { padding: 0.75rem; }
+  .grid-stats { grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); }
+  .stat { padding: 0.75rem; }
+}
 
 /* ---------- buttons ---------- */
 .btn {
@@ -334,8 +338,8 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
 @container (max-width: 560px) {
   .table, .table thead, .table tbody, .table tr, .table th, .table td { display: block; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .table tbody tr { margin-bottom: 0.65rem; padding: 0.35rem 0.55rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
-  .table td { border: 0; padding: 0.35rem 0.2rem; white-space: normal; }
+  .table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem; margin-bottom: 0.65rem; padding: 0.35rem 0.55rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  .table td { min-width: 0; border: 0; padding: 0.35rem 0.2rem; white-space: normal; }
   .table td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 }
 .mono { font-family: var(--font-mono); font-size: 0.8rem; }

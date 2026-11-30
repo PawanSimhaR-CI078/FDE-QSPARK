@@ -221,3 +221,74 @@ def test_mobile_card_header_filters_keep_control_height(base_url, engine):
             context.close()
         finally:
             browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_stacked_tables_use_two_columns(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 375, "height": 812})
+            page = context.new_page()
+            sign_in(page, base_url, "cust1")
+            page.goto(base_url + "/wallet")
+            page.wait_for_selector(".table-wrap table thead th")
+
+            page.evaluate("""() => {
+                const table = document.querySelector('.table-wrap table');
+                const row = document.createElement('tr');
+                for (let i = 0; i < 6; i++) {
+                    row.appendChild(document.createElement('td')).textContent = 'x';
+                }
+                table.querySelector('tbody').appendChild(row);
+            }""")
+            page.wait_for_function(
+                "() => Array.from(document.querySelectorAll('.table-wrap tbody tr:last-child td'))"
+                ".every(td => td.dataset.label)")
+
+            metrics = page.evaluate("""() => {
+                const row = document.querySelector('.table-wrap tbody tr:last-child');
+                const cells = Array.from(row.querySelectorAll('td'));
+                return {
+                    display: getComputedStyle(row).display,
+                    columns: getComputedStyle(row).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length,
+                    labels: cells.map(td => getComputedStyle(td, '::before').content),
+                    height: Math.round(row.getBoundingClientRect().height)
+                };
+            }""")
+
+            assert metrics["display"] == "grid"
+            assert metrics["columns"] == 2
+            assert metrics["labels"] and all(label not in ("", "none") for label in metrics["labels"])
+            assert metrics["height"] < 6 * 46
+            context.close()
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_mobile_stats_use_two_columns(base_url, engine):
+    with sync_playwright() as p:
+        browser = getattr(p, engine).launch()
+        try:
+            context = browser.new_context(viewport={"width": 320, "height": 812})
+            page = context.new_page()
+            sign_in(page, base_url, "admin1")
+            page.goto(base_url + "/admin/dashboard")
+            page.wait_for_selector(".grid-stats .stat")
+            page.wait_for_load_state("networkidle")
+
+            metrics = page.evaluate("""() => ({
+                columns: getComputedStyle(document.querySelector('.grid-stats'))
+                    .gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length,
+                heights: Array.from(document.querySelectorAll('.grid-stats .stat'))
+                    .map(e => Math.round(e.getBoundingClientRect().height)),
+                width: document.documentElement.scrollWidth
+            })""")
+
+            assert metrics["columns"] == 2
+            assert metrics["heights"] and max(metrics["heights"]) <= 110
+            assert metrics["width"] <= 320
+            context.close()
+        finally:
+            browser.close()

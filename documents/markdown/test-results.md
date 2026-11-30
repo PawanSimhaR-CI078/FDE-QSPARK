@@ -903,3 +903,21 @@ Live browser verification after restarting the `127.0.0.1:5000` server: grid `95
 ## Physical camera QR test status (30 Nov 2026)
 
 The earlier `run.py` process was cancelled, so the server was checked before recording status: `Get-NetTCPConnection -State Listen -LocalPort 5000` showed `127.0.0.1:5000`, and `curl http://localhost:5000/login` returned `HTTP_STATUS=200`. This is a localhost-only bind, not LAN/HTTPS; a phone cannot reach it and `getUserMedia` needs a secure context. The physical camera QR test remains **Pending**: phone on LAN/HTTPS, camera permission, fresh booking QR, ENTRY and EXIT scan responses, and wallet balance before/after still have to be supplied by the user. No camera scan result or wallet movement is claimed here.
+
+## Mobile density pass (30 Nov 2026)
+
+At 320px, Operations → Bookings filter controls were 140px tall because the narrow-screen `flex: 1 1 140px` rule targeted every `.input`/`.select` inside `.card-header`, including controls inside a column-flex `.field`; the flex basis became a height. The form was ~726px and the page 1171px. Stacked tables also gave every cell its own full-width label/value block, and `.grid-stats` fell to one 288px column.
+
+Approved scope was a shared CSS-only pass: scope flex sizing to direct card-header controls and their `.field` wrappers, make stacked table rows two-column grids, and use two 130px-minimum KPI columns plus 0.75rem card/stat padding below 600px. No templates, JS, API or data changed; no Tailwind rebuild was needed. Design: `docs/superpowers/specs/2026-11-30-mobile-density-design.md`; plan: `docs/superpowers/plans/2026-11-30-mobile-density.md`.
+
+Three browser regressions were added to `tests/test_browsers.py`: filter/field/form height and no horizontal overflow, two-column stacked rows with visible labels, and two-column KPI cards with no overflow.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k mobile_card_header_filters` (red) | `3 failed, 12 deselected in 11.40s` (controls 140px in Chromium, Firefox and WebKit) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k mobile_card_header_filters` (green) | `3 passed, 12 deselected in 10.61s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "mobile_stacked_tables_use_two_columns or mobile_stats_use_two_columns"` (red) | `6 failed, 15 deselected in 17.64s` (`tr` was `block`; stats had one 288px track) |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_browsers.py -q -p no:cacheprovider -k "mobile_card_header_filters or mobile_stacked_tables_use_two_columns or mobile_stats_use_two_columns or mobile_tables_are_stacked_cards"` | `12 passed, 9 deselected in 38.80s` |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | `209 passed in 175.25s (0:02:55)` |
+
+Measured in a temporary Playwright server at 320px: `/admin/bookings` went from page height 1171 to 844, card 904 to 578, card header 759 to 425, field 164 to 65, and filter inputs/selects 140 to 40–41; `/admin/dashboard` `.grid-stats` now has `136px 136px` tracks with 86px stats; `/admin/analytics` page height went from 1998 to 1909 and its detail tables render as labelled two-column cards; `/admin/master` fits the 812px viewport. No page measured wider than 320px. These are automated Chromium measurements; iPhone Safari and Android Chrome remain external checks.
