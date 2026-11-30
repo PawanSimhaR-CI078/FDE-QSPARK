@@ -197,7 +197,20 @@ def test_row_action_cells_wrap_with_gap():
                  "super_admin_infrastructure.html"):
         text = template(name)
         assert "text-right whitespace-nowrap" not in text, name
-        assert "flex flex-wrap justify-end gap-2" in text, name
+        assert "flex flex-wrap justify-center gap-2" in text, name
+
+
+def test_all_table_cells_are_center_aligned():
+    stylesheet = css("app.css")
+    header = stylesheet.split(".table th {", 1)[1].split("\n}", 1)[0]
+    cell = stylesheet.split(".table td {", 1)[1].split("\n}", 1)[0]
+    assert "text-align: center" in header
+    assert "text-align: center" in cell
+
+    right_aligned = re.compile(r"<t[hd][^>]*class=\"[^\"]*\btext-right\b")
+    for path in (ROOT / "src" / "templates").glob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert not right_aligned.search(text), path.name
 
 
 def test_long_profile_email_can_wrap():

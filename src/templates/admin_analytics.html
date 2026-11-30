@@ -65,7 +65,7 @@
   <div class="card-header"><h2 class="card-title">Occupancy detail</h2></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Floor</th><th>Status</th><th class="text-right">Slots</th><th class="text-right">Occupied</th><th class="text-right">Occupancy</th></tr></thead>
+      <thead><tr><th>Floor</th><th>Status</th><th class="text-center">Slots</th><th class="text-center">Occupied</th><th class="text-center">Occupancy</th></tr></thead>
       <tbody id="occupancyRows"><tr><td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -75,7 +75,7 @@
   <div class="card-header"><h2 class="card-title">Revenue detail</h2></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Floor</th><th class="text-right">Completed bookings</th><th class="text-right">Gross revenue</th><th class="text-right">Net revenue</th></tr></thead>
+      <thead><tr><th>Floor</th><th class="text-center">Completed bookings</th><th class="text-center">Gross revenue</th><th class="text-center">Net revenue</th></tr></thead>
       <tbody id="revenueRows"><tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -144,9 +144,9 @@
       document.getElementById('occupancyRows').innerHTML = floors.length ? floors.map(function (f) {
         return '<tr><td class="font-semibold">' + U.esc(f.floor_code) + '</td>' +
           '<td>' + U.statusBadge(f.floor_status) + '</td>' +
-          '<td class="text-right">' + f.total_slots + '</td>' +
-          '<td class="text-right">' + f.occupied_slots + '</td>' +
-          '<td class="text-right">' + f.occupancy_percent + '%</td></tr>';
+          '<td class="text-center">' + f.total_slots + '</td>' +
+          '<td class="text-center">' + f.occupied_slots + '</td>' +
+          '<td class="text-center">' + f.occupancy_percent + '%</td></tr>';
       }).join('') : U.emptyRow(5, 'No occupancy data available.');
     } catch (err) {
       document.getElementById('occupancyBox').innerHTML = '<p class="text-sm text-red-600">' + U.esc(err.message) + '</p>';
@@ -162,9 +162,9 @@
         '<p class="text-sm mt-2">Grand total: <strong>' + U.money(rev.grand_total) + '</strong></p>';
       document.getElementById('revenueRows').innerHTML = rows.length ? rows.map(function (r) {
         return '<tr><td class="font-semibold">' + U.esc(r.floor_code) + '</td>' +
-          '<td class="text-right">' + r.booking_count + '</td>' +
-          '<td class="text-right">' + U.money(r.total_revenue) + '</td>' +
-          '<td class="text-right">' + U.money(r.net_revenue) + '</td></tr>';
+          '<td class="text-center">' + r.booking_count + '</td>' +
+          '<td class="text-center">' + U.money(r.total_revenue) + '</td>' +
+          '<td class="text-center">' + U.money(r.net_revenue) + '</td></tr>';
       }).join('') : U.emptyRow(4, 'No revenue collections for this period.');
       var rcols = ['var(--brand-500)', 'var(--slot-green)', 'var(--slot-amber)', 'var(--slot-red)'];
       var rsegs = rows.map(function (r, i) { return { label: r.floor_code, value: r.net_revenue, color: rcols[i % rcols.length] }; });

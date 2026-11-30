@@ -12,7 +12,7 @@
     <div class="card-header"><h2 class="card-title">Vehicle types &amp; rates</h2></div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Type</th><th class="text-right">Hourly rate</th><th class="text-right">Overstay rate</th><th>Active</th></tr></thead>
+        <thead><tr><th>Type</th><th class="text-center">Hourly rate</th><th class="text-center">Overstay rate</th><th>Active</th></tr></thead>
         <tbody id="typeRows"><tr><td colspan="4" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
       </table>
     </div>
@@ -25,7 +25,7 @@
     </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Rule</th><th>Window</th><th class="text-right">Refund</th><th class="text-right">Penalty</th><th>Active</th><th class="text-right">Actions</th></tr></thead>
+        <thead><tr><th>Rule</th><th>Window</th><th class="text-center">Refund</th><th class="text-center">Penalty</th><th>Active</th><th class="text-center">Actions</th></tr></thead>
         <tbody id="ruleRows"><tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
       </table>
     </div>
@@ -70,8 +70,8 @@
       var items = data.items || [];
       document.getElementById('typeRows').innerHTML = items.length ? items.map(function (t) {
         return '<tr><td class="font-semibold">' + U.esc(t.type_name) + '</td>' +
-          '<td class="text-right">' + U.money(t.hourly_rate) + '</td>' +
-          '<td class="text-right">' + U.money(t.overstay_rate) + '</td>' +
+          '<td class="text-center">' + U.money(t.hourly_rate) + '</td>' +
+          '<td class="text-center">' + U.money(t.overstay_rate) + '</td>' +
           '<td>' + U.statusBadge(t.is_active ? 'ACTIVE' : 'INACTIVE') + '</td></tr>';
       }).join('') : U.emptyRow(4, 'No vehicle types configured.');
     } catch (err) {
@@ -86,10 +86,10 @@
       return '<tr>' +
         '<td><div class="font-semibold">' + U.esc(r.rule_name) + '</div><div class="text-xs text-muted mono">' + U.esc(r.rule_code) + '</div></td>' +
         '<td class="text-xs whitespace-nowrap">' + U.esc(r.min_hours_before) + '–' + U.esc(r.max_hours_before) + ' h</td>' +
-        '<td class="text-right">' + U.esc(r.refund_percent) + '%</td>' +
-        '<td class="text-right">' + U.esc(r.penalty_percent) + '%</td>' +
+        '<td class="text-center">' + U.esc(r.refund_percent) + '%</td>' +
+        '<td class="text-center">' + U.esc(r.penalty_percent) + '%</td>' +
         '<td>' + U.statusBadge(r.is_active ? 'ACTIVE' : 'INACTIVE') + '</td>' +
-        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+        '<td class="text-center"><div class="flex flex-wrap justify-center gap-2">' +
           '<button class="btn btn-secondary btn-sm" data-edit="' + r.rule_id + '">Edit</button>' +
           (r.is_active ? '<button class="btn btn-danger btn-sm" data-off="' + r.rule_id + '">Deactivate</button>' : '') +
         '</div></td></tr>';

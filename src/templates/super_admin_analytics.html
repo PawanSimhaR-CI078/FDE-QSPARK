@@ -72,7 +72,7 @@
   <div class="card-header"><h2 class="card-title">Daily collections</h2></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Day</th><th class="text-right">Amount</th></tr></thead>
+      <thead><tr><th>Day</th><th class="text-center">Amount</th></tr></thead>
       <tbody id="dayRows"><tr><td colspan="2" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -102,7 +102,7 @@
   <div class="card-header"><h2 class="card-title">Floor occupancy heatmap</h2></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Floor</th><th>Status</th><th class="text-right">Slots</th><th class="text-right">Occupied</th><th class="text-right">Occupancy</th></tr></thead>
+      <thead><tr><th>Floor</th><th>Status</th><th class="text-center">Slots</th><th class="text-center">Occupied</th><th class="text-center">Occupancy</th></tr></thead>
       <tbody id="heatRows"><tr><td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -232,7 +232,7 @@
       document.getElementById('typeBox').innerHTML = bars(types, 'type_name', 'amount', true);
       var days = (d.by_day || []).slice().reverse();
       document.getElementById('dayRows').innerHTML = days.length ? days.map(function (r) {
-        return '<tr><td>' + U.esc(r.day) + '</td><td class="text-right">' + U.money(r.amount) + '</td></tr>';
+        return '<tr><td>' + U.esc(r.day) + '</td><td class="text-center">' + U.money(r.amount) + '</td></tr>';
       }).join('') : U.emptyRow(2, 'No collections in this period.');
       // donut: revenue by vehicle type
       var vcols = ['var(--brand-500)', 'var(--slot-green)', 'var(--slot-amber)', 'var(--slot-red)'];
@@ -319,9 +319,9 @@
       document.getElementById('heatRows').innerHTML = rows.length ? rows.map(function (f) {
         return '<tr><td class="font-semibold">' + U.esc(f.floor_code) + '</td>' +
           '<td>' + U.statusBadge(f.floor_status) + '</td>' +
-          '<td class="text-right">' + f.total_slots + '</td>' +
-          '<td class="text-right">' + f.occupied_slots + '</td>' +
-          '<td class="text-right">' + f.occupancy_percent + '%</td></tr>';
+          '<td class="text-center">' + f.total_slots + '</td>' +
+          '<td class="text-center">' + f.occupied_slots + '</td>' +
+          '<td class="text-center">' + f.occupancy_percent + '%</td></tr>';
       }).join('') : U.emptyRow(5, 'No floors configured.');
     } catch (err) { U.toast(err.message, 'error'); }
   }

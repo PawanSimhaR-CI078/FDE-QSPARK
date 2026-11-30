@@ -27,7 +27,7 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Reference</th><th>Customer</th><th>Vehicle</th><th>Slot</th><th>Window</th><th>Entry</th><th>Exit</th><th>Status</th><th class="text-right">Amount</th></tr>
+        <tr><th>Reference</th><th>Customer</th><th>Vehicle</th><th>Slot</th><th>Window</th><th>Entry</th><th>Exit</th><th>Status</th><th class="text-center">Amount</th></tr>
       </thead>
       <tbody id="rows"><tr><td colspan="9" class="px-4 py-10 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
@@ -86,7 +86,7 @@
           '<td class="text-xs">' + (b.entry_time ? U.dateTime(b.entry_time) : '—') + '</td>' +
           '<td class="text-xs">' + (b.exit_time ? U.dateTime(b.exit_time) : '—') + '</td>' +
           '<td>' + U.statusBadge(b.booking_status) + '</td>' +
-          '<td class="text-right">' + U.money(b.estimated_amount) + '</td></tr>';
+          '<td class="text-center">' + U.money(b.estimated_amount) + '</td></tr>';
       }).join('') : U.emptyRow(9, 'No bookings match these filters.');
     } catch (err) {
       tbody.innerHTML = U.emptyRow(9, err.message);

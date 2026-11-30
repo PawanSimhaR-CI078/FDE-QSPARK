@@ -1060,3 +1060,16 @@ Both files were rendered to page images (`pymupdf`) and inspected structurally b
 Browser check (`qspark_redesign_browser.py`, throwaway Flask server on port 5098, injected Super Admin session): button labels `['Download Word (.docx)', 'Download PDF']`; both clicks returned `200` with filenames `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` / `.pdf`, `469,389` / `144,552` bytes, page errors `[]`; DOCX reopened as `17` paragraphs, `6` tables, `1` image with the expected currency probes; PDF opened as `2` pages with `Page 2 of 2`. Unauthorized access: anonymous `401`, CUSTOMER `403`, ADMIN `403` for both endpoints. The live `localhost:5000` server was restarted before this check so the new route and template were loaded.
 
 Artifacts: redesigned `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` and `.pdf` replace the earlier three-page samples; `redesign_verification.json` records the per-format probes. Not verified: human-eye sign-off of the raster pages (this model cannot view images), physical-device downloads, and iPhone Safari / Android Chrome. WebKit is not Safari.
+
+## Centre-aligned data tables (30 Nov 2026)
+
+User reported that the Daily collections and Floor occupancy heatmap tables looked compressed because their numeric columns were right-aligned, and asked for table data to be centred across authenticated pages. Fix: `.table th` and `.table td` now use `text-align: center` in `app.css`; `text-right` was replaced with `text-center` on every `<th>`/`<td>` in the 11 affected templates, and row-action wrappers changed from `justify-end` to `justify-center`. Non-table right-aligned values (bar-chart spans and System `dd` rows) were left unchanged.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q -k "row_action_cells or all_table_cells"` (RED) | `2 failed, 33 deselected in 0.55s` — old `justify-end` and `text-align: left` |
+| same after fix | `2 passed, 33 deselected in 0.32s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q` | `35 passed in 29.63s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `269 passed in 250.67s (0:04:10)` |
+
+A throwaway Playwright check (`qspark_center_check.py`, fake-ORDS server on port 5099, Super Admin session) evaluated computed styles on the two named tables: Daily collections cells/header `['center', 'center']`, Floor occupancy heatmap cells/header `['center', 'center', 'center', 'center', 'center']`. Tailwind was rebuilt with `tools/tailwindcss.exe`; `tailwind.css` was byte-identical because both utilities already existed. Physical-device and human visual sign-off were not performed.

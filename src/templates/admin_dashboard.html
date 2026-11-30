@@ -33,7 +33,7 @@
     <div class="card-header"><h2 class="card-title">Recently created bookings</h2><a class="btn btn-ghost btn-sm" href="/admin/bookings">All bookings</a></div>
     <div class="table-wrap" style="max-height:260px;overflow:auto;">
       <table class="table">
-        <thead><tr><th>Reference</th><th>Customer</th><th>Slot</th><th>Status</th><th class="text-right">Amount</th></tr></thead>
+        <thead><tr><th>Reference</th><th>Customer</th><th>Slot</th><th>Status</th><th class="text-center">Amount</th></tr></thead>
         <tbody id="recentBody"><tr><td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
       </table>
     </div>
@@ -118,7 +118,7 @@
           '<td>' + U.esc(b.full_name || b.username) + '</td>' +
           '<td>' + U.esc(b.slot_number) + '</td>' +
           '<td>' + U.statusBadge(b.booking_status) + '</td>' +
-          '<td class="text-right">' + U.money(b.estimated_amount) + '</td></tr>';
+          '<td class="text-center">' + U.money(b.estimated_amount) + '</td></tr>';
       }).join('') : U.emptyRow(5, 'No bookings yet.');
 
       var inside = items.filter(function (b) { return b.entry_time && !b.exit_time; });
