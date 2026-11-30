@@ -21,6 +21,7 @@ from src.services.pdf_report import ReportRenderError, render_pdf
 _ROOT = Path(__file__).resolve().parents[2]
 _TEMPLATE = _ROOT / "src" / "templates" / "revenue_report_template.docx"
 _LOGO = _ROOT / "src" / "static" / "images" / "logo-dark.webp"
+_WAVE = _ROOT / "src" / "static" / "images" / "Login.webp"
 _REPORT_PATHS = (
     "api/admin/reports/revenue",
     "api/admin/reports/revenue-summary",
@@ -81,12 +82,12 @@ def _png(image):
 
 
 def _daily_chart_png(by_day):
-    width, height = 1600, 520
+    width, height = 1600, 620
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    baseline = 430
+    baseline = 520
     for step in range(5):
-        y = baseline - step * 90
+        y = baseline - step * 110
         draw.line((70, y, width - 40, y), fill=(226, 232, 240), width=1)
     draw.line((70, baseline, width - 40, baseline), fill=(100, 116, 139), width=2)
     if not by_day:
@@ -99,7 +100,7 @@ def _daily_chart_png(by_day):
         bar_width = max(16, min(96, slot * 0.55))
         for index, (row, amount) in enumerate(zip(by_day, amounts)):
             x = 85 + index * slot
-            top = baseline - 350 * amount / ceiling
+            top = baseline - 430 * amount / ceiling
             draw.rectangle((x, top, x + bar_width, baseline), fill=(37, 99, 235))
             draw.text((x, max(8, top - 26)), f"{amount:,.2f}", fill=(15, 23, 42))
             draw.text((x, baseline + 14), str(row.get("day") or "")[-5:],
@@ -110,6 +111,18 @@ def _daily_chart_png(by_day):
 def _logo_png():
     with Image.open(_LOGO) as source:
         return _png(source.convert("RGBA"))
+
+
+def _wave_png():
+    # shortcut: the supplied 6001x4000 banner is cropped to its red/navy wave band
+    # (y=2800..3300), then downscaled; upgrade if the source artwork changes.
+    with Image.open(_WAVE) as source:
+        width, height = source.size
+        wave = source.crop((0, int(height * 0.70), width, int(height * 0.825)))
+        target_width = 1800
+        target_height = round(target_width * wave.height / wave.width)
+        wave = wave.resize((target_width, target_height), Image.Resampling.LANCZOS)
+        return _png(wave.convert("RGB"))
 
 
 def _rows_with_fallback(rows, fallback):
@@ -241,6 +254,7 @@ def build_revenue_report_data(date_from=None, date_to=None, *, actor_user_id=Non
             f"{_money(refunds)} in refund reversals and {_money(net)} in net revenue across "
             f"{total_bookings} bookings."
         ),
+        "reconciliation": f"{_money(gross)} - {_money(refunds)} = {_money(net)}",
         "collection_rows": collection_rows,
         "floor_rows": floor_rows,
         "vehicle_rows": vehicle_rows,
@@ -249,6 +263,7 @@ def build_revenue_report_data(date_from=None, date_to=None, *, actor_user_id=Non
         "daily_points": by_day,
         "daily_chart_png": _daily_chart_png(by_day),
         "logo_png": _logo_png(),
+        "wave_png": _wave_png(),
         "column_labels": {
             "floor_bookings": "Bookings with collections",
             "vehicle_amount": "Collected amount",
@@ -283,6 +298,8 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
         template, BytesIO(data["daily_chart_png"]), width=Inches(6.6))
     context["header_logo"] = InlineImage(
         template, BytesIO(data["logo_png"]), width=Inches(1.35))
+    context["header_wave"] = InlineImage(
+        template, BytesIO(data["wave_png"]), width=Inches(7.1))
     context["observations"] = " ".join(data["observations"])
     template.render(context, jinja_env=Environment(autoescape=True))
     stream = BytesIO()

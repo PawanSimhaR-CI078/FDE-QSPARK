@@ -18,6 +18,7 @@ OUTPUT = ROOT / "src" / "templates" / "revenue_report_template.docx"
 
 ACCENT = "2563EB"
 BRAND = "0F172A"
+BRAND_RED = "FA143B"
 NAVY = "1E293B"
 BODY = "475569"
 BRAND_TITLE = "FFFFFF"
@@ -57,19 +58,25 @@ def _paragraph(container, text="", size=9.5, bold=False, color=BODY,
     return paragraph
 
 
-def _cell_padding(cell):
+def _cell_padding(cell, value="60"):
     tcpr = cell._tc.get_or_add_tcPr()
     margins = tcpr.first_child_found_in("w:tcMar")
     if margins is None:
         margins = OxmlElement("w:tcMar")
         tcpr.append(margins)
-    for edge in ("top", "bottom"):
+    for edge in ("top", "bottom", "left", "right"):
         element = margins.find(qn(f"w:{edge}"))
         if element is None:
             element = OxmlElement(f"w:{edge}")
             margins.append(element)
-        element.set(qn("w:w"), "60")
+        element.set(qn("w:w"), value)
         element.set(qn("w:type"), "dxa")
+
+
+def _table_padding(table, value):
+    for row in table.rows:
+        for cell in row.cells:
+            _cell_padding(cell, value)
 
 
 def _cell_text(cell, text, size=8.5, bold=False, color=BODY, align=None):
@@ -100,6 +107,16 @@ def _borders(table):
         element.set(qn("w:val"), "single" if edge in ("top", "bottom", "insideH") else "nil")
         element.set(qn("w:sz"), "4")
         element.set(qn("w:color"), BORDER)
+        borders.append(element)
+    tblpr.append(borders)
+
+
+def _no_borders(table):
+    tblpr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        element = OxmlElement(f"w:{edge}")
+        element.set(qn("w:val"), "nil")
         borders.append(element)
     tblpr.append(borders)
 
@@ -160,7 +177,7 @@ def _kpi_cells(table, items):
         _cell_padding(cell)
         cell.text = ""
         _paragraph(cell, label, size=8, bold=True, color=BODY, after=2)
-        _paragraph(cell, value, size=17, bold=True, color=ACCENT, after=0)
+        _paragraph(cell, value, size=18, bold=True, color=ACCENT, after=0)
 
 
 def _embed_inter(doc):
@@ -233,12 +250,32 @@ def _header_band(header, width):
                color=BRAND_SUBTLE, after=0)
 
 
+def _header_wave(header, width):
+    wave = header.add_table(rows=1, cols=1, width=Inches(width))
+    wave.alignment = WD_TABLE_ALIGNMENT.CENTER
+    wave.autofit = False
+    wave.columns[0].width = Inches(width)
+    _no_borders(wave)
+    cell = wave.rows[0].cells[0]
+    cell.width = Inches(width)
+    cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    _shade(cell, BRAND_RED)
+    _cell_padding(cell, "0")
+    wave.rows[0].height = Inches(0.59)
+    paragraph = cell.paragraphs[0]
+    paragraph.text = ""
+    paragraph.add_run("{{header_wave}}")
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.space_after = Pt(0)
+    paragraph.paragraph_format.space_before = Pt(0)
+
+
 def build():
     doc = Document()
     _sans_theme(doc)
     _embed_inter(doc)
     section = doc.sections[0]
-    section.top_margin = Inches(0.95)
+    section.top_margin = Inches(1.4)
     section.bottom_margin = Inches(0.55)
     section.left_margin = Inches(0.7)
     section.right_margin = Inches(0.7)
@@ -249,6 +286,7 @@ def build():
     normal.font.color.rgb = RGBColor.from_string(BODY)
 
     _header_band(section.header, 7.1)
+    _header_wave(section.header, 7.1)
 
     footer = section.footer.paragraphs[0]
     footer.text = ""
@@ -267,6 +305,7 @@ def build():
         ("Net Revenue", "{{net_revenue}}"),
         ("Completed Bookings", "{{completed_bookings}}"),
     ])
+    _table_padding(kpi, "120")
     _paragraph(doc, "Average per completed booking: {{avg_revenue_per_booking}}",
                size=8.5, after=8)
 
@@ -283,24 +322,29 @@ def build():
         cells = status.add_row().cells
         _cell_text(cells[0], label)
         _cell_text(cells[1], value, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    _table_padding(status, "160")
 
     _paragraph(doc, "Collections by type", size=10, bold=True, color=NAVY,
                after=3, before=7)
-    add_dynamic_table(
+    collection = add_dynamic_table(
         doc, ["Collection type", "Count", "Amount"], "collection_rows",
         ["type", "count", "amount"], widths=[3.63, 1.43, 1.8],
         aligns=[None, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.RIGHT],
     )
+    _table_padding(collection, "160")
     summary = _table(doc, [""], widths=[6.86])
     summary_cell = summary.rows[0].cells[0]
     _shade(summary_cell, PALE_BLUE)
     _cell_text(summary_cell, "Executive summary", size=9.5, bold=True, color=NAVY)
     _paragraph(summary_cell, "{{executive_summary}}", size=8.5, after=0, before=2)
+    _paragraph(summary_cell, "{{reconciliation}}", size=8.5, bold=True,
+               color=NAVY, after=0, before=2)
     _paragraph(summary_cell, "{{basis_note}}", size=7, after=0, before=2)
+    _table_padding(summary, "120")
 
-    doc.add_page_break()
-
-    _paragraph(doc, "2 · Revenue analytics", size=12, bold=True, color=NAVY, after=4)
+    heading = _paragraph(doc, "2 · Revenue analytics", size=12, bold=True,
+                         color=NAVY, after=4)
+    heading._p.get_or_add_pPr().append(OxmlElement("w:pageBreakBefore"))
 
     _paragraph(doc, "Floor-wise revenue", size=10, bold=True, color=NAVY, after=3)
     add_dynamic_table(

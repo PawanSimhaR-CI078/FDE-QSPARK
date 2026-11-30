@@ -1,52 +1,29 @@
 {
-  "docx": {
-    "2026-11-01": true,
-    "2026-11-30": true,
-    "Acceptance verification": true,
-    "Gross Collections": true,
-    "Refund Reversals": true,
-    "Net Revenue": true,
-    "Completed Bookings": true,
-    "Other statuses": true,
-    "Bookings with collections": true,
-    "Collected amount": true,
-    "Highest collection day": true,
-    "Highest net revenue floor": true,
-    "Most-used vehicle type": true,
-    "Highest floor contribution": true,
-    "Management observations": true,
-    "\u20b97,669.57": true,
-    "\u20b9225.00": true,
-    "\u20b97,444.57": true,
-    "61": true,
-    "collection date": true,
-    "booking start date": true,
-    "Page 1 of 2": false,
-    "Page 2 of 2": false
+  "source_values": {
+    "gross_collections": "\u20b910,807.07",
+    "refund_reversals": "\u20b9225.00",
+    "net_revenue": "\u20b910,582.07",
+    "reconciliation": "\u20b910,807.07 - \u20b9225.00 = \u20b910,582.07"
   },
-  "pdf": {
-    "2026-11-01": true,
-    "2026-11-30": true,
-    "Acceptance verification": true,
-    "Gross Collections": true,
-    "Refund Reversals": true,
-    "Net Revenue": true,
-    "Completed Bookings": true,
-    "Other statuses": true,
-    "Bookings with collections": true,
-    "Collected amount": true,
-    "Highest collection day": true,
-    "Highest net revenue floor": true,
-    "Most-used vehicle type": true,
-    "Highest floor contribution": true,
-    "Management observations": true,
-    "\u20b97,669.57": true,
-    "\u20b9225.00": true,
-    "\u20b97,444.57": true,
-    "61": true,
-    "collection date": true,
-    "booking start date": true,
-    "Page 1 of 2": true,
-    "Page 2 of 2": true
+  "checks": {
+    "ords_calls": 18,
+    "all_ords_calls_200": true,
+    "single_date_pair": true,
+    "docx_header_tables": 2,
+    "docx_header_images": 2,
+    "pdf_pages": 2,
+    "pdf_header_images_per_page": [
+      2,
+      3
+    ],
+    "docx_page_break_before": 1,
+    "docx_standalone_page_breaks": 0,
+    "same_reconciliation": true,
+    "labels_in_both": true,
+    "pass": true
+  },
+  "files": {
+    "docx": "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx",
+    "pdf": "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.pdf"
   }
 }

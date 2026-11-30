@@ -8,6 +8,7 @@ Decisions confirmed with the human partner:
 - PDF: pure-Python ReportLab renderer fed from the **same** data builder as the DOCX. No DOCX→PDF conversion, no Word COM or LibreOffice dependency in production.
 - Font: bundle Inter TTF files; both renderers use them, with a sans-serif fallback in Word.
 - Status gap: add a residual `OTHER` row (`total - sum(fetched statuses)`), no extra ORDS call.
+- Header assets: `logo-dark.webp` stays at its natural aspect in the navy band; `Login.webp` supplies a full-width decorative wave band immediately below it. Cropping preserves aspect ratio, and no text is placed over the wave.
 
 ## Data layer (one shared builder)
 
@@ -18,12 +19,13 @@ Data corrections supported by the actual ORDS handlers/responses:
 2. **Floor table** — `floor_revenue.booking_count` is `COUNT(DISTINCT booking_id)` among bookings **with collections created in the range**, while total bookings is keyed on `booked_from` and the per-floor counts can legitimately differ. Relabel the column `Bookings with collections` and add a one-line basis note. Do not alter the value.
 3. **Vehicle table** — `api/super-admin/analytics/revenue.by_vehicle_type` returns only `type_name` and `amount`. The current `Collections` and `Gross amount` columns are the same field twice. Replace them with one `Collected amount` column plus the existing booking count from `api/admin/bookings` (same `booked_from` basis). No invented values.
 4. Empty datasets keep the existing `No data` / `N/A` fallbacks.
+5. Live ORDS is mutable: an earlier snapshot showed `61` bookings and `₹7,669.57 - ₹225.00 = ₹7,444.57`; the final regeneration showed `62` bookings and `₹10,807.07 - ₹225.00 = ₹10,582.07` after one `₹47.50` booking charge and one `₹3,090.00` overtime collection were added. The builder always reconciles the current responses; no historical figure is hardcoded.
 
 ## Layout
 
-Two balanced pages for normal data; a third page only when dynamic rows overflow. One explicit break between overview and analytics; no forced break before insights or observations.
+Two balanced pages for normal data; a third page only when dynamic rows overflow. One `w:pageBreakBefore` on the page-2 heading separates overview from analytics; no standalone break paragraph, blank page or forced break before insights or observations.
 
-**Page 1 — Revenue overview:** a full-width (PDF) / margin-width (DOCX) `#0F172A` band matching the parking-pass header, with the light `logo-dark.webp`, white title, period and generated metadata on every page; the body stays white/pale blue. Four KPI cards (gross, refunds, net, completed bookings) with labels above large accent figures. Booking-status table (including the residual row), collections-by-type table, executive-summary card and the one-line `basis_note`.
+**Page 1 — Revenue overview:** a full-width (PDF) / margin-width (DOCX) `#0F172A` band matching the parking-pass header, with the light `logo-dark.webp`, white title, period and generated metadata on every page. A full-width crop of `Login.webp` (`y=70%–82.5%`, ~12:1) sits directly below as the red/navy wave accent; text never overlaps it. The body stays white/pale blue. Four KPI cards (gross, refunds, net, completed bookings) with labels above large accent figures. Booking-status table (including the residual row), collections-by-type table, executive-summary card with the gross-minus-refunds reconciliation line, and the one-line `basis_note`.
 
 **Page 2 — Revenue analytics:** floor-wise table, vehicle-type table, large daily revenue chart (full text width), four insight cards (highest collection day, highest net floor, most-used vehicle, highest floor contribution), short observations.
 

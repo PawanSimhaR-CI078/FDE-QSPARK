@@ -110,7 +110,8 @@ def test_shared_builder_exposes_one_data_dict_for_both_formats(populated_report_
         "completed_bookings", "cancelled_bookings", "pending_bookings",
         "other_bookings", "total_bookings", "executive_summary", "collection_rows",
         "floor_rows", "vehicle_rows", "insights", "observations", "daily_points",
-        "daily_chart_png", "logo_png", "column_labels", "basis_note",
+        "daily_chart_png", "logo_png", "wave_png", "column_labels", "basis_note",
+        "reconciliation",
     }
     assert expected_keys <= set(data), expected_keys - set(data)
     assert data["gross_revenue"] == "₹150.00"
@@ -209,14 +210,14 @@ def test_generate_revenue_report_uses_one_filtered_dataset_and_verified_metrics(
     for expected in (
         "₹150.00", "₹20.00", "₹130.00", "₹43.33",
         "3", "1", "2", "Car", "F1 contributes 76.9%",
-        "2026-11-01", "Test Admin",
+        "2026-11-01", "Test Admin", "₹150.00 - ₹20.00 = ₹130.00",
     ):
         assert expected in text, expected
     assert "{{" not in text and "{%" not in text
     assert len(document.inline_shapes) == 1
 
     xml = document.part.blob.decode("utf-8")
-    assert xml.count('w:type="page"') == 1
+    assert xml.count("w:pageBreakBefore") == 1
 
 
 def test_docx_uses_branded_header_logo_and_one_body_chart(populated_report_client):
@@ -246,7 +247,7 @@ def test_docx_layout_has_one_page_break_and_redesigned_labels(populated_report_c
         "Management observations",
     ):
         assert expected in text, expected
-    assert document.part.blob.decode("utf-8").count('w:type="page"') == 1
+    assert document.part.blob.decode("utf-8").count("w:pageBreakBefore") == 1
 
 
 def test_docx_header_has_dark_ticket_brand_band(populated_report_client):
@@ -268,6 +269,53 @@ def test_docx_header_has_dark_ticket_brand_band(populated_report_client):
     assert "collection date" in docx_text(document)
     assert "booking start date" in docx_text(document)
     assert document.paragraphs[0].text == "1 · Revenue overview"
+
+
+def test_reconciliation_and_taller_chart_are_shared_by_both_formats(populated_report_client):
+    from PIL import Image
+
+    data = _builder()(client=populated_report_client)
+    assert data["reconciliation"] == "₹150.00 - ₹20.00 = ₹130.00"
+    width, height = Image.open(BytesIO(data["daily_chart_png"])).size
+    assert 2.3 <= width / height <= 2.8, (width, height)
+
+
+def test_shared_builder_supplies_aspect_preserving_wave_banner(populated_report_client):
+    from PIL import Image
+
+    data = _builder()(client=populated_report_client)
+    assert data["wave_png"].startswith(b"\x89PNG")
+    width, height = Image.open(BytesIO(data["wave_png"])).size
+    assert 11 <= width / height <= 13, (width, height)
+
+
+def test_docx_starts_page_two_from_the_heading_without_a_blank_page(populated_report_client):
+    payload, _ = _generator()(client=populated_report_client)
+    xml = Document(BytesIO(payload)).part.blob.decode("utf-8")
+
+    assert 'w:type="page"' not in xml, "standalone page break creates a blank page"
+    assert xml.count("w:pageBreakBefore") == 1
+
+
+def test_docx_header_places_logo_and_wave_below_dark_band(populated_report_client):
+    payload, _ = _generator()(
+        "2026-11-01", "2026-11-30", client=populated_report_client)
+    document = Document(BytesIO(payload))
+    header = document.sections[0].header
+
+    assert len(header.tables) >= 2, "wave accent table missing from DOCX header"
+    assert 'w:fill="0F172A"' in header.tables[0].rows[0].cells[0]._tc.xml
+    assert header.part.blob.decode("utf-8").count("a:blip") >= 2
+
+
+def test_pdf_header_repeats_logo_and_wave_on_both_pages(populated_report_client):
+    payload, _ = _pdf_exporter()(
+        "2026-11-01", "2026-11-30", client=populated_report_client)
+    reader = PdfReader(BytesIO(payload))
+
+    assert len(reader.pages) == 2
+    for page in reader.pages:
+        assert len(page.images) >= 2, "PDF header must repeat the logo and wave"
 
 
 def test_pdf_header_has_dark_ticket_brand_band_on_both_pages(populated_report_client):
@@ -319,7 +367,7 @@ def test_pdf_uses_shared_data_and_renders_two_pages(populated_report_client):
         "Bookings with collections", "Collected amount", "Highest collection day",
         "Highest net revenue floor", "Most-used vehicle type",
         "Highest floor contribution", "F1 contributes 76.9%", "Test Admin",
-        "Page 1 of 2",
+        "₹150.00 - ₹20.00 = ₹130.00", "Page 1 of 2",
     ):
         assert expected in text, expected
 

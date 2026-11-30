@@ -26,6 +26,7 @@ from reportlab.platypus import (
 _FONTS = Path(__file__).resolve().parents[2] / "src" / "static" / "fonts"
 _ACCENT = colors.HexColor("#2563EB")
 _BRAND = colors.HexColor("#0F172A")
+_BRAND_RED = colors.HexColor("#FA143B")
 _BRAND_META = colors.HexColor("#BFDBFE")
 _BRAND_SUBTLE = colors.HexColor("#CBD5E1")
 _NAVY = colors.HexColor("#1E293B")
@@ -35,7 +36,8 @@ _PALE_GRAY = colors.HexColor("#F8FAFC")
 _BORDER = colors.HexColor("#D8E0EA")
 _MARGIN = 1.6 * cm
 _HEADER_HEIGHT = 78
-_TOP_MARGIN = _HEADER_HEIGHT + 18
+_WAVE_HEIGHT = A4[0] / 12
+_TOP_MARGIN = _HEADER_HEIGHT + _WAVE_HEIGHT + 16
 _registered = False
 
 
@@ -77,10 +79,12 @@ def _styles():
                                        alignment=TA_RIGHT),
         "card_label": ParagraphStyle("card_label", fontName="Inter-SemiBold", fontSize=8,
                                      textColor=_BODY, leading=18),
+        "kpi": ParagraphStyle("kpi", fontName="Inter-SemiBold", fontSize=8,
+                              textColor=_BODY, leading=21),
     }
 
 
-def _table(rows, widths, styles, right_columns=()):
+def _table(rows, widths, styles, right_columns=(), padding=6):
     data = []
     for index, row in enumerate(rows):
         data.append([
@@ -95,10 +99,10 @@ def _table(rows, widths, styles, right_columns=()):
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _PALE_GRAY]),
         ("GRID", (0, 0), (-1, -1), 0.4, _BORDER),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), padding),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), padding),
+        ("LEFTPADDING", (0, 0), (-1, -1), padding),
+        ("RIGHTPADDING", (0, 0), (-1, -1), padding),
     ]
     return Table(data, colWidths=widths, style=TableStyle(commands), repeatRows=1)
 
@@ -113,11 +117,16 @@ def _footer(canvas, document, total_pages):
     canvas.restoreState()
 
 
-def _brand_header(canvas, data, logo):
+def _brand_header(canvas, data, logo, wave):
     top = A4[1]
     canvas.saveState()
     canvas.setFillColor(_BRAND)
     canvas.rect(0, top - _HEADER_HEIGHT, A4[0], _HEADER_HEIGHT, stroke=0, fill=1)
+
+    wave_width, wave_height = wave.getSize()
+    canvas.drawImage(wave, 0, top - _HEADER_HEIGHT - _WAVE_HEIGHT,
+                     width=A4[0], height=A4[0] * wave_height / wave_width,
+                     preserveAspectRatio=True, anchor="n")
 
     image_width, image_height = logo.getSize()
     scale = min(112 / image_width, 30 / image_height)
@@ -136,7 +145,7 @@ def _brand_header(canvas, data, logo):
     canvas.setFont("Inter", 7.5)
     canvas.drawString(text_x, top - 61,
                       "Generated " + data["generated_at"] + " by " + data["generated_by"])
-    canvas.setFillColor(_ACCENT)
+    canvas.setFillColor(_BRAND_RED)
     canvas.rect(text_x, top - 70, 42, 2, stroke=0, fill=1)
     canvas.restoreState()
 
@@ -159,11 +168,11 @@ def render_pdf(data):
     for row in range(0, 4, 2):
         kpi_data.append([
             Paragraph(f'<font color="#475569" size="8">{escape(kpis[row][0])}</font><br/>'
-                      f'<font color="#2563EB" size="16">{escape(str(kpis[row][1]))}</font>',
-                      styles["card_label"]),
+                      f'<font color="#2563EB" size="18">{escape(str(kpis[row][1]))}</font>',
+                      styles["kpi"]),
             Paragraph(f'<font color="#475569" size="8">{escape(kpis[row + 1][0])}</font><br/>'
-                      f'<font color="#2563EB" size="16">{escape(str(kpis[row + 1][1]))}</font>',
-                      styles["card_label"]),
+                      f'<font color="#2563EB" size="18">{escape(str(kpis[row + 1][1]))}</font>',
+                      styles["kpi"]),
         ])
     story.append(Table(
         kpi_data, colWidths=[(width - 8) / 2] * 2,
@@ -172,8 +181,8 @@ def render_pdf(data):
             ("BOX", (0, 0), (-1, -1), 0.4, _BORDER),
             ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.white),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 10),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ("TOPPADDING", (0, 0), (-1, -1), 14),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 14),
             ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ])))
     story.append(Paragraph("Average per completed booking: "
@@ -193,16 +202,18 @@ def render_pdf(data):
     ]
     story.append(KeepTogether([
         Paragraph("Booking status summary", styles["h2"]),
-        _table(status_rows, [width * 0.7, width * 0.3], styles, right_columns=(1,)),
+        _table(status_rows, [width * 0.7, width * 0.3], styles,
+               right_columns=(1,), padding=10),
     ]))
     story.append(KeepTogether([
         Paragraph("Collections by type", styles["h2"]),
         _table(collection_rows, [width * 0.53, width * 0.17, width * 0.30],
-               styles, right_columns=(1, 2)),
+               styles, right_columns=(1, 2), padding=10),
     ]))
     summary = [[
         Paragraph("Executive summary", styles["h2"]),
         Paragraph(escape(data["executive_summary"]), styles["body"]),
+        Paragraph(escape(data["reconciliation"]), styles["body"]),
         Paragraph(escape(data["basis_note"]), styles["note"]),
     ]]
     story.append(Spacer(1, 8))
@@ -212,8 +223,8 @@ def render_pdf(data):
             ("BACKGROUND", (0, 0), (-1, -1), _PALE_BLUE),
             ("BOX", (0, 0), (-1, -1), 0.4, _BORDER),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("TOPPADDING", (0, 0), (-1, -1), 8),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ("TOPPADDING", (0, 0), (-1, -1), 12),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
             ("LEFTPADDING", (0, 0), (-1, -1), 10),
             ("RIGHTPADDING", (0, 0), (-1, -1), 10),
         ])))
@@ -241,7 +252,7 @@ def render_pdf(data):
     ]))
 
     chart = Image(BytesIO(data["daily_chart_png"]), width=width,
-                  height=width * 520 / 1600)
+                  height=width * 620 / 1600)
     story.append(KeepTogether([
         Paragraph("Daily collections", styles["h2"]), chart,
     ]))
@@ -277,7 +288,11 @@ def render_pdf(data):
         buffer = BytesIO()
 
         def decorate(canvas, doc):
-            _brand_header(canvas, data, ImageReader(BytesIO(data["logo_png"])))
+            _brand_header(
+                canvas, data,
+                ImageReader(BytesIO(data["logo_png"])),
+                ImageReader(BytesIO(data["wave_png"])),
+            )
             _footer(canvas, doc, total_pages)
 
         document = SimpleDocTemplate(
