@@ -41,3 +41,6 @@ cover/
 # Exclude Docker context ignore list
 Dockerfile
 docker-compose.yml
+
+# Exclude documentation
+documents/
