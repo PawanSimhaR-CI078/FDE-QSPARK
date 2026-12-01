@@ -23,7 +23,7 @@ TTL_SECONDS = 15
 TOGGLE_ROLES = ("CUSTOMER", "ADMIN")
 
 # Order matters: the matrix renders in this order and landing_path() walks it.
-# ``booking`` first keeps today's post-login destination unchanged.
+# ``dashboard`` first makes every role land on the welcome page after login.
 PAGES = [
     {"key": "dashboard", "path": "/dashboard", "label": "Dashboard", "group": "Parking", "roles": TOGGLE_ROLES},
     {"key": "booking", "path": "/booking", "label": "Book a slot", "group": "Parking", "roles": TOGGLE_ROLES},
@@ -48,7 +48,7 @@ PAGES = [
 BY_KEY = {p["key"]: p for p in PAGES}
 
 LANDING = [
-    "booking", "dashboard", "bookings_my", "wallet", "profile",
+    "dashboard", "booking", "bookings_my", "wallet", "profile",
     "admin_dashboard", "admin_bookings", "admin_slots", "admin_customers",
     "admin_analytics", "admin_master", "admin_qr_scan",
     "super_admin_dashboard", "super_admin_access", "super_admin_admins",

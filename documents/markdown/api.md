@@ -22,7 +22,7 @@ Every `POST`, `PUT`, `PATCH` and `DELETE` requires a valid CSRF token; `GET`/`HE
 
 All data routes (`/api/bookings/*`, `/api/admin/*`, `/api/slots/*`, `/api/super-admin/*`, `/api/system/*`, `/api/qr/scan`) are proxied from Flask to ORDS via `src/services/ords.py` (`ords_get`/`ords_post`/`ords_put`/`ords_delete`). ORDS returns HTTP 200 with a `code` key in the JSON body; `ords_response()` maps `code` to the real HTTP status and sorts every timestamped collection newest-first before responding. Identity (`?actor_user_id=` / `?actor_role=`) is injected from the Flask session on every proxied call. `GET /api/bookings/{ref}/ticket.png` fetches the booking through `ords_get()` but renders its PNG locally in Flask; `/ticket.jpg` remains as a compatibility alias for the same bytes.
 
-**List ordering:** every list of rows returned by `ords_response()` is newest-first. A row's recency is the latest of `created_at`, `updated_at`, `entry_time`, `exit_time`, `scan_time` and `booked_from`; rows without a recognised timestamp keep their source order. This covers booking lists, `events[]` scan history, wallet/ledger lists, audit rows and any other timestamped collection, so the customer, Admin and Super Admin interfaces all show the latest booking or scan first.
+**List ordering:** every timestamped list returned by `ords_response()` is newest-first. A row's recency is the latest of `created_at`, `updated_at`, `entry_time`, `exit_time`, `scan_time` and `booked_from`; rows without a recognised timestamp keep their source order. This covers booking lists, `events[]` scan history, wallet/ledger lists, audit rows and any other timestamped collection, so the customer, Admin and Super Admin interfaces all show the latest booking or scan first. Three untimestamped lists have explicit business hierarchies: `/api/admin/floors`, `/api/admin/master/floors` and `/api/slots/floors` return `B1, B2, B3, B4, OICF1, OICF2` (then any other code); `/api/admin/cancellation-rules` and its `/api/admin/master/*` alias put active rules first and then sort by `rule_code`; `/api/admin/users` and its master alias rank `ACTIVE`, then `PENDING`/`BLOCKED`, then `DELETED`, with recognised timestamps newest-first inside each rank. The Customers status dropdown maps both `PENDING` and `BLOCKED` to its Pending option.
 
 **V3 implementation (cutover 26 Nov 2026):** GET endpoints stay on ORDS unchanged; slot availability `QSPARK_SLOTS_READ_V1` remains the booking microservice child. The same Flask write functions choose `ORDS` or `OIC` from `qspark_system_settings.WRITE_BACKEND` (default `ORDS`, env `WRITE_BACKEND` hard override, invalid/missing fails closed, resolved once per request). Login/re-auth, page access, system status and the write-backend toggle itself always stay on ORDS for recovery. Other `POST/PUT/PATCH/DELETE` calls use the 31 pass-through operations on `INT03`–`INT08`; `INT01` is not called from Flask. JSON and status contracts are unchanged. No notify/email scope exists; the frontend shows its own confirmation message. See `VERSION 3.0/GOAL V.3.0.md` and `VERSION 3.0/OIC-INTEGRATION-MAP.md`.
 
@@ -265,11 +265,13 @@ Available to CUSTOMER, ADMIN and SUPER_ADMIN.
 - 200: `{revenue_summary:[{collection_type, count, total_amount}]}`
 
 ### GET /api/admin/reports/revenue-download
+### GET /api/admin/reports/revenue-download.pdf
 - Roles: SUPER_ADMIN
 - Query: `date_from, date_to` (`YYYY-MM-DD`, optional). Defaults to the current calendar month (first day to today). Malformed dates and reversed ranges return 400.
-- Builds a predefined three-page DOCX from the same ORDS-backed date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made.
-- 200: Word document attachment with MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
-- 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails.
+- Both formats are rendered from one shared, ORDS-backed dataset built with the same date filter used by revenue summary, revenue by floor, analytics revenue and date-filtered admin bookings. Financial values are calculated server-side; no wallet-history calls are made. The report is two pages for normal data (a third is allowed only for genuine overflow), with the same repeating `#0F172A` logo band plus aspect-preserved `Login.webp` wave band on both formats, a visible gross-minus-refunds reconciliation line, and a note that collection/summary rows use `created_at` while floor, vehicle and daily analytics use `booked_from`.
+- 200 DOCX: MIME type `application/vnd.openxmlformats-officedocument.wordprocessingml.document`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.docx`.
+- 200 PDF: MIME type `application/pdf`; filename `QSPARK_Revenue_Report_<date_from>_to_<date_to>.pdf`. Rendered locally with ReportLab and bundled Inter fonts; no external conversion service.
+- 400: `{error, code:400}` for invalid dates. 502: `{error, code:502}` when an ORDS source fails or the PDF renderer cannot start.
 
 ### GET /api/admin/reports/occupancy-csv
 ### GET /api/admin/reports/revenue-csv
@@ -425,7 +427,9 @@ Every page route below requires a signed-in session. Unknown roles receive `erro
 | `/super-admin/analytics` | `super_admin_analytics.html` | SUPER_ADMIN |
 | `/super-admin/system` | `super_admin_system.html` | SUPER_ADMIN |
 
-`GET /health` and `GET /` (redirect to `/landing` when signed out, `/dashboard` when signed in) are also public. HTML 404/500/400 render `error.html`; API paths receive JSON errors.
+`GET /health` and `GET /` (redirect to `/landing` when signed out, or to the first enabled RBAC landing path when signed in) are also public. Every role lands on `/dashboard` after sign-in: the login form's AJAX handler always navigates there, and the server fallback (`/` and an already-signed-in `/login`) uses the same first enabled path because `dashboard` is first in `rbac.LANDING`. `/dashboard` renders `Welcome back, <first name>`. The Operations and System dashboards remain available from navigation. HTML 404/500/400 render `error.html`; API paths receive JSON errors.
+
+Design record: `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`.
 
 ## HTTP status codes used
 - 200 OK, 201 Created, 400 Bad Request (validation or CSRF), 401 Unauthenticated, 402 Payment Required,

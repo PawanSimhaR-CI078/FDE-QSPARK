@@ -30,7 +30,7 @@
   </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Admin</th><th>Contact</th><th>Username</th><th>Status</th><th class="text-right">Wallet</th><th class="text-right">Actions</th></tr></thead>
+      <thead><tr><th>Admin</th><th>Contact</th><th>Username</th><th>Status</th><th class="text-center">Wallet</th><th class="text-center">Actions</th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -84,7 +84,7 @@
     <div class="divider"></div>
     <h3 class="text-sm font-semibold mb-2">Recent transactions</h3>
     <div class="table-wrap" style="max-height:220px;overflow:auto">
-      <table class="table"><thead><tr><th>Date</th><th>Type</th><th class="text-right">Amount</th><th class="text-right">Balance</th></tr></thead>
+      <table class="table"><thead><tr><th>Date</th><th>Type</th><th class="text-center">Amount</th><th class="text-center">Balance</th></tr></thead>
       <tbody id="walletTx"><tr><td colspan="4" class="px-4 py-6 text-center text-sm text-slate-500">Select an admin to view transactions.</td></tr></tbody></table>
     </div>
   </form>
@@ -113,9 +113,9 @@
         '<td class="text-xs">' + U.esc(a.phone || '—') + '<div class="text-muted break-all">' + U.esc(a.email || '') + '</div></td>' +
         '<td class="mono">' + U.esc(a.username) + '</td>' +
         '<td>' + U.statusBadge(a.account_status) + '</td>' +
-        '<td class="text-right">' + U.money(a.wallet_balance) + '</td>' +
-        '<td class="text-right">' +
-          '<div class="flex flex-wrap justify-end gap-2">' +
+        '<td class="text-center">' + U.money(a.wallet_balance) + '</td>' +
+        '<td class="text-center">' +
+          '<div class="flex flex-wrap justify-center gap-2">' +
             (isSuper ? '<span class="text-xs text-muted">Protected</span>' :
               '<button class="btn btn-secondary btn-sm" data-edit="' + a.user_id + '">Edit</button>' +
               '<button class="btn btn-secondary btn-sm" data-wallet="' + a.user_id + '">Wallet</button>' +
@@ -223,9 +223,9 @@
       document.getElementById('walletTx').innerHTML = rows.length ? rows.map(function (t) {
         return '<tr><td class="text-xs whitespace-nowrap">' + U.dateTime(t.created_at) + '</td>' +
           '<td class="text-xs">' + U.esc(t.transaction_type.replace(/_/g, ' ')) + '</td>' +
-          '<td class="text-right ' + (t.direction === 'DEBIT' ? 'text-red-600' : 'text-emerald-600') + '">' +
+          '<td class="text-center ' + (t.direction === 'DEBIT' ? 'text-red-600' : 'text-emerald-600') + '">' +
           (t.direction === 'DEBIT' ? '−' : '+') + U.money(t.amount) + '</td>' +
-          '<td class="text-right">' + U.money(t.balance_after) + '</td></tr>';
+          '<td class="text-center">' + U.money(t.balance_after) + '</td></tr>';
       }).join('') : U.emptyRow(4, 'No wallet transactions for this account.');
     } catch (err) {
       document.getElementById('walletTx').innerHTML = U.emptyRow(4, err.message);

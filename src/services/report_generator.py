@@ -1,7 +1,8 @@
-"""Server-side Revenue Collection Report generation (DOCX).
+"""Server-side Revenue Collection Report generation (DOCX and PDF).
 
 All financial figures come from ORDS responses. The generator never calls the
-Flask app over HTTP and never computes money on the client.
+Flask app over HTTP and never computes money on the client. Both formats are
+rendered from the single dict returned by ``build_revenue_report_data``.
 """
 
 from collections import Counter
@@ -12,17 +13,22 @@ from pathlib import Path
 from docxtpl import DocxTemplate, InlineImage
 from docx.shared import Inches
 from jinja2 import Environment
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from src.services.ords import ords_get
+from src.services.pdf_report import ReportRenderError, render_pdf
 
-_TEMPLATE = Path(__file__).resolve().parents[2] / "src" / "templates" / "revenue_report_template.docx"
+_ROOT = Path(__file__).resolve().parents[2]
+_TEMPLATE = _ROOT / "src" / "templates" / "revenue_report_template.docx"
+_LOGO = _ROOT / "src" / "static" / "images" / "logo-dark.webp"
+_WAVE = _ROOT / "src" / "static" / "images" / "Login.webp"
 _REPORT_PATHS = (
     "api/admin/reports/revenue",
     "api/admin/reports/revenue-summary",
     "api/super-admin/analytics/overview",
     "api/super-admin/analytics/revenue",
 )
+_FETCHED_STATUSES = ("COMPLETED", "CANCELLED", "HELD", "CONFIRMED")
 
 
 class ReportDataError(Exception):
@@ -69,39 +75,80 @@ def _fetch(client, path, params, actor_user_id, actor_role):
     return {key: value for key, value in body.items() if key != "code"}
 
 
-def _daily_chart(document, by_day):
-    width, height = 1200, 360
+def _png(image):
+    stream = BytesIO()
+    image.save(stream, format="PNG")
+    return stream.getvalue()
+
+
+def _chart_font():
+    return ImageFont.load_default(size=34)
+
+
+def _day_label(value, count):
+    text = str(value or "")
+    return text[-2:] if count > 14 else text[-5:]
+
+
+def _show_amount_labels(count):
+    return count <= 10
+
+
+def _daily_chart_png(by_day):
+    width, height = 1600, 620
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    draw.line((60, 300, width - 30, 300), fill=(90, 90, 90), width=2)
+    font = _chart_font()
+    baseline = 500
+    for step in range(5):
+        y = baseline - step * 100
+        draw.line((70, y, width - 40, y), fill=(226, 232, 240), width=1)
+    draw.line((70, baseline, width - 40, baseline), fill=(100, 116, 139), width=2)
     if not by_day:
-        draw.text((70, 140), "No daily collection data for the selected period",
-                  fill=(80, 80, 80))
+        draw.text((90, 210), "No daily collection data for the selected period",
+                  fill=(71, 85, 105), font=font)
     else:
         amounts = [_number(row.get("amount")) for row in by_day]
         ceiling = max(amounts) or 1
-        slot = (width - 100) / len(by_day)
-        bar_width = max(14, min(80, slot * 0.6))
+        slot = (width - 130) / len(by_day)
+        bar_width = max(16, min(96, slot * 0.55))
+        show_amounts = _show_amount_labels(len(by_day))
         for index, (row, amount) in enumerate(zip(by_day, amounts)):
-            x = 70 + index * slot
-            top = 300 - 220 * amount / ceiling
-            draw.rectangle((x, top, x + bar_width, 300), fill=(23, 105, 170))
-            draw.text((x, top - 18), _money(amount), fill=(30, 30, 30))
-            label = str(row.get("day") or "")[-5:]
-            draw.text((x, 310), label, fill=(70, 70, 70))
-    stream = BytesIO()
-    image.save(stream, format="PNG")
-    stream.seek(0)
-    return InlineImage(document, stream, width=Inches(6.2))
+            x = 85 + index * slot
+            top = baseline - 400 * amount / ceiling
+            draw.rectangle((x, top, x + bar_width, baseline), fill=(37, 99, 235))
+            if show_amounts:
+                draw.text((x, max(8, top - 40)), f"{amount:,.2f}",
+                          fill=(15, 23, 42), font=font)
+            draw.text((x, baseline + 14), _day_label(row.get("day"), len(by_day)),
+                      fill=(71, 85, 105), font=font)
+    return _png(image)
+
+
+def _logo_png():
+    with Image.open(_LOGO) as source:
+        return _png(source.convert("RGBA"))
+
+
+def _wave_png():
+    # shortcut: the supplied 6001x4000 banner is cropped to its red/navy wave band
+    # (y=2800..3300), then downscaled; upgrade if the source artwork changes.
+    with Image.open(_WAVE) as source:
+        width, height = source.size
+        wave = source.crop((0, int(height * 0.70), width, int(height * 0.825)))
+        target_width = 1800
+        target_height = round(target_width * wave.height / wave.width)
+        wave = wave.resize((target_width, target_height), Image.Resampling.LANCZOS)
+        return _png(wave.convert("RGB"))
 
 
 def _rows_with_fallback(rows, fallback):
     return rows or [fallback]
 
 
-def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
-                            actor_role=None, generated_by="", client=None):
-    """Build a three-page DOCX report and return ``(bytes, filename)``."""
+def build_revenue_report_data(date_from=None, date_to=None, *, actor_user_id=None,
+                              actor_role=None, generated_by="", client=None):
+    """Fetch ORDS once and return every value both report formats render."""
     start, end = parse_report_dates(date_from, date_to)
     client = client or ords_get
     params = {"date_from": start, "date_to": end}
@@ -113,7 +160,7 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
 
     all_bookings = _fetch(client, "api/admin/bookings", params, actor_user_id, actor_role)
     status_counts = {}
-    for status in ("COMPLETED", "CANCELLED", "HELD", "CONFIRMED"):
+    for status in _FETCHED_STATUSES:
         payload = _fetch(client, "api/admin/bookings", {**params, "status": status},
                          actor_user_id, actor_role)
         status_counts[status] = int(payload.get("total") or 0)
@@ -131,15 +178,18 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     if not summary_rows:
         gross = sum(_number(row.get("total_revenue")) for row in floors)
     net = sum(_number(row.get("net_revenue")) for row in floors) or (gross - refunds)
+    total_bookings = all_bookings.get("total") or len(booking_items)
     completed = status_counts["COMPLETED"]
     average = net / completed if completed else None
     pending = status_counts["HELD"] + status_counts["CONFIRMED"]
+    other = max(0, int(total_bookings) - sum(status_counts.values()))
 
     vehicle_bookings = Counter(row.get("vehicle_type") or "Unknown" for row in booking_items)
     top_floor = max(floors, key=lambda row: _number(row.get("net_revenue")), default=None)
     top_day = max(by_day, key=lambda row: _number(row.get("amount")), default=None)
     top_vehicle = max(vehicle_bookings.items(), key=lambda pair: pair[1], default=None)
     contribution = ""
+    share = None
     if top_floor and net:
         share = 100 * _number(top_floor.get("net_revenue")) / net
         contribution = f"{top_floor.get('floor_code')} contributes {share:.1f}% of net floor revenue."
@@ -162,14 +212,13 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     )
     vehicle_rows = _rows_with_fallback(
         [{"type": row.get("type_name") or "Unknown",
-          "collections": _money(row.get("amount")),
-          "gross": _money(row.get("amount")),
+          "collected_amount": _money(row.get("amount")),
           "bookings": vehicle_bookings.get(row.get("type_name"), 0)}
          for row in by_vehicle] or
-        [{"type": name, "collections": "₹0.00", "gross": "₹0.00", "bookings": count}
+        [{"type": name, "collected_amount": "₹0.00", "bookings": count}
          for name, count in vehicle_bookings.items()],
-        {"type": "No vehicle activity for the selected period", "collections": "-",
-         "gross": "-", "bookings": "-"},
+        {"type": "No vehicle activity for the selected period",
+         "collected_amount": "-", "bookings": "-"},
     )
 
     observations = []
@@ -183,28 +232,59 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
     else:
         observations.append("Totals are taken from ORDS responses using the same date filter throughout.")
 
-    template = DocxTemplate(_TEMPLATE)
-    context = {
+    def insight(label, value):
+        return {"label": label, "value": value or "N/A"}
+
+    insights = [
+        insight("Highest collection day",
+                f"{top_day.get('day')} · {_money(top_day.get('amount'))}" if top_day else "N/A"),
+        insight("Highest net revenue floor",
+                f"{top_floor.get('floor_code')} · {_money(top_floor.get('net_revenue'))}"
+                if top_floor else "N/A"),
+        insight("Most-used vehicle type",
+                f"{top_vehicle[0]} · {top_vehicle[1]} bookings" if top_vehicle else "N/A"),
+        insight("Highest floor contribution",
+                f"{top_floor.get('floor_code')} · {share:.1f}%" if share is not None else "N/A"),
+    ]
+
+    return {
+        "date_from": start,
+        "date_to": end,
         "report_period": f"Collection period: {start} to {end}",
+        "basis_note": (
+            "Collection and summary rows use the collection date; floor, vehicle "
+            "and daily analytics use the booking start date."
+        ),
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "generated_by": generated_by or "QSPARK",
         "gross_revenue": _money(gross),
         "total_refunds": _money(refunds),
         "net_revenue": _money(net),
         "avg_revenue_per_booking": _money(average) if average is not None else "N/A",
-        "executive_summary": (
-            f"Between {start} and {end}, QSPARK recorded {_money(gross)} in gross collections, "
-            f"{_money(refunds)} in refund reversals and {_money(net)} in net revenue across "
-            f"{all_bookings.get('total') or len(booking_items)} bookings."
-        ),
-        "total_bookings": all_bookings.get("total") or len(booking_items),
         "completed_bookings": completed,
         "cancelled_bookings": status_counts["CANCELLED"],
         "pending_bookings": pending,
+        "other_bookings": other,
+        "total_bookings": total_bookings,
+        "executive_summary": (
+            f"Between {start} and {end}, QSPARK recorded {_money(gross)} in gross collections, "
+            f"{_money(refunds)} in refund reversals and {_money(net)} in net revenue across "
+            f"{total_bookings} bookings."
+        ),
+        "reconciliation": f"{_money(gross)} - {_money(refunds)} = {_money(net)}",
         "collection_rows": collection_rows,
         "floor_rows": floor_rows,
         "vehicle_rows": vehicle_rows,
-        "daily_chart": _daily_chart(template, by_day),
+        "insights": insights,
+        "observations": observations,
+        "daily_points": by_day,
+        "daily_chart_png": _daily_chart_png(by_day),
+        "logo_png": _logo_png(),
+        "wave_png": _wave_png(),
+        "column_labels": {
+            "floor_bookings": "Bookings with collections",
+            "vehicle_amount": "Collected amount",
+        },
         "highest_day": (
             f"Highest collection day: {top_day.get('day')} ({_money(top_day.get('amount'))})."
             if top_day else "Highest collection day: N/A."
@@ -219,10 +299,38 @@ def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
             if top_vehicle else "Most used vehicle type: N/A."
         ),
         "contribution_text": contribution,
-        "observations": " ".join(observations),
     }
+
+
+def generate_revenue_report(date_from=None, date_to=None, *, actor_user_id=None,
+                            actor_role=None, generated_by="", client=None):
+    """Build the DOCX report from the shared data object."""
+    data = build_revenue_report_data(
+        date_from, date_to, actor_user_id=actor_user_id, actor_role=actor_role,
+        generated_by=generated_by, client=client,
+    )
+    template = DocxTemplate(_TEMPLATE)
+    context = dict(data)
+    context["daily_chart"] = InlineImage(
+        template, BytesIO(data["daily_chart_png"]), width=Inches(6.6))
+    context["header_logo"] = InlineImage(
+        template, BytesIO(data["logo_png"]), width=Inches(1.35))
+    context["header_wave"] = InlineImage(
+        template, BytesIO(data["wave_png"]), width=Inches(7.1))
+    context["observations"] = " ".join(data["observations"])
     template.render(context, jinja_env=Environment(autoescape=True))
     stream = BytesIO()
     template.save(stream)
-    filename = f"QSPARK_Revenue_Report_{start}_to_{end}.docx"
+    filename = f"QSPARK_Revenue_Report_{data['date_from']}_to_{data['date_to']}.docx"
     return stream.getvalue(), filename
+
+
+def generate_revenue_pdf(date_from=None, date_to=None, *, actor_user_id=None,
+                         actor_role=None, generated_by="", client=None):
+    """Build the PDF report from the same data object as the DOCX."""
+    data = build_revenue_report_data(
+        date_from, date_to, actor_user_id=actor_user_id, actor_role=actor_role,
+        generated_by=generated_by, client=client,
+    )
+    filename = f"QSPARK_Revenue_Report_{data['date_from']}_to_{data['date_to']}.pdf"
+    return render_pdf(data), filename

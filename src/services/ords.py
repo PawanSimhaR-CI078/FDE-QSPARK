@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional, Tuple
 
 import requests
-from flask import g, has_app_context, jsonify, session
+from flask import g, has_app_context, has_request_context, jsonify, request, session
 
 from src.services import oic
 
@@ -213,6 +213,56 @@ def _newest_first(body: Any) -> Any:
     return body
 
 
+_FLOOR_PATHS = frozenset({
+    "/api/admin/floors", "/api/admin/master/floors", "/api/slots/floors",
+})
+_RULE_PATHS = frozenset({
+    "/api/admin/cancellation-rules", "/api/admin/master/cancellation-rules",
+})
+_USER_PATHS = frozenset({"/api/admin/users", "/api/admin/master/users"})
+_USER_STATUS_RANK = {"ACTIVE": 0, "PENDING": 1, "BLOCKED": 1, "DELETED": 2}
+
+
+def _floor_key(row: dict) -> tuple:
+    code = str(row.get("floor_code") or "")
+    prefix = code.rstrip("0123456789")
+    digits = code[len(prefix):]
+    group = 0 if prefix.upper() == "B" else 1 if prefix.upper().startswith("OIC") else 2
+    return (group, int(digits) if digits.isdigit() else 0, code)
+
+
+def _rule_key(row: dict) -> tuple:
+    value = row.get("is_active")
+    active = value is True or value == 1 or str(value).upper() in ("1", "Y", "TRUE", "YES")
+    return (0 if active else 1, str(row.get("rule_code") or ""))
+
+
+def _user_rank(row: dict) -> int:
+    return _USER_STATUS_RANK.get(str(row.get("account_status") or "").upper(), 3)
+
+
+def _hierarchy_order(body: Any) -> Any:
+    """Re-order untimestamped lists whose source order is not meaningful."""
+    if not has_request_context():
+        return body
+    path = request.path.rstrip("/")
+    if path in _FLOOR_PATHS:
+        sorter = lambda rows: sorted(rows, key=_floor_key)
+    elif path in _RULE_PATHS:
+        sorter = lambda rows: sorted(rows, key=_rule_key)
+    elif path in _USER_PATHS:
+        sorter = lambda rows: sorted(sorted(rows, key=_recency, reverse=True), key=_user_rank)
+    else:
+        return body
+    if isinstance(body, dict) and isinstance(body.get("items"), list):
+        ordered = dict(body)
+        ordered["items"] = sorter(body["items"])
+        return ordered
+    if isinstance(body, list):
+        return sorter(body)
+    return body
+
+
 def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
     """Convert ORDS (status_code, body) to Flask (jsonify(body), http_status).
 
@@ -228,7 +278,7 @@ def ords_response(resp: Tuple[int, Any]) -> Tuple[Any, int]:
         return jsonify({"error": body, "code": 502, "ords_status": 0}), 502
     if status != 200 or not isinstance(body, (dict, list)):
         return jsonify({"error": "ORDS error", "code": 502, "ords_status": status}), 502
-    body = _newest_first(body)
+    body = _hierarchy_order(_newest_first(body))
     # Collection-query / bare-object handlers may omit the `code` key.
     if isinstance(body, dict) and "code" not in body:
         return jsonify(body), 200

@@ -19,6 +19,13 @@
         <option value="">All users</option>
         <option value="ADMIN">Admins</option>
       </select>
+      <label class="sr-only" for="statusFilter">Status</label>
+      <select class="select" id="statusFilter" style="min-width:150px">
+        <option value="">All statuses</option>
+        <option value="ACTIVE">Active</option>
+        <option value="PENDING">Pending</option>
+        <option value="DELETED">Deleted</option>
+      </select>
       <label class="sr-only" for="searchBox">Search users</label>
       <input class="input" type="search" id="searchBox" placeholder="Name, phone or username" style="min-width:240px">
     </div>
@@ -26,7 +33,7 @@
   </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Name</th><th>Phone</th><th>Username</th><th>Role</th><th>Status</th><th class="text-right">Wallet</th><th class="text-right">Actions</th></tr></thead>
+      <thead><tr><th>Name</th><th>Phone</th><th>Username</th><th>Role</th><th>Status</th><th class="text-center">Wallet</th><th class="text-center">Actions</th></tr></thead>
       <tbody id="rows"><tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -81,9 +88,12 @@
 
   function render() {
     var role = document.getElementById('roleFilter').value;
+    var status = document.getElementById('statusFilter').value;
     var q = document.getElementById('searchBox').value.trim().toLowerCase();
     var list = users.filter(function (u) {
       if (role && u.role !== role) return false;
+      if (status && u.account_status !== status
+          && !(status === 'PENDING' && u.account_status === 'BLOCKED')) return false;
       if (!q) return true;
       return [u.full_name, u.username, u.phone].join(' ').toLowerCase().indexOf(q) !== -1;
     });
@@ -95,8 +105,8 @@
         '<td class="mono">' + U.esc(u.username || '—') + '</td>' +
         '<td>' + U.statusBadge(u.role) + '</td>' +
         '<td>' + U.statusBadge(u.account_status) + '</td>' +
-        '<td class="text-right">' + U.money(u.wallet_balance) + '</td>' +
-        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+        '<td class="text-center">' + U.money(u.wallet_balance) + '</td>' +
+        '<td class="text-center"><div class="flex flex-wrap justify-center gap-2">' +
           '<button class="btn btn-secondary btn-sm" data-edit="' + u.user_id + '">Edit</button>' +
           (u.role === 'CUSTOMER' || {{ 'true' if user.role == 'SUPER_ADMIN' else 'false' }} ? '<button class="btn btn-secondary btn-sm" data-wallet="' + u.user_id + '">Wallet</button>' : '') +
           '<button class="btn btn-secondary btn-sm" data-status="' + u.user_id + '" data-status-to="' + (u.account_status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE') + '">' + (u.account_status === 'ACTIVE' ? 'Block' : 'Activate') + '</button>' +
@@ -117,6 +127,7 @@
   }
 
   document.getElementById('roleFilter').addEventListener('change', render);
+  document.getElementById('statusFilter').addEventListener('change', render);
   document.getElementById('searchBox').addEventListener('input', U.debounce(render, 200));
 
   // create

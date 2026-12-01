@@ -41,7 +41,7 @@
   <div class="card-header"><h2 class="card-title">Overtime activity (last 30 days)</h2></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Day</th><th class="text-right">Sessions</th><th class="text-right">Overtime collected</th></tr></thead>
+      <thead><tr><th>Day</th><th class="text-center">Sessions</th><th class="text-center">Overtime collected</th></tr></thead>
       <tbody id="overtimeRows"><tr><td colspan="3" class="px-4 py-8 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -116,8 +116,8 @@
       var d = await QS.get('/api/super-admin/analytics/overtime');
       var rows = d.overtime || [];
       document.getElementById('overtimeRows').innerHTML = rows.length ? rows.map(function (r) {
-        return '<tr><td>' + U.esc(r.day) + '</td><td class="text-right">' + U.esc(r.count) + '</td>' +
-          '<td class="text-right">' + U.money(r.amount) + '</td></tr>';
+        return '<tr><td>' + U.esc(r.day) + '</td><td class="text-center">' + U.esc(r.count) + '</td>' +
+          '<td class="text-center">' + U.money(r.amount) + '</td></tr>';
       }).join('') : U.emptyRow(3, 'No overtime charges recorded.');
     } catch (err) {
       document.getElementById('overtimeRows').innerHTML =

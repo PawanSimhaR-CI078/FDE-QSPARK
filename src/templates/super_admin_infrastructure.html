@@ -14,7 +14,7 @@
   <div class="card-header"><h2 class="card-title">Floors</h2><span class="text-xs text-muted" id="floorCount"></span></div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Floor</th><th>Status</th><th class="text-right">Slots</th><th class="text-right">Available</th><th class="text-right">Occupied</th><th class="text-right">Actions</th></tr></thead>
+      <thead><tr><th>Floor</th><th>Status</th><th class="text-center">Slots</th><th class="text-center">Available</th><th class="text-center">Occupied</th><th class="text-center">Actions</th></tr></thead>
       <tbody id="floorRows"><tr><td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">Loading…</td></tr></tbody>
     </table>
   </div>
@@ -31,7 +31,7 @@
   </div>
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>Slot</th><th>Vehicle type</th><th>Stored state</th><th>Live state</th><th class="text-right">Actions</th></tr></thead>
+      <thead><tr><th>Slot</th><th>Vehicle type</th><th>Stored state</th><th>Live state</th><th class="text-center">Actions</th></tr></thead>
       <tbody id="slotRows"><tr><td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">Select a floor.</td></tr></tbody>
     </table>
   </div>
@@ -81,10 +81,10 @@
         return '<tr>' +
           '<td class="font-semibold">' + U.esc(f.floor_code) + '</td>' +
           '<td>' + U.statusBadge(f.floor_status) + '</td>' +
-          '<td class="text-right">' + f.total_slots + '</td>' +
-          '<td class="text-right">' + f.available_slots + '</td>' +
-          '<td class="text-right">' + f.occupied_slots + '</td>' +
-          '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+          '<td class="text-center">' + f.total_slots + '</td>' +
+          '<td class="text-center">' + f.available_slots + '</td>' +
+          '<td class="text-center">' + f.occupied_slots + '</td>' +
+          '<td class="text-center"><div class="flex flex-wrap justify-center gap-2">' +
             '<select class="select" data-floor-status="' + f.floor_id + '" style="min-width:130px;display:inline-block" aria-label="Floor status">' +
               ['OPEN', 'CLOSED', 'MAINTENANCE', 'INACTIVE'].map(function (s) {
                 return '<option value="' + s + '"' + (s === f.floor_status ? ' selected' : '') + '>' + s + '</option>';
@@ -131,7 +131,7 @@
           '<td>' + U.esc(s.vehicle_type) + '</td>' +
           '<td><span class="badge badge-slate">' + U.esc(s.control_status) + '</span></td>' +
           '<td>' + U.statusBadge(s.status) + '</td>' +
-          '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+          '<td class="text-center"><div class="flex flex-wrap justify-center gap-2">' +
             (s.status === 'OCCUPIED'
               ? '<span class="text-xs text-amber-700">Vehicle inside</span>'
               : '<select class="select" data-slot-status="' + s.slot_id + '" style="min-width:140px;display:inline-block" aria-label="Slot state">' +

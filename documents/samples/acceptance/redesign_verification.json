@@ -1,0 +1,29 @@
+{
+  "source_values": {
+    "gross_collections": "\u20b910,807.07",
+    "refund_reversals": "\u20b9225.00",
+    "net_revenue": "\u20b910,582.07",
+    "reconciliation": "\u20b910,807.07 - \u20b9225.00 = \u20b910,582.07"
+  },
+  "checks": {
+    "ords_calls": 18,
+    "all_ords_calls_200": true,
+    "single_date_pair": true,
+    "docx_header_tables": 2,
+    "docx_header_images": 2,
+    "pdf_pages": 2,
+    "pdf_header_images_per_page": [
+      2,
+      3
+    ],
+    "docx_page_break_before": 1,
+    "docx_standalone_page_breaks": 0,
+    "same_reconciliation": true,
+    "labels_in_both": true,
+    "pass": true
+  },
+  "files": {
+    "docx": "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx",
+    "pdf": "QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.pdf"
+  }
+}

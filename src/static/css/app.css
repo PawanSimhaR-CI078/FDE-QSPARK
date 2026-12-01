@@ -47,6 +47,7 @@ body.app-page {
   --slot-amber: #f59e0b;
   --slot-red: #ef4444;
   --slot-slate: #94a3b8;
+  --slot-inactive: #cbd5e1;
   --radius: 10px;
   --radius-lg: 14px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
@@ -360,12 +361,12 @@ h1,h2,h3,.page-title,.card-title,.sidebar-brand,.sidebar-section { font-family: 
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-weight: 600;
-  text-align: left;
+  text-align: center;
   padding: 0.6rem 0.9rem;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
-.table td { padding: 0.65rem 0.9rem; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.table td { padding: 0.65rem 0.9rem; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; text-align: center; }
 .table tbody tr:hover td { background: #f8fafc; }
 .table tbody tr:last-child td { border-bottom: 0; }
 @container (max-width: 560px) {

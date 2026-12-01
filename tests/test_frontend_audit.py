@@ -1,5 +1,6 @@
 """Regressions found by the 2026-11-30 frontend audit."""
 
+import json
 import re
 from pathlib import Path
 
@@ -94,10 +95,12 @@ def test_admin_revenue_always_shows_grand_total(live, browser):
     page.close()
 
 
-def test_super_admin_analytics_exposes_docx_revenue_download():
+def test_super_admin_analytics_exposes_both_revenue_downloads():
     text = template("super_admin_analytics.html")
     assert 'data-download="/api/admin/reports/revenue-download"' in text
-    assert "Download DOCX" in text
+    assert 'data-download="/api/admin/reports/revenue-download.pdf"' in text
+    assert "Download Word (.docx)" in text
+    assert "Download PDF" in text
     assert "QS.download" in text
     assert "aria-busy" in text
 
@@ -195,7 +198,20 @@ def test_row_action_cells_wrap_with_gap():
                  "super_admin_infrastructure.html"):
         text = template(name)
         assert "text-right whitespace-nowrap" not in text, name
-        assert "flex flex-wrap justify-end gap-2" in text, name
+        assert "flex flex-wrap justify-center gap-2" in text, name
+
+
+def test_all_table_cells_are_center_aligned():
+    stylesheet = css("app.css")
+    header = stylesheet.split(".table th {", 1)[1].split("\n}", 1)[0]
+    cell = stylesheet.split(".table td {", 1)[1].split("\n}", 1)[0]
+    assert "text-align: center" in header
+    assert "text-align: center" in cell
+
+    right_aligned = re.compile(r"<t[hd][^>]*class=\"[^\"]*\btext-right\b")
+    for path in (ROOT / "src" / "templates").glob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert not right_aligned.search(text), path.name
 
 
 def test_long_profile_email_can_wrap():
@@ -476,3 +492,85 @@ def test_sidebar_close_control_is_left_chevron_and_works(live, browser):
     assert not mobile_page.locator("#sidebar").evaluate(
         "el => el.classList.contains('is-open')")
     mobile.close()
+
+
+def test_admin_dashboard_floor_bar_covers_inactive_slots_in_business_order(live, browser):
+    url, _ = live
+    floors = [
+        {"floor_code": "B1", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 44, "reserved_slots": 16, "occupied_slots": 2,
+         "maintenance_slots": 1},
+        {"floor_code": "B2", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 59, "reserved_slots": 5, "occupied_slots": 0,
+         "maintenance_slots": 0},
+        {"floor_code": "B3", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 53, "reserved_slots": 11, "occupied_slots": 0,
+         "maintenance_slots": 0},
+        {"floor_code": "B4", "floor_status": "OPEN", "total_slots": 64,
+         "available_slots": 53, "reserved_slots": 11, "occupied_slots": 0,
+         "maintenance_slots": 0},
+    ]
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.route("**/api/admin/floors", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"items": floors})))
+    page.goto(url + "/admin/dashboard")
+    page.wait_for_function(
+        "document.querySelectorAll('#floorBox .bar-track').length === 4")
+
+    state = page.locator("#floorBox").evaluate("""el => ({
+        labels: Array.from(el.querySelectorAll('.bar-track')).map(
+            t => t.previousElementSibling.querySelector('span').textContent.trim().split(' ')[0]),
+        widths: Array.from(el.querySelectorAll('.bar-track')[0].querySelectorAll('span'))
+            .map(s => parseFloat(s.style.width)),
+        legend: el.textContent
+    })""")
+    assert state["labels"] == ["B1", "B2", "B3", "B4"]
+    assert len(state["widths"]) == 5
+    assert state["widths"][-1] > 0
+    assert abs(sum(state["widths"]) - 100) < 0.1
+    assert "Inactive/other" in state["legend"]
+    page.close()
+
+
+def test_write_backend_button_uses_danger_style():
+    html = template("super_admin_system.html")
+    assert re.search(
+        r'<button class="([^"]*btn-danger[^"]*)"[^>]*id="backendBtn"', html), \
+        "write-backend toggle must use btn-danger"
+
+
+def test_customer_status_filter_groups_blocked_with_pending(live, browser):
+    url, _ = live
+    users = [
+        {"user_id": 1, "full_name": "Active one", "phone": "1111111111",
+         "username": "a1", "role": "CUSTOMER", "account_status": "ACTIVE",
+         "wallet_balance": 100.0},
+        {"user_id": 2, "full_name": "Pending one", "phone": "2222222222",
+         "username": "p1", "role": "CUSTOMER", "account_status": "PENDING",
+         "wallet_balance": 0.0},
+        {"user_id": 3, "full_name": "Blocked one", "phone": "3333333333",
+         "username": "b1", "role": "CUSTOMER", "account_status": "BLOCKED",
+         "wallet_balance": 50.0},
+        {"user_id": 4, "full_name": "Deleted one", "phone": "4444444444",
+         "username": "d1", "role": "CUSTOMER", "account_status": "DELETED",
+         "wallet_balance": 0.0},
+    ]
+    page = browser.new_page()
+    sign_in(page, url, "admin1")
+    page.route("**/api/admin/users", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"items": users})))
+    page.goto(url + "/admin/customers")
+    page.wait_for_function(
+        "document.getElementById('rows').textContent.includes('Active one')")
+
+    options = page.locator("#statusFilter option").evaluate_all(
+        "els => els.map(el => el.value)")
+    assert options == ["", "ACTIVE", "PENDING", "DELETED"]
+    assert page.locator("#rows tr td:first-child").all_inner_texts() == [
+        "Active one", "Pending one", "Blocked one", "Deleted one"]
+
+    page.select_option("#statusFilter", "PENDING")
+    assert page.locator("#rows tr td:first-child").all_inner_texts() == [
+        "Pending one", "Blocked one"]
+    page.close()

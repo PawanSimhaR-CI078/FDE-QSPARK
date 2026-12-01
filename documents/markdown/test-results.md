@@ -1038,3 +1038,107 @@ Artifacts: `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_202
 The `localhost:5000` server returned `404` for the download URL. Fresh app route map contained `/api/admin/reports/revenue-download`, while the live process started at `15:03:55` with `debug=False, use_reloader=False`, before `src/api/reports.py` was modified at `15:07:17`. Root cause: stale Python process with the old URL map, not a missing route.
 
 Restarted the local server as a detached process; the first restart attempt was killed by the launcher shell's 120-second timeout, so it was relaunched independently via `Start-Process`. Verification after restart: anonymous request `401` instead of `404`; Super Admin request with `date_from=2026-11-01&date_to=2026-11-30` returned `200`, DOCX MIME type, `43,937` bytes and the selected dates; Playwright click on port 5000 produced filename `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` with response `200` and no page errors.
+
+## Revenue report redesign — DOCX + PDF (30 Nov 2026)
+
+Approved design `documents/markdown/revenue-report-redesign-design.md`, plan `docs/superpowers/plans/2026-11-30-revenue-report-redesign.md`, feature branch `revenue-report-redesign`. One `build_revenue_report_data()` result feeds both renderers; no ORDS handler, schema, wallet or booking rule changed. ReportLab renders the PDF locally; Inter 400/600 TTFs are bundled under `src/static/fonts` and embedded in the DOCX so Word does not substitute a serif font.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` (Task 1 RED) | `4 failed, 9 passed` — missing shared builder |
+| same after Task 1 | `13 passed in 0.87s` |
+| same after Task 2 (DOCX layout tests) | `15 passed in 0.97s` |
+| same after Task 3 (PDF tests) | `17 passed in 1.55s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py tests/test_frontend_audit.py::test_super_admin_analytics_exposes_both_revenue_downloads -q` after Task 4 | `22 passed in 2.31s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` after the table-width/font-embedding fix | `21 passed in 6.54s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `268 passed in 248.26s (0:04:08)` |
+
+Real-data verification used the live ORDS configuration from `.env`, range `2026-11-01`–`2026-11-30`, and no invented values. `qspark_redesign_generate.py` recorded `18` calls (9 per format), all `HTTP 200`, all with exactly one date pair `('2026-11-01', '2026-11-30')`; the PDF and DOCX were generated from independent calls to the same builder. Source values reconciled to the rendered files: gross `₹7,669.57`, refunds `₹225.00`, net `₹7,444.57`, `61` bookings (Completed `4`, Cancelled `13`, Held+Confirmed `42`, residual Other `2` = expired). The corrected tables show `Bookings with collections` (floor sums `67`, a collection-based `COUNT(DISTINCT booking_id)`) and one `Collected amount` per vehicle row (`4-Wheeler ₹4,167.26`, `2-Wheeler ₹2,542.31`).
+
+Both files were rendered to page images (`pymupdf`) and inspected structurally because this model cannot display raster input: every text span, image rectangle, font and drawing was extracted with coordinates from both PDFs and from the Word COM render of the DOCX. Results: ReportLab PDF `2` pages (A4 595×842 pt) with the logo at `(45,54)` on page 1 and the 1600×520 daily chart at `(45,276)–(550,440)` on page 2; Word COM `PAGES=2`, `TABLES=6`, `INLINE_SHAPES=1`, logo in both headers, chart on page 2, footer fields evaluated to `Page 1 of 2` / `Page 2 of 2`. Text stayed inside margins (`x` 50.4–557.4 pt) after fixing the DOCX table grid; fonts in the Word render are the embedded Inter subset (`___WRD_EMBED_SUB_46`) instead of Cambria. All currency, status, insight, observation and date probes were present in both formats (`documents/samples/acceptance/redesign_verification.json`).
+
+Browser check (`qspark_redesign_browser.py`, throwaway Flask server on port 5098, injected Super Admin session): button labels `['Download Word (.docx)', 'Download PDF']`; both clicks returned `200` with filenames `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` / `.pdf`, `469,389` / `144,552` bytes, page errors `[]`; DOCX reopened as `17` paragraphs, `6` tables, `1` image with the expected currency probes; PDF opened as `2` pages with `Page 2 of 2`. Unauthorized access: anonymous `401`, CUSTOMER `403`, ADMIN `403` for both endpoints. The live `localhost:5000` server was restarted before this check so the new route and template were loaded.
+
+Artifacts: redesigned `documents/samples/acceptance/QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` and `.pdf` replace the earlier three-page samples; `redesign_verification.json` records the per-format probes. Not verified: human-eye sign-off of the raster pages (this model cannot view images), physical-device downloads, and iPhone Safari / Android Chrome. WebKit is not Safari.
+
+## Centre-aligned data tables (30 Nov 2026)
+
+User reported that the Daily collections and Floor occupancy heatmap tables looked compressed because their numeric columns were right-aligned, and asked for table data to be centred across authenticated pages. Fix: `.table th` and `.table td` now use `text-align: center` in `app.css`; `text-right` was replaced with `text-center` on every `<th>`/`<td>` in the 11 affected templates, and row-action wrappers changed from `justify-end` to `justify-center`. Non-table right-aligned values (bar-chart spans and System `dd` rows) were left unchanged.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q -k "row_action_cells or all_table_cells"` (RED) | `2 failed, 33 deselected in 0.55s` — old `justify-end` and `text-align: left` |
+| same after fix | `2 passed, 33 deselected in 0.32s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q` | `35 passed in 29.63s` |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `269 passed in 250.67s (0:04:10)` |
+
+A throwaway Playwright check (`qspark_center_check.py`, fake-ORDS server on port 5099, Super Admin session) evaluated computed styles on the two named tables: Daily collections cells/header `['center', 'center']`, Floor occupancy heatmap cells/header `['center', 'center', 'center', 'center', 'center']`. Tailwind was rebuilt with `tools/tailwindcss.exe`; `tailwind.css` was byte-identical because both utilities already existed. Physical-device and human visual sign-off were not performed.
+
+## Revenue report dark ticket-style header refinement (30 Nov 2026)
+
+Follow-up to the approved redesign: both formats now use the same dark `#0F172A` band as the parking-pass header, with the light `logo-dark.webp` variant, white title, period and generated metadata. The body remains white/pale blue, KPI labels no longer overlap their values in the PDF, and a visible `basis_note` records that collection/summary rows use the collection date while floor, vehicle and daily analytics use the booking start date. No ORDS handler, schema, wallet, booking or financial calculation changed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q -k "dark_ticket_brand_band or builder"` (RED) | `3 failed, 1 passed, 19 deselected` — no dark DOCX header table, no navy PDF band, no `basis_note` |
+| `.\.venv\Scripts\python.exe tools\build_revenue_report_template.py` | rebuilt `src/templates/revenue_report_template.docx` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` | `23 passed in 9.47s` |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | `271 passed in 528.81s (0:08:48)` |
+
+Fresh generation against live ORDS for `2026-11-01`–`2026-11-30` recorded `18` calls, all `HTTP 200`, every call carrying only the selected date pair plus its status filter. Both formats contain gross `₹7,669.57`, refund reversals `₹225.00`, net `₹7,444.57`, `61` bookings, the corrected `Bookings with collections` / `Collected amount` labels and the new basis note (`documents/samples/acceptance/redesign_verification.json`).
+
+Both PDF pages and the Word COM render of both DOCX pages were rasterised and inspected structurally (this model cannot display raster input). PDF: A4 `595×842 pt`, navy band `(0,0)–(595,78)` on both pages, logo `(45,22)–(152,52)` (aspect `3.57`, matching the source `816×229`), chart `(45,359)–(550,523)`, body ends at `y=548` / `695`, no overlapping text spans after raising card leading to `18`. DOCX: Word 16.0 reported `PAGES=2`, `WORDS=206`, `TABLES=6`, `INLINE_SHAPES=1`, `SECTIONS=1`; band `(50,48)–(562,105)` on both pages, logo `(56,62)–(153,89)` (aspect `3.59`), chart `(68,340)–(543,495)`, body ends at `y=554` / `669`, no overlapping text spans. Header text on both pages is white/light on navy, and body background samples are white/pale blue.
+
+Browser check (`qspark_redesign_browser.py`, throwaway Flask server on port 5098, injected Super Admin session): button labels `['Download Word (.docx)', 'Download PDF']`; both clicks returned `200` with filenames `QSPARK_Revenue_Report_2026-11-01_to_2026-11-30.docx` / `.pdf`, `469,899` / `118,929` bytes, page errors `[]`; DOCX reopened with the dark header band, header logo and all financial/basis probes; PDF reopened as two pages. Unauthorized access returned anonymous `401`, CUSTOMER `403`, ADMIN `403` for both endpoints.
+
+## Branded wave header and two-page polish (30 Nov 2026)
+
+The repeating header now uses both supplied QSPARK assets: `logo-dark.webp` remains inside the `#0F172A` navy band, and an aspect-preserved crop of `Login.webp` sits directly below as a full-width red/navy wave. No text is placed over the wave; the crimson hairline is sampled from that artwork. The shared builder also emits a gross-minus-refunds reconciliation line and a taller chart. The DOCX page-2 heading now carries `w:pageBreakBefore` instead of a standalone break paragraph, which removed the blank page Word previously inserted. No schema, ORDS handler, wallet, booking or financial calculation changed.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q -k "wave"` (RED) | `3 failed` — no `wave_png`, no DOCX wave table, no PDF wave image |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q -k "reconciliation"` (RED) | `1 failed` — shared reconciliation field absent |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q -k "blank_page"` (RED) | `1 failed` — standalone `w:type="page"` break present |
+| `.\.venv\Scripts\python.exe tools\build_revenue_report_template.py` | rebuilt `src/templates/revenue_report_template.docx` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q` | `28 passed in 22.33s` |
+| `.\.venv\Scripts\python.exe "…\qspark_wave_verify.py"` | `18` live ORDS calls, all `200`, one date pair; DOCX `2` header tables / `2` images, PDF `2` and `3` header images per page, `2` pages each, `1` `pageBreakBefore`, `0` standalone breaks, identical reconciliation, all labels in both formats, `pass: true` |
+| Word 16.0 COM render | `PAGES=2`; both rendered pages saved as PNG previews |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` | `276 passed in 834.65s (0:13:54)` |
+
+Final live-ORDS reconciliation was `₹10,807.07 - ₹225.00 = ₹10,582.07` with `62` bookings. An earlier same-range snapshot reconciled to `₹7,669.57 - ₹225.00 = ₹7,444.57` with `61` bookings; the difference is one additional `₹47.50` booking charge and one additional `₹3,090.00` overtime collection written to ORDS during the session, not a calculation change. The earlier floor-count sum `67` and vehicle-type sum `₹6,709.57` came from different ORDS projections (`COUNT(DISTINCT booking_id)` on collections and `by_vehicle_type`); they were reported, not silently adjusted.
+
+Both formats were rendered to every page and inspected structurally because this model cannot display raster input. PDF wave pixels were navy `49.0%` / red `42.6%` / white `7.2%` on both pages; DOCX wave pixels were navy `48.3%` / red `43.0%` / white `7.5%`. The logo stayed visible on navy, the chart grew to PDF `(45,407)–(550,602)` and DOCX `(68,385)–(543,569)`, and no text span overlapped another or crossed the wave. PNG previews for all four pages are in `documents/samples/acceptance/previews/`. Browser clicks again returned `200` for both buttons with page errors `[]`, and authorization was unchanged (anonymous `401`, CUSTOMER `403`, ADMIN `403`). Human-eye sign-off, physical-device downloads and iPhone Safari remain unverified; WebKit is not Safari.
+
+## List hierarchy, dashboard and report chart fixes (30 Nov 2026)
+
+User-reported fixes: Operations floors must read `B1, B2, B3, B4`; the B1 capacity bar must cover all 64 slots; timestamped tables must stay newest-first; cancellation rules must show active first; Customers must rank Active → Pending/Blocked → Deleted and expose an Active/Pending/Deleted dropdown; the write-backend toggle must be red; and the revenue report's daily chart labels must be readable. `BLOCKED` is grouped under the Pending dropdown option. No ORDS handler, schema, wallet rule or financial calculation changed; `ords_response()` owns the added non-time hierarchies for Flask clients.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_list_ordering.py -q --tb=short -p no:cacheprovider` (Task 1 RED) | `4 passed, 3 failed` — floors, rules and customer rank kept source order |
+| same after central sorter fix | `7 passed in 2.04s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_admin_dashboard_floor_bar_covers_inactive_slots_in_business_order -q --tb=short -p no:cacheprovider` (RED) | `1 failed` — only 4 bar segments, B1 gap uncovered |
+| same after dashboard fix | `1 passed in 9.72s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` after Task 2 | `36 passed in 55.21s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py::test_write_backend_button_uses_danger_style tests/test_frontend_audit.py::test_customer_status_filter_groups_blocked_with_pending -q --tb=short -p no:cacheprovider` (RED) | `2 failed` — no status dropdown, button still `btn-secondary` |
+| same after Task 3 | `2 passed in 8.67s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_audit.py -q --tb=line -p no:cacheprovider` after Task 3 | `38 passed in 57.75s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py::test_daily_chart_font_is_readable_at_report_width tests/test_revenue_report.py::test_daily_chart_shortens_day_labels_for_long_ranges -q --tb=short -p no:cacheprovider` (RED) | `2 failed` — no shared font/label helpers |
+| same after Task 4 | `2 passed` inside the full revenue suite |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_revenue_report.py -q --tb=short -p no:cacheprovider` | `30 passed in 25.74s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_list_ordering.py tests/test_frontend_audit.py tests/test_revenue_report.py -q --tb=line -p no:cacheprovider` (final focused run) | `75 passed in 75.70s (0:01:15)` |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` (final full run) | `284 passed in 545.90s (0:09:05)` |
+
+`Qspark ORDS.bat` was also launched as requested. It served the app on `127.0.0.1:5000` and the browser reached `/login`; the first run was killed by the launcher's 120-second tool timeout, then relaunched with a longer timeout so it stayed up during the work. Font metrics were checked directly: Pillow size 34 renders `1,234.56` at 134 px wide and `01` at 40 px wide; the chart drops amount labels above 10 days because 11-day slots are only ~134 px, and shortens day labels above 14 days so 31-day slots (~47 px) still fit.
+
+## Post-login destination (30 Nov 2026)
+
+All roles now land on `/dashboard`. `rbac.LANDING` starts with `dashboard` so the server fallback (`/` and a signed-in `/login`) agrees with the AJAX handler in `login.html`; the role-specific client redirect was removed. The shared dashboard already renders `Welcome back, <first name>`; Operations and System dashboards remain reachable from navigation. `project-spec.md`, `api.md` and `frontend.md` record the confirmed override of the older role-specific landing text. Design: `docs/superpowers/specs/2026-11-30-post-login-dashboard-design.md`.
+
+| Command | Result |
+|---|---|
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py -q --tb=line -p no:cacheprovider` (RED before implementation) | `5 failed, 1 passed in 13.96s` — all three roles returned `/booking`, and Admin/Super Admin landed on their role dashboards without the welcome heading |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py -q --tb=line -p no:cacheprovider` (GREEN) | `6 passed in 14.42s` |
+| `.\.venv\Scripts\python.exe -m pytest tests/test_post_login.py tests/test_e2e.py -q --tb=line -p no:cacheprovider` | `13 passed in 54.09s` |
+| `.\.venv\Scripts\python.exe -m pytest -q --tb=line -p no:cacheprovider` (final full run) | `290 passed in 531.91s (0:08:51)` |

@@ -32,7 +32,7 @@
       <thead>
         <tr>
           <th>Reference</th><th>Vehicle</th><th>Floor / slot</th><th>Window</th>
-          <th>Status</th><th class="text-right">Amount</th><th class="text-right">Actions</th>
+          <th>Status</th><th class="text-center">Amount</th><th class="text-center">Actions</th>
         </tr>
       </thead>
       <tbody id="bookingsBody">
@@ -88,8 +88,8 @@
         '<td>' + U.esc(b.floor_code) + ' · ' + U.esc(b.slot_number) + '</td>' +
         '<td class="whitespace-nowrap text-xs">' + U.dateTime(b.booked_from) + '<br><span class="text-muted">→ ' + U.dateTime(b.booked_until) + '</span></td>' +
         '<td>' + U.statusBadge(b.booking_status) + '</td>' +
-        '<td class="text-right">' + U.money(b.estimated_amount) + '</td>' +
-        '<td class="text-right"><div class="flex flex-wrap justify-end gap-2">' +
+        '<td class="text-center">' + U.money(b.estimated_amount) + '</td>' +
+        '<td class="text-center"><div class="flex flex-wrap justify-center gap-2">' +
           '<button class="btn btn-secondary btn-sm" data-detail="' + U.esc(b.booking_reference) + '">Details</button>' +
           (canCancel(b) ? '<button class="btn btn-danger btn-sm" data-cancel="' + U.esc(b.booking_reference) + '">Cancel</button>' : '') +
         '</div></td></tr>';
