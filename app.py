@@ -16,7 +16,7 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 
 
-def create_app():
+def create_app(*args, **kwargs):
     app = Flask(
         __name__,
         template_folder=str(BASE_DIR / "src" / "templates"),
