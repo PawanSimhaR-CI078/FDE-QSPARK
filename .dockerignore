@@ -1,0 +1,43 @@
+# Docker ignore for QSPARK
+# Exclude virtual environment
+.venv
+venv
+env
+
+# Exclude Python bytecode caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Exclude logs and runtime data
+logs/
+*.log
+
+# Exclude large database files that are generated at runtime
+data/database/*.db
+data/csv/*.csv
+
+# Exclude test artifacts and reports
+tests/__pycache__/
+htmlcov/
+.coverage
+pytest-*.xml
+cover/
+
+# Exclude GUI or UI generated files
+/static/images/ticket-sample.*
+/static/images/*.jpg
+/static/images/*.png
+
+# Exclude Git metadata (already handled by .gitignore)
+.git/
+.gitignore
+
+# Exclude sensitive environment files (never commit these)
+.env
+.env.local
+.env.prod
+
+# Exclude Docker context ignore list
+Dockerfile
+docker-compose.yml
