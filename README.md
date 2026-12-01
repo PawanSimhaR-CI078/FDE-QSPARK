@@ -2,62 +2,84 @@
 
 *Web-based smart parking slot booking and management system*
 
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org)
-[![Flask](https://img.shields.io/badge/Flask-3.0%2B-purple.svg)](https://palletsprojects.com/p/flask)
-[![SQLite](https://img.shields.io/badge/SQLite-3.40%2B-green.svg)](https://www.sqlite.org)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3.4%2B-orange.svg)](https://tailwindcss.com)
+<p align="center">
+  <em>Session‑based authentication • Role‑based access • QR‑driven entry/exit</em>
+</p>
 
-![System Architecture](https://via.placeholder.com/800x400/1e1e2f/white?text=QSPARK+System+Architecture+Diagram)
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/Flask-3.0-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask 3.0">
+  <img src="https://img.shields.io/badge/SQLite-3.40- green.svg" alt="SQLite">
+  <img src="https://img.shields.io/badge/TailwindCSS-3.4- orange.svg" alt="TailwindCSS">
+  <img src="https://img.shields.io/badge/license-GPLv3- blue.svg" alt="GPLv3">
+</p>
 
 ---
 
 ## Product Strategy (Overview)
 
-QSPARK addresses the growing need for efficient, tech‑driven parking management in urban environments. It provides a unified platform where customers can search, book, pay for, and manage parking slots, while administrators and super‑admins monitor floor occupancy, manage users, and generate revenue reports. The system eliminates manual ticketing, reduces overhead, and offers real‑time visibility into slot availability across multiple floors and structures. Session‑based authentication, role‑based access control, and QR‑driven entry/exit flow ensure secure, contact‑less operation.
+**Problem:**  
+Urban parking suffers from manual ticketing, opaque slot availability, and inefficient revenue tracking. Users circle looking for spots; administrators lack real‑time insight into floor occupancy and financial health.
 
-### Core Value Proposition
-- **Convenience:** Users book slots anytime via web, receive QR‑based entry/exit.  
-- **Operational Efficiency:** Admins manage floors, users, and revenue from a single dashboard.  
-- **Financial Transparency:** Automated ledger, atomic money movements, and reconciliation reports.  
-- **Scalability:** Designed to migrate from SQLite (Phase 1) to Oracle ORDS (Phase 2).
+**Value Proposition:**  
+QSPARK provides a unified, web‑based smart‑parking platform that automates slot reservation, enforces role‑based access, and generates transparent financial reports. Customers book slots anytime via web, receive QR‑based entry/exit, and view their wallet/ledger. Administrators and Super‑Admins manage floors, users, and revenue from a single dashboard, while the system scales from SQLite (Phase 1) to Oracle ORDS (Phase 2).
 
 ---
 
 ## Key Features
 
 ### User Features
-- 🅿️ **Slot Search & Booking:** Browse available slots per floor, reserve with hold‑and‑confirm flow.  
-- 📱 **QR‑Driven Entry/Exit:** Scan QR at gate; automatic overtime/overstay handling.  
-- 👛 **Wallet & Ledger:** Internal balance; credit/debit history; transaction receipts.  
-- 📅 **My Bookings:** View, filter, and manage past/confirmed holds.  
-- 🔐 **Secure Login:** Role‑based authentication; password‑hashed via scrypt.
+- 🅿️ **Slot Search & Booking** – Browse available slots per floor, reserve with hold‑and‑confirm flow.  
+- 📱 **QR‑Driven Entry/Exit** – Scan QR at gate; automatic overtime/overstay handling.  
+- 👛 **Wallet & Ledger** – Internal balance; credit/debit history; transaction receipts.  
+- 📅 **My Bookings** – View, filter, and manage past/confirmed holds.  
+- 🔐 **Secure Login** – Role‑based authentication; password‑hashed via scrypt.
 
 ### Admin Features
-- 🏗️ **Floor Management:** Add/remove floors, mark slots as maintenance/reserved.  
-- 👥 **User CRUD:** Create/activate/deactivate customers; role‑based status (`ACTIVE/PENDING/DELETED`).  
-- 📊 **Revenue Reports:** Daily/weekly PDF/DOCX reports with Pillow‑generated charts; floor‑wise net revenue.  
-- 📉 **Cancellation Rules:** Configurable rules (active‑first ordering, refund penalties).  
-- 🔐 **Write‑Backend Switch:** Toggle between ORDS and OIC back‑ends with password confirmation.
+- 🏗️ **Floor Management** – Add/remove floors, mark slots as maintenance/reserved.  
+- 👥 **User CRUD** – Create/activate/deactivate customers; role‑based status (`ACTIVE/PENDING/DELETED`).  
+- 📊 **Revenue Reports** – Daily/weekly PDF/DOCX reports with Pillow‑generated charts; floor‑wise net revenue.  
+- 📉 **Cancellation Rules** – Configurable rules (active‑first ordering, refund penalties).  
+- 🔐 **Write‑Backend Switch** – Toggle between ORDS and OIC back‑ends with password confirmation.
 
 ### Super‑Admin Features
-- 🌐 **System Overview:** KPIs, system status, floor heatmaps, revenue analytics.  
-- 👥 **User & Admins Management:** Full CRUD + status transitions.  
-- ⚙️ **Infrastructure Controls:** Session timeout, system ONLINE/OFFLINE, audit logs.  
-- 🛠️ **Reporting Exports:** DOCX/PDF with Inter fonts; reusable templates.
+- 🌐 **System Overview** – KPIs, system status, floor heatmaps, revenue analytics.  
+- 👥 **User & Admins Management** – Full CRUD + status transitions.  
+- ⚙️ **Infrastructure Controls** – Session timeout, system ONLINE/OFFLINE, audit logs.  
+- 🛠️ **Reporting Exports** – DOCX/PDF with Inter fonts; reusable templates.
 
 ---
 
-## Visual Architecture / UI
+## Visual Architecture
 
-![System Architecture](https://via.placeholder.com/800x400/1e1e2f/white?text=QSPARK+System+Architecture)  
-*High‑level diagram: Browser ↔ Flask (WSGI) ↔ ORDS/SQLite/Oracle ↔ Database. Session‑based auth flows through `rbac.py`. Frontend: Jinja2 templates + TailwindCSS. QR generation via Pillow/JSQR.*
+> Placeholder: insert a system architecture diagram here.  
+> ![System Architecture](https://via.placeholder.com/800x400/1e1e2f/white?text=QSPARK+System+Architecture)  
+
+*High‑level flow: Browser → Flask (WSGI) → ORDS/SQLite/Oracle → Database. Session‑based auth flows through `rbac.py`. Frontend: Jinja2 templates + TailwindCSS. QR generation via Pillow/JSQR.*
+
+```mermaid
+flowchart LR
+    A[User Browser] --> B[Flask Web Server]
+    B --> C[Jinja2 Templates]
+    B --> D[Matching Pipeline]
+    D --> E[Image Loader]
+    E --> F[Face Encoder<br>128-d vector]
+    F --> G[NumPy Batch Matcher<br>Euclidean Distance]
+    G --> H[MongoDB<br>face_encodings]
+    B --> I[MongoDB<br>users]
+    B --> J[MongoDB<br>missing_persons]
+    B --> K[Local File System<br>images/]
+```
+
+> Placeholder: insert application screenshots here.  
+> ![Login](path/to/login-screenshot.png) ![Dashboard](path/to/dashboard-screenshot.png)
 
 ---
 
 ## Tech Stack
 
 | Layer | Technology |
-|-------|------------|
+| :--- | :--- |
 | **Language** | Python 3.11+ |
 | **Web Framework** | Flask 3.0+ |
 | **ORM / Database** | SQLite (Phase 1) / Oracle ORDS (Phase 2) |
@@ -158,7 +180,7 @@ QSPARK/
 │   │   ├─ user.csv
 │   │   └─ wallet_transactions.csv
 │   └─ database/
-│       ├─ parking_local_2026-11-15.db
+│       ├─ parking_local_2026‑11‑15.db
 │       └─ table_columns.xlsx
 │
 ├─ oracle/             # Oracle schema migration scripts
@@ -287,22 +309,8 @@ QSPARK/
 
 ## License
 
-MIT License
+This project is licensed under the **GNU General Public License v3.0** – see the `LICENSE` file for full text.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+---
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+*Generated with the QSPARK project in mind – all code, docs, and assets are open‑source and intended for community improvement.*
