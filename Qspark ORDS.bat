@@ -24,6 +24,6 @@ start /b "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Sec
 
 :: Run the Flask application using the project's virtual environment
 :: For production, run: .\.venv\Scripts\waitress-serve.exe --listen=0.0.0.0:8000 --call app:create_app
-.\.venv\Scripts\python.exe -c "from app import create_app; app = create_app(); app.run(host='0.0.0.0', port=5000)"
+.\.venv\Scripts\python.exe run.py
 
 pause
