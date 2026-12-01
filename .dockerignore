@@ -47,3 +47,5 @@ documents/
 
 # Exclude Oracle schema scripts (not needed at runtime)
 oracle/
+# Exclude Markdown files
+*.md
