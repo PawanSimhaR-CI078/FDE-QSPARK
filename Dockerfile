@@ -6,12 +6,12 @@ ENV PYTHONUNBUFFERED=1
 # Create a virtual environment for the project
 WORKDIR /app
 
-# Copy only requirements first – Docker will cache this layer
+# Copy only the requirements first – Docker will cache this layer
 COPY requirements.txt .
 
-# Install dependencies inside the virtual environment (no system packages beyond
-# what the wheels need; the official python:3.11‑slim image already provides
-# the minimal libs required for Flask, Pillow, qrcode, reportlab, etc.)
+# Install Python dependencies inside the virtual environment.
+# The slim image already provides the minimal libs needed for Flask, Pillow,
+# qrcode, reportlab, etc. No extra system packages are required.
 RUN python -m venv .venv && \
     .venv/bin/pip install --upgrade pip && \
     .venv/bin/pip install -r requirements.txt
