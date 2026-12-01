@@ -1,7 +1,7 @@
-# QSPARK Smart Parking System
-
-*Web-based smart parking slot booking and management system*
-
+<h1 align="center">QSPARK Smart Parking System</h1>
+<p align="center">
+  <img src="src/static/images/logo-light.webp" alt="QSPARK Logo" width="140">
+</p>
 <p align="center">
   <em>Session‑based authentication • Role‑based access • QR‑driven entry/exit</em>
 </p>
