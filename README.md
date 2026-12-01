@@ -314,3 +314,5 @@ This project is licensed under the **GNU General Public License v3.0** – see t
 ---
 
 *Generated with the QSPARK project in mind – all code, docs, and assets are open‑source and intended for community improvement.*
+
+- **Deployment guide:** `docs/deployment_guide.md` – how to build, package, and run QSPARK inside Docker, transfer the image to a company VM, and start it behind an nginx reverse proxy.

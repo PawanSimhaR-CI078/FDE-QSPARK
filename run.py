@@ -1,6 +1,9 @@
 """QSPARK development entry point."""
 
 import os
+from dotenv import load_dotenv
+load_dotenv()  # loads .env from the current working directory
+
 from app import create_app
 
 app = create_app()

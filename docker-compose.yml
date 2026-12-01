@@ -1,0 +1,29 @@
+version: "3.8"
+
+services:
+  qspark:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Build for the VM's AMD64 architecture
+        TARGETARCH: amd64
+    container_name: qspark
+    restart: unless-stopped
+    # Make the Flask app available on the host port 5000 (or override with -p in command)
+    ports:
+      - "5000:5000"
+    # Mount the host .env file read‑only so secrets stay out of the image
+    env_file:
+      - .env
+    # Optional: limit memory if the host has many containers
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 256M
+
+# Example per‑application overrides can be placed in separate compose files
+# e.g. docker‑compose‑online‑pharmacy.yml that adds:
+#   ports:
+#     - "8081:8080"
+# and adjusts the env_file path if needed.

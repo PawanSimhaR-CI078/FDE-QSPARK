@@ -1,12 +1,13 @@
 FROM python:3.11-slim
-
 # Use PYTHONUNBUFFERED so that logs appear immediately during build
 ENV PYTHONUNBUFFERED=1
 
 # Create a virtual environment for the project
 WORKDIR /app
 
-# Copy only the requirements first – Docker will cache this layer
+ENV ENV_FILE="C:/Users/PawanSimha/Conneqtion/Internship/FDE - Projects/QSPARK - Parking Management System/.env"
+
+## Copy only the requirements first – Docker will cache this layer
 COPY requirements.txt .
 
 # Install Python dependencies inside the virtual environment.

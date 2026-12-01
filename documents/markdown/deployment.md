@@ -194,3 +194,16 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 | "Recent system changes" shows a network error | `oracle/12_audit_log.sql` not deployed (ORDS 404) — run step 11 |
 | Audit GET returns ORDS 555 | Handler compile error; check that `RETURNING CLOB` is only on the outer `JSON_ARRAYAGG`, then re-run step 11 |
 | `qrcode`/Pillow import error | `pip install -r requirements.txt` in the active venv |
+|
+## Docker Deployment (new)
+*QSPARK can now be run inside Docker for consistent environments and easy transfer.*  
+- **Dockerfile** uses `python:3.11-slim`, creates a venv, installs `requirements.txt`, sets `ENV PATH="/app/.venv/bin:$PATH"` and `CMD ["python", "run.py"]` to start Flask's development server (avoids the Waitress `TypeError: 'Flask' object is not iterable`).  
+- **`.env`** is mounted read‑only at runtime (`-v .env:/app/.env:ro`) so secrets such as `SECRET_KEY`, `ORDS_BASE_URL`, `QSPARK_INTERNAL_TOKEN` stay on the host.  
+- **One‑time initialisation**: `docker exec <container> python run.py` creates the SQLite database and the default admin user (`admin@example.com` / `change_this_password`).  
+- **Tar archive**: `docker save -o qspark.tar qspark:latest` creates a portable image file that can be `scp`‑ed to the target VM.  
+- **VM start**: `docker run --name QSPARK -d -p 80:80 -v /host/path/.env:/app/.env:ro -e SECRET_KEY=… qspark:latest`; the container listens on port 80 (nginx maps host 80→container 80, internally the Flask app runs on 5000).  
+- **nginx reverse‑proxy** on the VM forwards `http(s)://project.company.com` → the container (see the full `nginx` config in the *Deployment Guide* document).  
+- **CI/CD** (example GitHub Actions) builds the image, saves it as `tar`, copies it to the VM, loads it, and restarts the container on every `main` push, passing `SECRET_KEY` from secrets store.  
+- **Verification checklist** is included in the *Deployment Guide* (`docs/deployment_guide.md`).  
+
+For the complete step‑by‑step workflow, refer to `docs/deployment_guide.md`.
