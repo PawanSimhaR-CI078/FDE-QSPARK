@@ -1,51 +1,37 @@
-# Docker ignore for QSPARK
-# Exclude virtual environment
+# Docker ignore file for QSPARK
+# Exclude virtual environment and cache directories
 .venv
-venv
-env
-
-# Exclude Python bytecode caches
-__pycache__/
+**/.venv/**
+__pycache__
+**/__pycache__/**
 *.pyc
+**/*.pyc
 *.pyo
-
-# Exclude logs and runtime data
-logs/
-*.log
-
-# Exclude large database files that are generated at runtime
-data/database/*.db
-data/csv/*.csv
-
-# Exclude test artifacts and reports
-tests/__pycache__/
-htmlcov/
-.coverage
-pytest-*.xml
-cover/
-
-# Exclude GUI or UI generated files
-/static/images/ticket-sample.*
-/static/images/*.jpg
-/static/images/*.png
-
-# Exclude Git metadata (already handled by .gitignore)
-.git/
-.gitignore
-
-# Exclude sensitive environment files (never commit these)
-.env
-.env.local
-.env.prod
-
-# Exclude Docker context ignore list
-Dockerfile
-docker-compose.yml
-
-# Exclude documentation
-documents/
-
-# Exclude Oracle schema scripts (not needed at runtime)
-oracle/
-# Exclude Markdown files
+**/*.pyo
+.dockerinit
+README.md
 *.md
+docs/
+*.sql
+oracle/
+*.db
+data/
+database/
+*.sqlite
+*.sqlite3
+*.db
+*.tar
+*.tar.gz
+*.tgz
+*.log
+*.out
+.env
+**/.env
+.env.example
+docker-compose.yml
+tests/
+*.pytest.ini
+*.cfg
+setup.py
+setup.cfg
+pyproject.toml

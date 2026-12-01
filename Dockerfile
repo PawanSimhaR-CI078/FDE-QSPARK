@@ -19,10 +19,11 @@ RUN python -m venv .venv && \
 # Copy the rest of the application source code
 COPY . .
 
-# Expose the port Flask listens on (default 5000)
-EXPOSE 5000
+# Expose the port Flask listens on (default 8080 for shared‑VM deployment)
+EXPOSE 8080
 
-# Start the production WSGI server (waitress).  To use the built‑in Flask
-# development server instead, replace the CMD with:
-#   CMD ["python", "run.py"]
-CMD [".venv/bin/waitress-serve", "--listen", "0.0.0.0:5000", "app:create_app"]
+# Ensure the virtual environment's python is used
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Use the project's own entry point (Flask development server).
+CMD ["python", "run.py"]
