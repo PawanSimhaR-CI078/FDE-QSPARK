@@ -44,3 +44,6 @@ docker-compose.yml
 
 # Exclude documentation
 documents/
+
+# Exclude Oracle schema scripts (not needed at runtime)
+oracle/
