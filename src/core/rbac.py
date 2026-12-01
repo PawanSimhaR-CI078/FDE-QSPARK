@@ -5,7 +5,7 @@ A missing row means ON, so a fresh install behaves exactly as it did before.
 
 Only page routes and navigation consult this module. The APIs keep their
 ``require_role`` / ``require_admin`` guards: they are shared across pages, so
-gating them by page would break working flows (see ROLE_BASED_ACCESS_PLAN.md).
+gating them by page would break working flows (see role-based-access-plan.md).
 
 Failure policy is fail-open. If ORDS is unreachable every page is allowed and a
 warning is logged; login already depends on ORDS, so failing closed would only
