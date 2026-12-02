@@ -256,25 +256,19 @@ docker load -i /home/opc/qspark/qspark_1.0.0.tar    # "Loaded image: qspark:1.0.
 
 docker run -d --name qspark --restart unless-stopped \
   -v /home/opc/qspark/.env:/app/.env:ro \
-  -p 127.0.0.1:8111:8080 \
+  -p 8111:8080 \
   qspark:1.0.0
 ```
 
-Port **8111** is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`). The mapping is bound to **loopback only** (`127.0.0.1`) on purpose: the app is reachable through an SSH tunnel or a future reverse proxy, not directly from the public internet. To expose it publicly, add a TLS-terminating reverse proxy in front (see §7) rather than changing this binding.
+Port **8111** is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`). The mapping publishes on `0.0.0.0:8111`, so the app is reachable at `http://152.67.22.172:8111` from any network — the same pattern the other deployed apps use (8102, 8105 answer publicly). Bind `-p 127.0.0.1:8111:8080` instead if you later put a TLS reverse proxy in front and want the app reachable only through it. Note that the container runs Flask's development server with no TLS, so public exposure is demo-grade only.
 
 ### Verify
 
 ```bash
-docker ps                                              # qspark  Up  127.0.0.1:8111->8080/tcp
+docker ps                                              # qspark  Up  0.0.0.0:8111->8080/tcp
 docker logs qspark                                      # Flask dev server on 0.0.0.0:8080
-curl -i http://127.0.0.1:8111/                          # HTTP 200
-```
-
-From a local machine, reach it through a tunnel:
-
-```powershell
-ssh -i $key -L 8111:127.0.0.1:8111 opc@152.67.22.172
-# then browse http://127.0.0.1:8111/
+curl -i http://127.0.0.1:8111/                          # HTTP 200 (from the VM)
+curl -i http://152.67.22.172:8111/                       # HTTP 200 (from anywhere)
 ```
 
 ### Updating and rollback
@@ -299,4 +293,10 @@ Commit `435e4f5` recorded this deployment.
 
 ### Current access
 
-Container `qspark` is running on `152.67.22.172` (`127.0.0.1:8111->8080/tcp`, HTTP 200). The port is loopback-only and no reverse proxy runs, so there is no public URL. On the VM open `http://127.0.0.1:8111`; from a laptop use the SSH tunnel in §12 Verify above. Public access needs a TLS reverse proxy, not yet set up.
+Container `qspark` is running on `152.67.22.172`, published on `0.0.0.0:8111->8080/tcp`, and answers HTTP 200. The live URL is:
+
+```
+http://152.67.22.172:8111
+```
+
+It is public (no tunnel needed) because the mapping is `-p 8111:8080`. The OCI security list already allows the 81xx range (other apps on 8102/8105 answer publicly), so no firewall change was needed. If you later add a TLS reverse proxy, rebind to `-p 127.0.0.1:8111:8080` so the app is reachable only through the proxy.

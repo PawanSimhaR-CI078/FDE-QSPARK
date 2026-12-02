@@ -23,7 +23,7 @@ credentials; accounts are created by the Super Admin through the application.
 | Image tag | `qspark:1.0.0` |
 | Image tar | `qspark_1.0.0.tar` (~271 MB) |
 | Container port | `8080` (Dockerfile `EXPOSE 8080`; `run.py` reads `PORT`, default 8080) |
-| Host port | `8111`, bound to `127.0.0.1` only |
+| Host port | `8111`, published on `0.0.0.0` (public: `http://152.67.22.172:8111`) |
 | VM | `152.67.22.172`, user `opc`, hostname `temp-training-vm` |
 | VM folder | `/home/opc/qspark/` (holds the tar and `.env`) |
 | Runtime entry | `python run.py` (Flask server; see the dev-server caveat in §8) |
@@ -32,7 +32,7 @@ The VM is AMD/x86_64, so the image must be built for `linux/amd64`.
 
 ### Current status (verified)
 
-Container `qspark` is running on `152.67.22.172` with mapping `127.0.0.1:8111->8080/tcp` and returns HTTP 200. There is no public URL: the port is loopback-only and no reverse proxy is running. Reach it from the VM at `http://127.0.0.1:8111`, or from a laptop through the SSH tunnel in §8.
+Container `qspark` is running on `152.67.22.172` published on `0.0.0.0:8111->8080/tcp` and returns HTTP 200. The live URL is `http://152.67.22.172:8111`, reachable publicly — the OCI security list already allows the 81xx range (other apps on 8102/8105 answer publicly too). If you later add a TLS reverse proxy, rebind to `127.0.0.1:8111:8080` so the app is reachable only through the proxy.
 
 ---
 
@@ -129,16 +129,18 @@ Loaded image: qspark:1.0.0
 ```bash
 docker run -d --name qspark --restart unless-stopped \
   -v /home/opc/qspark/.env:/app/.env:ro \
-  -p 127.0.0.1:8111:8080 \
+  -p 8111:8080 \
   qspark:1.0.0
 ```
 
 - The `.env` is mounted **read-only** at `/app/.env`; `run.py` loads it with `load_dotenv()`.
   Secrets stay out of the image.
-- `-p 127.0.0.1:8111:8080` publishes the container's `8080` on VM loopback only. Port `8111`
-  is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`).
-  The loopback binding is deliberate: the port is not exposed to the internet; reach it
-  over an SSH tunnel (§8) or via whatever front door the VM owner provides.
+- `-p 8111:8080` publishes the container's `8080` on all interfaces, so the app is reachable at
+  `http://152.67.22.172:8111`. Port `8111` is the allotted "Parking Slot Booking" port
+  (row 11 of `docs/application_deployment_guide.md`). This matches how the other deployed apps
+  (8102, 8105) are reachable. Use `-p 127.0.0.1:8111:8080` instead only when a TLS reverse
+  proxy fronts the app and you want it reachable solely through the proxy. The app is Flask's
+  development server with no TLS, so public exposure is demo-grade.
 - `--restart unless-stopped` keeps the container up across VM reboots.
 
 ### `.env` for this deployment
@@ -167,7 +169,7 @@ Run these on the VM:
 docker ps --filter name=qspark
 ```
 
-Expected: the container is `Up`, with the port mapping `127.0.0.1:8111->8080/tcp`.
+Expected: the container is `Up`, with the port mapping `0.0.0.0:8111->8080/tcp`.
 
 ```bash
 docker logs qspark
@@ -177,24 +179,20 @@ Expected: the Flask startup banner, listening on `0.0.0.0:8080`.
 
 ```bash
 curl -i http://127.0.0.1:8111/
+curl -i http://152.67.22.172:8111/
 ```
 
-Expected: `HTTP/1.1 200 OK` and the QSPARK login page HTML.
+Expected: `HTTP/1.1 200 OK` and the QSPARK page HTML, from both the VM loopback and the public IP.
 
 A confirmed deployment looks exactly like this:
 
-- `docker ps` shows `Up` and `127.0.0.1:8111->8080/tcp`
+- `docker ps` shows `Up` and `0.0.0.0:8111->8080/tcp`
 - `docker logs qspark` shows the Flask server on `0.0.0.0:8080`
-- `curl http://127.0.0.1:8111/` returns `200`
+- `curl http://152.67.22.172:8111/` returns `200`
 
-From the developer PC, the loopback binding means you cannot open `http://152.67.22.172:8111/`.
-Open an SSH tunnel instead:
-
-```powershell
-ssh -i $key -L 8111:127.0.0.1:8111 opc@152.67.22.172
-```
-
-then browse `http://127.0.0.1:8111/` locally while the tunnel is open.
+The app is public, so open `http://152.67.22.172:8111/` directly from any machine — no tunnel
+needed. (If you switched to the loopback binding for a reverse proxy, use
+`ssh -i <key> -L 8111:127.0.0.1:8111 opc@152.67.22.172` and browse `http://127.0.0.1:8111/` instead.)
 
 ### Dev-server caveat
 
@@ -217,7 +215,7 @@ change, not a runtime flag.
 |---|---|---|
 | `exec format error` when starting the container | Image built for the wrong CPU architecture | Rebuild with `docker build --platform linux/amd64 -t qspark:1.0.0 .`, save, re-ship |
 | `port is already allocated` / bind error | Something else owns 8111 | `ss -tulpn` on the VM to see the owner; do not borrow another port without the VM owner's approval |
-| Page works on the VM but not from the PC | Expected — the port is bound to `127.0.0.1` only | Use the SSH tunnel: `ssh -i <key> -L 8111:127.0.0.1:8111 opc@152.67.22.172` |
+| Page not reachable from the PC | Container bound to `127.0.0.1`, or the OCI security list blocks the port | Use `-p 8111:8080` for public access; confirm the security list allows 81xx (8102/8105 answer publicly) |
 | Container starts then exits immediately | App crashed, usually bad/missing `.env` or unreachable ORDS | `docker logs qspark` for the traceback; fix `.env`, then rerun |
 | `Permission denied (publickey)` on `ssh`/`scp` | Wrong key path or file permissions on the key | Use the full key path in `vm-ssh-keys@30-11-26\`; on the VM use `sudo` for Docker if `opc` is not in the `docker` group |
 
@@ -237,7 +235,7 @@ For a new version:
 docker stop qspark && docker rm qspark
 docker run -d --name qspark --restart unless-stopped \
   -v /home/opc/qspark/.env:/app/.env:ro \
-  -p 127.0.0.1:8111:8080 \
+  -p 8111:8080 \
   qspark:1.0.1
 ```
 

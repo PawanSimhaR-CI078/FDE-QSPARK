@@ -319,13 +319,10 @@ This project is licensed under the **GNU General Public License v3.0** – see t
 
 ### Where it runs live
 
-QSPARK is deployed on VM `152.67.22.172` (user `opc`) as container `qspark`, bound to `127.0.0.1:8111` on the VM. The binding is loopback-only, so there is no public URL.
+QSPARK is deployed on VM `152.67.22.172` (user `opc`) as container `qspark`, published on `0.0.0.0:8111`. The live URL is:
 
-- On the VM: `http://127.0.0.1:8111`
-- From a laptop, open an SSH tunnel first:
+```
+http://152.67.22.172:8111
+```
 
-  ```powershell
-  ssh -i "<project>\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key" -L 8111:127.0.0.1:8111 opc@152.67.22.172
-  ```
-
-  then browse `http://127.0.0.1:8111`. Exposing it publicly needs a TLS reverse proxy, which is not set up yet.
+It is public, so open it directly from any machine. To keep it reachable only through a TLS reverse proxy later, rebind to `-p 127.0.0.1:8111:8080` and put nginx/Caddy in front.
