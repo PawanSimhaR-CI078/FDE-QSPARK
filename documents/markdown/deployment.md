@@ -207,3 +207,31 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 - **Verification checklist** is included in the *Deployment Guide* (`docs/deployment_guide.md`).  
 
 For the complete step‑by‑step workflow, refer to `docs/deployment_guide.md`.
+
+## SSH key location
+
+The private SSH key used for `scp` transfers lives **in the project root folder**:
+
+```
+C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\ssh-key-2026-11-30.key
+```
+
+The corresponding public key is `ssh-key-2026-11-30.key.pub`.  
+When running `scp` from Windows PowerShell or CMD, use the **full path** (quoted) or change to the key folder first (see the deployment guide for the one‑liner).
+
+- **PowerShell one‑liner** (recommended):
+
+  ```powershell
+  scp -i "C:\Users\PawanSimha\vm-ssh-keys@30-11-30\ssh-key-2026-11-30.key" -o "StrictHostKeyChecking=no" `
+      "C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\qspark_1.0.0.tar" opc@152.67.22.172:/home/opc/
+  ```
+
+- **CMD one‑liner** (after moving the key to a short‑name folder – only needed once):
+
+  ```cmd
+  mkdir "C:\Users\PawanSimha\ssh"
+  copy "C:\Users\PawanSimha\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key" "C:\Users\PawanSimha\ssh\ssh-key-2026-11-30.key"
+  scp -i "C:\Users\PawanSimha\ssh\ssh-key-2026-11-30.key" "C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\qspark_1.0.0.tar" opc@152.67.22.172:\home\opc\
+  ```
+
+> **Note:** The key files are **not** inside a folder named `vm-ssh-keys@30-11-26` any more; they are directly in the project root as shown above.
