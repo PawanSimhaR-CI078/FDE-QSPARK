@@ -319,10 +319,10 @@ This project is licensed under the **GNU General Public License v3.0** – see t
 
 ### Where it runs live
 
-QSPARK is deployed on VM `152.67.22.172` (user `opc`) as container `qspark`, published on `0.0.0.0:8111`. The live URL is:
+QSPARK is deployed on VM `152.67.22.172` (user `opc`) as container `qspark`, bound to the VM's own interface IP `10.0.0.121:8111` (`-p 10.0.0.121:8111:8080`). The company address `152.67.22.172` is OCI 1:1 NAT to `10.0.0.121`, so the live URL is:
 
 ```
 http://152.67.22.172:8111
 ```
 
-It is public, so open it directly from any machine. To keep it reachable only through a TLS reverse proxy later, rebind to `-p 127.0.0.1:8111:8080` and put nginx/Caddy in front.
+The container listens on the VM's IP, not loopback, so it answers on the VM and through its public NAT address from any machine. `127.0.0.1` (loopback) and `0.0.0.0` (all interfaces) mappings are for local runs only; on the VM bind to the VM IP.

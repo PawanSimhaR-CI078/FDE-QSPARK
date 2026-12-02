@@ -256,18 +256,18 @@ docker load -i /home/opc/qspark/qspark_1.0.0.tar    # "Loaded image: qspark:1.0.
 
 docker run -d --name qspark --restart unless-stopped \
   -v /home/opc/qspark/.env:/app/.env:ro \
-  -p 8111:8080 \
+  -p 10.0.0.121:8111:8080 \
   qspark:1.0.0
 ```
 
-Port **8111** is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`). The mapping publishes on `0.0.0.0:8111`, so the app is reachable at `http://152.67.22.172:8111` from any network — the same pattern the other deployed apps use (8102, 8105 answer publicly). Bind `-p 127.0.0.1:8111:8080` instead if you later put a TLS reverse proxy in front and want the app reachable only through it. Note that the container runs Flask's development server with no TLS, so public exposure is demo-grade only.
+Port **8111** is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`). The mapping binds the container to the VM's own interface IP `10.0.0.121`, so it listens on the VM (not loopback) and is reachable at `http://152.67.22.172:8111` through OCI's 1:1 NAT. `127.0.0.1` and `0.0.0.0` are for local runs only; on the VM bind the VM IP. The container runs Flask's development server with no TLS, so public exposure is demo-grade only.
 
 ### Verify
 
 ```bash
-docker ps                                              # qspark  Up  0.0.0.0:8111->8080/tcp
+docker ps                                              # qspark  Up  10.0.0.121:8111->8080/tcp
 docker logs qspark                                      # Flask dev server on 0.0.0.0:8080
-curl -i http://127.0.0.1:8111/                          # HTTP 200 (from the VM)
+curl -i http://10.0.0.121:8111/                         # HTTP 200 (from the VM)
 curl -i http://152.67.22.172:8111/                       # HTTP 200 (from anywhere)
 ```
 
@@ -293,10 +293,10 @@ Commit `435e4f5` recorded this deployment.
 
 ### Current access
 
-Container `qspark` is running on `152.67.22.172`, published on `0.0.0.0:8111->8080/tcp`, and answers HTTP 200. The live URL is:
+Container `qspark` is bound to the VM's interface IP `10.0.0.121:8111->8080/tcp` and answers HTTP 200. The live URL is:
 
 ```
 http://152.67.22.172:8111
 ```
 
-It is public (no tunnel needed) because the mapping is `-p 8111:8080`. The OCI security list already allows the 81xx range (other apps on 8102/8105 answer publicly), so no firewall change was needed. If you later add a TLS reverse proxy, rebind to `-p 127.0.0.1:8111:8080` so the app is reachable only through the proxy.
+It is reachable from any machine because the container listens on the VM IP `10.0.0.121` and OCI's 1:1 NAT maps the public address `152.67.22.172` to it. The OCI security list already allows the 81xx range (other apps on 8102/8105 answer publicly), so no firewall change was needed. Bind the VM IP, not loopback, on this VM.
