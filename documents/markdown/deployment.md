@@ -194,44 +194,105 @@ Restore the Oracle schema from backup using your DBA procedure, then re-deploy O
 | "Recent system changes" shows a network error | `oracle/12_audit_log.sql` not deployed (ORDS 404) — run step 11 |
 | Audit GET returns ORDS 555 | Handler compile error; check that `RETURNING CLOB` is only on the outer `JSON_ARRAYAGG`, then re-run step 11 |
 | `qrcode`/Pillow import error | `pip install -r requirements.txt` in the active venv |
-|
-## Docker Deployment (new)
-*QSPARK can now be run inside Docker for consistent environments and easy transfer.*  
-- **Dockerfile** uses `python:3.11-slim`, creates a venv, installs `requirements.txt`, sets `ENV PATH="/app/.venv/bin:$PATH"` and `CMD ["python", "run.py"]` to start Flask's development server (avoids the Waitress `TypeError: 'Flask' object is not iterable`).  
-- **`.env`** is mounted read‑only at runtime (`-v .env:/app/.env:ro`) so secrets such as `SECRET_KEY`, `ORDS_BASE_URL`, `QSPARK_INTERNAL_TOKEN` stay on the host.  
-- **One‑time initialisation**: `docker exec <container> python run.py` creates the SQLite database and the default admin user (`admin@example.com` / `change_this_password`).  
-- **Tar archive**: `docker save -o qspark.tar qspark:latest` creates a portable image file that can be `scp`‑ed to the target VM.  
-- **VM start**: `docker run --name QSPARK -d -p 80:80 -v /host/path/.env:/app/.env:ro -e SECRET_KEY=… qspark:latest`; the container listens on port 80 (nginx maps host 80→container 80, internally the Flask app runs on 5000).  
-- **nginx reverse‑proxy** on the VM forwards `http(s)://project.company.com` → the container (see the full `nginx` config in the *Deployment Guide* document).  
-- **CI/CD** (example GitHub Actions) builds the image, saves it as `tar`, copies it to the VM, loads it, and restarts the container on every `main` push, passing `SECRET_KEY` from secrets store.  
-- **Verification checklist** is included in the *Deployment Guide* (`docs/deployment_guide.md`).  
 
-For the complete step‑by‑step workflow, refer to `docs/deployment_guide.md`.
+## 12. Docker deployment (verified)
 
-## SSH key location
+QSPARK is packaged as a Docker image and transferred to the training VM as a tar archive. This records what was actually built and run; there is no CI/CD pipeline, no nginx, and no SQLite database involved — the container talks to Oracle `NOV_2026_BATCH` through ORDS using the mounted `.env`.
 
-The private SSH key used for `scp` transfers lives **in the project root folder**:
+### Image
 
-```
-C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\ssh-key-2026-11-30.key
+- **Dockerfile**: base `python:3.11-slim`, creates `/app/.venv`, installs `requirements.txt`, `EXPOSE 8080`, `CMD ["python", "run.py"]`.
+- **run.py**: calls `load_dotenv()` and reads the `PORT` environment variable, default `8080`.
+- The container therefore runs Flask's **development server**, not waitress. Acceptable for the allotted demo; use the waitress entry point (§6) for a real production deployment.
+
+### Build and save (project root, PowerShell)
+
+```powershell
+docker build --platform linux/amd64 -t qspark:1.0.0 .
+docker save -o qspark_1.0.0.tar qspark:1.0.0
 ```
 
-The corresponding public key is `ssh-key-2026-11-30.key.pub`.  
-When running `scp` from Windows PowerShell or CMD, use the **full path** (quoted) or change to the key folder first (see the deployment guide for the one‑liner).
+The saved archive is roughly 271 MB. `*.tar` is excluded by `.gitignore`, so the image is never committed.
 
-- **PowerShell one‑liner** (recommended):
+### SSH key
 
-  ```powershell
-  scp -i "C:\Users\PawanSimha\vm-ssh-keys@30-11-30\ssh-key-2026-11-30.key" -o "StrictHostKeyChecking=no" `
-      "C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\qspark_1.0.0.tar" opc@152.67.22.172:/home/opc/
-  ```
+The private key lives in the `vm-ssh-keys@30-11-26` subfolder, not in the project root:
 
-- **CMD one‑liner** (after moving the key to a short‑name folder – only needed once):
+```
+C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key
+```
 
-  ```cmd
-  mkdir "C:\Users\PawanSimha\ssh"
-  copy "C:\Users\PawanSimha\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key" "C:\Users\PawanSimha\ssh\ssh-key-2026-11-30.key"
-  scp -i "C:\Users\PawanSimha\ssh\ssh-key-2026-11-30.key" "C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\qspark_1.0.0.tar" opc@152.67.22.172:\home\opc\
-  ```
+The public key sits alongside it as `ssh-key-2026-11-30.key.pub`. `vm-ssh-keys*/` is in `.gitignore`. Always quote the full path in PowerShell. From the project root, define the path once to keep the commands readable:
 
-> **Note:** The key files are **not** inside a folder named `vm-ssh-keys@30-11-26` any more; they are directly in the project root as shown above.
+```powershell
+$key = "C:\Users\PawanSimha\Conneqtion\Internship\FDE - Projects\QSPARK - Parking Management System\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key"
+```
+
+### Transfer to the VM
+
+Target: `opc@152.67.22.172` (hostname `temp-training-vm`, AMD64).
+
+```powershell
+scp -i $key qspark_1.0.0.tar opc@152.67.22.172:/home/opc/
+scp -i $key .env opc@152.67.22.172:/home/opc/qspark.env
+```
+
+### Prepare the folder on the VM
+
+```bash
+ssh -i <key path> opc@152.67.22.172
+mkdir -p /home/opc/qspark
+mv /home/opc/qspark_1.0.0.tar /home/opc/qspark/
+mv /home/opc/qspark.env /home/opc/qspark/.env
+chmod 600 /home/opc/qspark/.env
+```
+
+The `.env` needs: `APP_ENV=production`, `SECRET_KEY` (64 hex chars), `ORDS_BASE_URL`, `QSPARK_INTERNAL_TOKEN`, `SESSION_TIMEOUT`. Set `SESSION_COOKIE_SECURE=0` for plain-HTTP access; use `1` only when the app is behind HTTPS.
+
+### Load and run
+
+```bash
+docker load -i /home/opc/qspark/qspark_1.0.0.tar    # "Loaded image: qspark:1.0.0"
+
+docker run -d --name qspark --restart unless-stopped \
+  -v /home/opc/qspark/.env:/app/.env:ro \
+  -p 127.0.0.1:8111:8080 \
+  qspark:1.0.0
+```
+
+Port **8111** is the allotted "Parking Slot Booking" port (row 11 of `docs/application_deployment_guide.md`). The mapping is bound to **loopback only** (`127.0.0.1`) on purpose: the app is reachable through an SSH tunnel or a future reverse proxy, not directly from the public internet. To expose it publicly, add a TLS-terminating reverse proxy in front (see §7) rather than changing this binding.
+
+### Verify
+
+```bash
+docker ps                                              # qspark  Up  127.0.0.1:8111->8080/tcp
+docker logs qspark                                      # Flask dev server on 0.0.0.0:8080
+curl -i http://127.0.0.1:8111/                          # HTTP 200
+```
+
+From a local machine, reach it through a tunnel:
+
+```powershell
+ssh -i $key -L 8111:127.0.0.1:8111 opc@152.67.22.172
+# then browse http://127.0.0.1:8111/
+```
+
+### Updating and rollback
+
+Build and save a new tag, transfer, then swap the container:
+
+```powershell
+docker build --platform linux/amd64 -t qspark:1.0.1 .
+docker save -o qspark_1.0.1.tar qspark:1.0.1
+scp -i $key qspark_1.0.1.tar opc@152.67.22.172:/home/opc/
+```
+
+```bash
+docker load -i /home/opc/qspark_1.0.1.tar
+docker stop qspark && docker rm qspark
+# re-run the docker run command above with the new tag
+```
+
+To roll back, run the older tag the same way (`qspark:1.0.0`). The old image stays loaded until you `docker rmi` it, so rollback needs no re-transfer.
+
+Commit `435e4f5` recorded this deployment.

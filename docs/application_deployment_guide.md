@@ -51,7 +51,7 @@ Row 17 (highlighted) is Online Pharmacy Order. Replace the name and port with yo
 - Always write the mapping as `127.0.0.1:<your port>:8080`. Without `127.0.0.1`, Docker opens the port to the whole network and bypasses the firewall rules.
 - Container name, image name and env file all use the same name from the table. Docker refuses a second container with the same name, and a shared env file would mix settings between applications.
 - Keep secrets out of the image. Do not put passwords, tokens or keys in the Dockerfile, in build arguments or in a copied .env file. Pass them at start-up with an env file on the VM.
-- **SSH key location** – the private key (`ssh-key-2026-11-30.key`) lives in the project root folder: `C:\\Users\\PawanSimha\\Conneqtion\\Internship\\FDE - Projects\\QSPARK - Parking Management System\\ssh-key-2026-11-30.key`. When running `scp` from Windows, use the full quoted path as in the one‑liner above.
+- **SSH key location** – the private key (`ssh-key-2026-11-30.key`) lives in the `vm-ssh-keys@30-11-26` subfolder, not the project root: `C:\\Users\\PawanSimha\\Conneqtion\\Internship\\FDE - Projects\\QSPARK - Parking Management System\\vm-ssh-keys@30-11-26\\ssh-key-2026-11-30.key`. When running `scp` from Windows, either `cd` into that folder first or use the full quoted path as in the one‑liner above.
 - Users reach each application through one reverse proxy (nginx or Caddy) on the VM, with its own host name per application. Only ports 80 and 443 are opened to the network.
 
 ### 4.1 Folder organization (on the VM)
