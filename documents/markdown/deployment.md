@@ -296,3 +296,7 @@ docker stop qspark && docker rm qspark
 To roll back, run the older tag the same way (`qspark:1.0.0`). The old image stays loaded until you `docker rmi` it, so rollback needs no re-transfer.
 
 Commit `435e4f5` recorded this deployment.
+
+### Current access
+
+Container `qspark` is running on `152.67.22.172` (`127.0.0.1:8111->8080/tcp`, HTTP 200). The port is loopback-only and no reverse proxy runs, so there is no public URL. On the VM open `http://127.0.0.1:8111`; from a laptop use the SSH tunnel in §12 Verify above. Public access needs a TLS reverse proxy, not yet set up.

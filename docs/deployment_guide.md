@@ -30,6 +30,10 @@ credentials; accounts are created by the Super Admin through the application.
 
 The VM is AMD/x86_64, so the image must be built for `linux/amd64`.
 
+### Current status (verified)
+
+Container `qspark` is running on `152.67.22.172` with mapping `127.0.0.1:8111->8080/tcp` and returns HTTP 200. There is no public URL: the port is loopback-only and no reverse proxy is running. Reach it from the VM at `http://127.0.0.1:8111`, or from a laptop through the SSH tunnel in §8.
+
 ---
 
 ## 2. Prerequisites

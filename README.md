@@ -286,8 +286,8 @@ QSPARK/
 
 ## Product Roadmap ( logical future enhancements )
 
-1. **Docker Containerization** – Package Flask + ORDS + SQLite into a reproducible Docker image; expose ports 80/443 behind an Nginx reverse proxy.  
-2. **Oracle APEX/ORDS Migration** – Replace SQLite with Oracle XE/Express via the provided `oracle/` scripts; migrate all data and PL/SQL packages.  
+1. **Docker deployment** – Done. QSPARK ships as image `qspark:1.0.0` (linux/amd64) and runs on the training VM at `127.0.0.1:8111`. Data stays in Oracle via ORDS; no SQLite and no nginx in the loop. See `docs/deployment_guide.md`.  
+2. **Oracle APEX/ORDS backend** – Done. The application reads and writes the `NOV_2026_BATCH` schema through the ORDS module `qsparking.api.v3`; there is no SQLite business database.  
 3. **Mobile‑Responsive UI & Progressive Web App** – Refine Tailwind breakpoints, add manifest.json & service worker for offline QR‑code storage and push notifications.
 
 ---
@@ -315,4 +315,17 @@ This project is licensed under the **GNU General Public License v3.0** – see t
 
 *Generated with the QSPARK project in mind – all code, docs, and assets are open‑source and intended for community improvement.*
 
-- **Deployment guide:** `docs/deployment_guide.md` – how to build, package, and run QSPARK inside Docker, transfer the image to a company VM, and start it behind an nginx reverse proxy.
+- **Deployment guide:** `docs/deployment_guide.md` – how to build, package and run QSPARK in Docker, transfer the image to the training VM, and start it on the allotted port (VM loopback `127.0.0.1:8111` → container `8080`).
+
+### Where it runs live
+
+QSPARK is deployed on VM `152.67.22.172` (user `opc`) as container `qspark`, bound to `127.0.0.1:8111` on the VM. The binding is loopback-only, so there is no public URL.
+
+- On the VM: `http://127.0.0.1:8111`
+- From a laptop, open an SSH tunnel first:
+
+  ```powershell
+  ssh -i "<project>\vm-ssh-keys@30-11-26\ssh-key-2026-11-30.key" -L 8111:127.0.0.1:8111 opc@152.67.22.172
+  ```
+
+  then browse `http://127.0.0.1:8111`. Exposing it publicly needs a TLS reverse proxy, which is not set up yet.
