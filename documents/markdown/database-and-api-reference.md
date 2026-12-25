@@ -367,7 +367,7 @@ Read from `NOV_2026_BATCH` in SQL Developer; filter on `QSPARK_%` because the sc
 # Part B — REST API Reference
 
 ## B.1 Conventions
-- Base URL: `http://127.0.0.1:5000` (dev). All endpoints return JSON.
+- Base URL: `http://localhost:8000` (dev, or `http://127.0.0.1:8000`). All endpoints return JSON.
 - Auth: session cookie (`POST /api/auth/login`). Roles from DB (`users.role`).
 - CSRF: all POST/PUT/PATCH/DELETE require `X-CSRFToken` (or `csrf_token` form field). GET/HEAD/OPTIONS exempt. 400 on missing/invalid.
 - Error shape: `{"error": "<msg>", "code": <http>}`.

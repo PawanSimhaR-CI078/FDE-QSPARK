@@ -134,8 +134,11 @@ There is no CDN fallback: if the output is missing or stale, layout utilities si
 Development only:
 
 ```powershell
-.\.venv\Scripts\python.exe run.py      # http://127.0.0.1:5000, debug=True
+.\.venv\Scripts\python.exe run.py      # http://localhost:8000, debug=False
 ```
+
+`Qspark ORDS.bat` does the same (creates/uses `.venv`, installs `requirements.txt`, sets `PORT=8000`) and opens `http://localhost:8000/` in the browser.
+
 
 Production (waitress, no debug, no reloader):
 
@@ -202,7 +205,7 @@ QSPARK is packaged as a Docker image and transferred to the training VM as a tar
 ### Image
 
 - **Dockerfile**: base `python:3.11-slim`, creates `/app/.venv`, installs `requirements.txt`, `EXPOSE 8080`, `CMD ["python", "run.py"]`.
-- **run.py**: calls `load_dotenv()` and reads the `PORT` environment variable, default `8080`.
+- **run.py**: calls `load_dotenv()` and reads the `PORT` environment variable, default `8000` (the prebuilt `qspark_1.0.0.tar` image predates this and listens on `8080`).
 - The container therefore runs Flask's **development server**, not waitress. Acceptable for the allotted demo; use the waitress entry point (§6) for a real production deployment.
 
 ### Build and save (project root, PowerShell)

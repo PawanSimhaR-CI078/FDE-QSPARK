@@ -260,8 +260,8 @@ QSPARK/
    The first run creates the SQLite database at `data/database/parking_local_2026-11-15.db`.
 
 6. **Launch the browser**  
-   The batch automatically opens `http://127.0.0.1:5000` after a 2‑second delay.  
-   Or manually navigate: `http://127.0.0.1:5000`
+   The batch automatically opens `http://localhost:8000` after a 2-second delay.  
+   Or manually navigate: `http://localhost:8000` (use `http://127.0.0.1:8000` if `localhost` fails)
 
 7. **To use the production WSGI server** (optional)  
    ```bash
